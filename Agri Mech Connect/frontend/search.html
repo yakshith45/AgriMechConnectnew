@@ -7,6 +7,11 @@
     <meta name="description" content="Search and book agricultural machinery near you on AgriMech Connect - Tractors, harvesters, cultivators, and drones.">
     <title>Find Machinery | AgriMech Connect</title>
     <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+    <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
+    <link rel="apple-touch-icon" href="images/agrimach-icon.png">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
     <script>window.location.replace("farmer-dashboard.html");</script>
 </head>
@@ -14,11 +19,12 @@
 <body>
 
 <header>
-    <a href="index.html" class="logo-wrap" aria-label="AgriMech Connect Home">
-        <img src="images/logo.svg" alt="AgriMech Connect" class="logo-svg" onerror="this.style.display='none'; document.getElementById('logoFallback').style.display='flex';">
-        <div id="logoFallback" class="logo-text-fallback" style="display:none;">
-            🌾 Agri<span>Mech</span> Connect
-        </div>
+    <a href="index.html" class="logo-wrap site-brand site-brand--dark" aria-label="AgriMachConnect Home">
+        <picture class="brand-picture">
+            <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
+            <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg">
+        </picture>
+        <span class="site-brand-tagline" data-i18n="brand.tagline">Rent | Farm | Grow Together.</span>
     </a>
 
     <button class="mobile-toggle" id="mobileToggle" aria-label="Toggle navigation" type="button">
@@ -100,8 +106,11 @@
 <footer>
     <div class="footer-content">
         <div class="footer-brand">
-            <div class="logo-wrap">
-                <img src="images/logo.svg" alt="AgriMech Connect" class="logo-svg" style="height: 36px;">
+            <div class="logo-wrap site-brand site-brand--dark">
+                <picture class="brand-picture">
+            <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
+            <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg" style="height: 38px;">
+        </picture>
             </div>
             <p>
                 Providing seamless agricultural machinery rental across rural and peri-urban agricultural belts.
@@ -140,5 +149,7 @@
     }
 </script>
 
+<script src="translations.js"></script>
+<script src="i18n.js"></script>
 </body>
 </html>

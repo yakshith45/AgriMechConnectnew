@@ -6,6 +6,8 @@
     <meta name="description" content="Learn how AgriMachConnect connects farmers with nearby agricultural machinery owners.">
     <title>The Eco-Immersive Scroll | AgriMachConnect</title>
     <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+    <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
+    <link rel="apple-touch-icon" href="images/agrimach-icon.png">
     <script src="https://cdn.tailwindcss.com"></script>
     <script>
         tailwind.config = {
@@ -20,7 +22,7 @@
     </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <style>
         html { scroll-behavior: smooth; }
         body { font-family: "DM Sans", sans-serif; }
@@ -35,15 +37,18 @@
 <body class="bg-cream text-forest antialiased">
     <header class="absolute inset-x-0 top-0 z-20">
         <nav class="mx-auto flex max-w-7xl items-center justify-between px-6 py-6 lg:px-10" aria-label="Main navigation">
-            <a href="index.html" class="flex items-center gap-3 text-white" aria-label="AgriMachConnect home">
-                <img src="images/AgriMachConnect%20Leaf%20Gear%20Logo.png" alt="" class="h-11 w-11 rounded-2xl object-contain">
-                <span class="hidden text-sm font-semibold tracking-wide sm:block">Agri<span class="text-gold">Mach</span>Connect</span>
+            <a href="index.html" class="logo-wrap site-brand site-brand--dark" aria-label="AgriMachConnect home">
+                <picture class="brand-picture">
+            <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
+            <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg">
+        </picture>
+                <span class="site-brand-tagline" data-i18n="brand.tagline">Rent | Farm | Grow Together.</span>
             </a>
             <div class="flex items-center gap-3 text-sm font-semibold sm:gap-8">
-                <a class="text-white/70 transition hover:text-white" href="index.html">Home</a>
-                <a class="text-gold" href="aboutus.html" aria-current="page">About us</a>
-                <a class="text-white/70 transition hover:text-white" href="login.html">Login</a>
-                <a class="rounded-full bg-gold px-5 py-3 text-forest shadow-gold transition hover:-translate-y-0.5 hover:bg-yellow-300" href="register.html?role=farmer">Register <span aria-hidden="true">↗</span></a>
+                <a class="text-white/70 transition hover:text-white" href="index.html" data-i18n="nav.home">Home</a>
+                <a class="text-gold" href="aboutus.html" aria-current="page" data-i18n="nav.aboutUs">About us</a>
+                <a class="text-white/70 transition hover:text-white" href="login.html" data-i18n="nav.login">Login</a>
+                <a class="rounded-full bg-gold px-5 py-3 text-forest shadow-gold transition hover:-translate-y-0.5 hover:bg-yellow-300" href="register.html?role=farmer"><span data-i18n="nav.register">Register</span> <span aria-hidden="true">↗</span></a>
             </div>
         </nav>
     </header>
@@ -148,5 +153,7 @@
             <div class="flex flex-col justify-between gap-5 border-t border-white/10 pt-7 text-sm text-white/50 sm:flex-row"><p>© 2026 AgriMachConnect. Rent · Farm · Grow Together.</p><nav class="flex gap-6" aria-label="Footer navigation"><a class="transition hover:text-gold" href="index.html">Home</a><a class="transition hover:text-gold" href="contact.html">Contact</a><a class="transition hover:text-gold" href="login.html">Login</a></nav></div>
         </div>
     </footer>
+<script src="translations.js"></script>
+<script src="i18n.js"></script>
 </body>
 </html>

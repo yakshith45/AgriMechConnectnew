@@ -2,6 +2,7 @@ const express = require("express");
 const pool = require("../config/db");
 const { isWithinLocationRadius, LOCATION_RADIUS_KM } = require("../config/location");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
+const { calculateListingAvailability, getIndiaToday } = require("../utils/dateAvailability");
 
 const router = express.Router();
 const ALLOWED_RADII = [5, 10, 25];
@@ -18,17 +19,33 @@ const CATEGORY_TYPES = {
     "power-tiller": ["power tiller"],
     "adike-sprayer": ["adike (arecanut) sprayer"],
     drone: ["agricultural drone"],
-    trailer: ["trailer"]
+    trailer: ["trailer"],
+    other: ["other machinery", "other"]
 };
 const CATEGORIES = Object.keys(CATEGORY_TYPES);
 const APPROVED_CATEGORY_TYPES = Object.values(CATEGORY_TYPES).flat();
+const STANDARD_7_CATEGORY_TYPES = [
+    "tractor",
+    "harvester",
+    "tiller / rotavator",
+    "power tiller",
+    "adike (arecanut) sprayer",
+    "agricultural drone",
+    "trailer"
+];
+
+function getLocalTodayDateStr() {
+    return getIndiaToday();
+}
 
 function isValidDate(value) {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-    const parsed = new Date(`${value}T00:00:00.000Z`);
-    return Number.isFinite(parsed.getTime()) &&
-        parsed.toISOString().slice(0, 10) === value &&
-        value >= new Date().toISOString().slice(0, 10);
+    const [y, m, d] = value.split("-").map(Number);
+    const parsed = new Date(y, m - 1, d);
+    if (parsed.getFullYear() !== y || parsed.getMonth() !== m - 1 || parsed.getDate() !== d) {
+        return false;
+    }
+    return value >= getLocalTodayDateStr();
 }
 
 function isValidTime(value) {
@@ -97,7 +114,7 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
         const tankCapacity = req.query.tank_capacity_l == null || req.query.tank_capacity_l === ""
             ? null
             : String(req.query.tank_capacity_l);
-        if (tankCapacity !== null && (tankCapacity !== "25" || category !== "adike-sprayer")) {
+        if (tankCapacity !== null && (tankCapacity !== "25" || (category !== null && category !== "adike-sprayer"))) {
             return res.status(400).json({
                 message: "The 25-litre capacity filter is available for Adike (Arecanut) Sprayers only."
             });
@@ -106,7 +123,7 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
         const horsepowerRange = req.query.horsepower_range == null || req.query.horsepower_range === ""
             ? null
             : String(req.query.horsepower_range);
-        if (horsepowerRange !== null && (!HORSEPOWER_RANGES[horsepowerRange] || category !== "tractor")) {
+        if (horsepowerRange !== null && (!HORSEPOWER_RANGES[horsepowerRange] || (category !== null && category !== "tractor"))) {
             return res.status(400).json({ message: "Choose a valid tractor horsepower range." });
         }
 
@@ -117,20 +134,32 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
             return res.status(400).json({ message: "Choose a valid machinery availability filter." });
         }
 
+        const brand = req.query.brand ? String(req.query.brand).trim() : null;
+        const condition = req.query.condition ? String(req.query.condition).trim().toLowerCase() : null;
+
         const bookingDate = req.query.booking_date || null;
+        const bookingEndDate = (bookingDate && req.query.booking_end_date)
+            ? req.query.booking_end_date
+            : bookingDate;
         const startTime = req.query.start_time || null;
         const endTime = req.query.end_time || null;
-        if (
-            (bookingDate || startTime || endTime) &&
-            (!bookingDate || !startTime || !endTime ||
-                !isValidDate(bookingDate) ||
-                !isValidTime(startTime) ||
-                !isValidTime(endTime) ||
-                endTime <= startTime)
-        ) {
+
+        if (bookingDate && !isValidDate(bookingDate)) {
             return res.status(400).json({
-                message: "Choose a valid future booking date and a start and end time."
+                message: "Choose a valid future booking date."
             });
+        }
+        if (bookingEndDate && (!isValidDate(bookingEndDate) || bookingEndDate < bookingDate)) {
+            return res.status(400).json({
+                message: "Booking end date must be on or after booking start date."
+            });
+        }
+        if (startTime || endTime) {
+            if (!bookingDate || !isValidTime(startTime) || !isValidTime(endTime) || endTime <= startTime) {
+                return res.status(400).json({
+                    message: "Choose a valid future booking date and an end time later than the start time."
+                });
+            }
         }
 
         const matchingTypes = category ? categoryTypes(category) : null;
@@ -154,8 +183,8 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                 `SELECT
                     m.id, m.name, m.type, m.owner_id, m.availability, m.admin_active,
                     m.latitude, m.longitude,
-                    m.availability_start_date, m.availability_end_date,
-                    m.availability_start_time, m.availability_end_time,
+                    m.availability_start_date::TEXT AS availability_start_date, m.availability_end_date::TEXT AS availability_end_date,
+                    m.availability_start_time::TEXT AS availability_start_time, m.availability_end_time::TEXT AS availability_end_time,
                     (
                         6371 * 2 * ASIN(SQRT(LEAST(1, GREATEST(0,
                             POWER(SIN(RADIANS(m.latitude - $1) / 2), 2) +
@@ -167,15 +196,15 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                         SELECT 1
                         FROM bookings b
                         WHERE b.machinery_id = m.id
-                          AND b.booking_date = $3::DATE
-                          AND b.status IN ('pending', 'accepted')
-                          AND b.start_time < $5::TIME
-                          AND b.end_time > $4::TIME
+                          AND b.booking_date <= COALESCE($4::DATE, $3::DATE)
+                          AND COALESCE(b.booking_end_date, b.booking_date) >= $3::DATE
+                          AND b.status = 'accepted'
+                          AND ($6::TIME IS NULL OR $5::TIME IS NULL OR (b.start_time < $6::TIME AND b.end_time > $5::TIME))
                     ) AS has_booking_conflict
                  FROM machinery m
                  ORDER BY m.created_at DESC
                  LIMIT 100`,
-                [latitude, longitude, bookingDate, startTime, endTime]
+                [latitude, longitude, bookingDate, bookingEndDate, startTime, endTime]
                 )
             ]);
         } catch (error) {
@@ -191,8 +220,14 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
             if (listing.admin_active === false) reasons.push("admin_inactive");
             if (!hasCoordinates) reasons.push("missing_coordinates");
             if (hasCoordinates && (!Number.isFinite(distance) || distance > radius)) reasons.push("outside_radius");
-            if (!APPROVED_CATEGORY_TYPES.includes(normalizedType)) reasons.push("unsupported_category");
-            if (category && !matchingTypes.includes(normalizedType)) reasons.push("category_filter");
+            if (!APPROVED_CATEGORY_TYPES.includes(normalizedType) && !normalizedType) reasons.push("unsupported_category");
+            if (category) {
+                if (category === "other") {
+                    if (STANDARD_7_CATEGORY_TYPES.includes(normalizedType)) reasons.push("category_filter");
+                } else if (!matchingTypes.includes(normalizedType)) {
+                    reasons.push("category_filter");
+                }
+            }
             if (bookingDate && listing.availability_start_date &&
                 bookingDate < String(listing.availability_start_date).slice(0, 10)) reasons.push("before_owner_date_window");
             if (bookingDate && listing.availability_end_date &&
@@ -238,10 +273,21 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                     m.id, m.owner_id, m.name, m.type, m.brand, m.model,
                     m.description, m.price, m.price_unit, m.specifications,
                     m.location, m.latitude, m.longitude, m.image_url,
-                    m.availability, m.availability_start_date, m.availability_end_date,
-                    m.availability_start_time, m.availability_end_time, m.created_at,
+                    m.availability, m.availability_start_date::TEXT AS availability_start_date, m.availability_end_date::TEXT AS availability_end_date,
+                    m.availability_start_time::TEXT AS availability_start_time, m.availability_end_time::TEXT AS availability_end_time, m.created_at,
                     u.name AS owner_name,
-                    u.phone AS owner_phone,
+                    (
+                        SELECT COALESCE(json_agg(json_build_object(
+                            'booking_date', b.booking_date::TEXT,
+                            'booking_end_date', COALESCE(b.booking_end_date, b.booking_date)::TEXT,
+                            'start_time', b.start_time::TEXT,
+                            'end_time', b.end_time::TEXT
+                        )), '[]'::json)
+                        FROM bookings b
+                        WHERE b.machinery_id = m.id
+                          AND b.status = 'accepted'
+                          AND COALESCE(b.booking_end_date, b.booking_date) >= CURRENT_DATE
+                    ) AS accepted_bookings,
                     (
                         6371 * 2 * ASIN(SQRT(LEAST(1, GREATEST(0,
                             POWER(SIN(RADIANS(m.latitude - $1) / 2), 2) +
@@ -255,9 +301,10 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                   AND COALESCE(m.admin_active, TRUE) = TRUE
                   AND m.latitude IS NOT NULL
                   AND m.longitude IS NOT NULL
-                  AND ($18::TEXT[] IS NULL OR LOWER(TRIM(m.type)) = ANY($18::TEXT[]))
+                  AND ($18::TEXT[] IS NULL OR LOWER(TRIM(m.type)) = ANY($18::TEXT[]) OR NOT (LOWER(TRIM(m.type)) = ANY($20::TEXT[])))
                   AND ($12::DATE IS NULL OR m.availability_start_date IS NULL OR m.availability_start_date <= $12::DATE)
-                  AND ($12::DATE IS NULL OR m.availability_end_date IS NULL OR m.availability_end_date >= $12::DATE)
+                  AND ($23::DATE IS NULL OR m.availability_end_date IS NULL OR m.availability_end_date >= $23::DATE)
+                  AND (m.availability_end_date IS NULL OR m.availability_end_date >= CURRENT_DATE)
                   AND ($13::TIME IS NULL OR m.availability_start_time IS NULL OR m.availability_start_time <= $13::TIME)
                   AND ($14::TIME IS NULL OR m.availability_end_time IS NULL OR m.availability_end_time >= $14::TIME)
                   AND (
@@ -277,8 +324,14 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                   )
                   AND (
                     $4::TEXT IS NULL OR
-                    LOWER(TRIM(m.type)) = ANY($5::TEXT[])
+                    ($4::TEXT = 'other' AND (
+                        LOWER(TRIM(m.type)) = ANY($5::TEXT[]) OR
+                        NOT (LOWER(TRIM(m.type)) = ANY($20::TEXT[]))
+                    )) OR
+                    ($4::TEXT != 'other' AND LOWER(TRIM(m.type)) = ANY($5::TEXT[]))
                   )
+                  AND ($21::TEXT IS NULL OR LOWER(TRIM(COALESCE(m.brand, ''))) ILIKE '%' || LOWER(TRIM($21)) || '%')
+                  AND ($22::TEXT IS NULL OR LOWER(TRIM(COALESCE(m.specifications->>'condition', ''))) ILIKE '%' || LOWER(TRIM($22)) || '%')
                   AND ($6::NUMERIC IS NULL OR m.price >= $6)
                   AND ($7::NUMERIC IS NULL OR m.price <= $7)
                   AND (
@@ -286,10 +339,10 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                         SELECT 1
                         FROM bookings b
                         WHERE b.machinery_id = m.id
-                          AND b.booking_date = $8::DATE
-                          AND b.status IN ('pending', 'accepted')
-                          AND b.start_time < $10::TIME
-                          AND b.end_time > $9::TIME
+                          AND b.booking_date <= $23::DATE
+                          AND COALESCE(b.booking_end_date, b.booking_date) >= $8::DATE
+                          AND b.status = 'accepted'
+                          AND ($9::TIME IS NULL OR $10::TIME IS NULL OR (b.start_time < $10::TIME AND b.end_time > $9::TIME))
                     )
                   )
                   AND (
@@ -325,20 +378,33 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                 horsepowerRange ? HORSEPOWER_RANGES[horsepowerRange][0] : null,
                 horsepowerRange ? HORSEPOWER_RANGES[horsepowerRange][1] : null,
                 APPROVED_CATEGORY_TYPES,
-                availabilityMode === "no_restrictions"
+                availabilityMode === "no_restrictions",
+                STANDARD_7_CATEGORY_TYPES,
+                brand,
+                condition,
+                bookingEndDate
             ]
         );
+
+        const enriched = result.rows.map(listing => {
+            const availabilityInfo = calculateListingAvailability(listing, listing.accepted_bookings || []);
+            return {
+                ...listing,
+                ...availabilityInfo
+            };
+        }).filter(listing => listing.status === "active");
 
         console.info("Machinery search completed:", {
             farmerId: req.user.id,
             radiusKm: radius,
             category: category || "all",
             bookingDate: bookingDate || null,
-            resultCount: result.rows.length,
-            returnedListingIds: result.rows.map(listing => listing.id),
-            returnedOwnerIds: [...new Set(result.rows.map(listing => listing.owner_id))]
+            bookingEndDate: bookingEndDate || null,
+            resultCount: enriched.length,
+            returnedListingIds: enriched.map(listing => listing.id),
+            returnedOwnerIds: [...new Set(enriched.map(listing => listing.owner_id))]
         });
-        res.json(result.rows);
+        res.json(enriched);
     } catch (error) {
         console.error("Machinery search error:", {
             farmerId: req.user?.id,

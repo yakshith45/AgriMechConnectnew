@@ -87,7 +87,23 @@ router.get("/conversations", async (req, res) => {
                     WHERE unread_m.conversation_id = c.id
                       AND unread_m.sender_id <> $1
                       AND unread_m.is_read = FALSE
-                ) AS unread_count
+                ) AS unread_count,
+                (
+                    SELECT JSONB_BUILD_OBJECT(
+                        'id', bk.id,
+                        'booking_date', TO_CHAR(bk.booking_date, 'YYYY-MM-DD'),
+                        'start_time', TO_CHAR(bk.start_time, 'HH24:MI'),
+                        'end_time', TO_CHAR(bk.end_time, 'HH24:MI'),
+                        'status', bk.status,
+                        'rental_rate', bk.rental_rate,
+                        'rental_unit', bk.rental_unit,
+                        'estimated_total', bk.estimated_total
+                    )
+                    FROM bookings bk
+                    WHERE bk.farmer_id = c.farmer_id AND bk.machinery_id = c.machinery_id
+                    ORDER BY bk.created_at DESC, bk.id DESC
+                    LIMIT 1
+                ) AS related_booking
              FROM conversations c
              JOIN users farmer ON farmer.id = c.farmer_id
              JOIN users owner ON owner.id = c.owner_id
@@ -99,12 +115,13 @@ router.get("/conversations", async (req, res) => {
 
         const conversations = result.rows.map(row => {
             const isFarmer = String(row.farmer_id) === String(userId);
+            const isAccepted = row.related_booking && row.related_booking.status === "accepted";
             const otherUser = isFarmer
                 ? {
                     id: row.owner_id,
                     name: row.owner_name,
                     role: "owner",
-                    phone: row.owner_phone,
+                    phone: isAccepted ? row.owner_phone : null,
                     email: row.owner_email
                 }
                 : {
@@ -135,6 +152,7 @@ router.get("/conversations", async (req, res) => {
                     location: row.machinery_location,
                     image_url: row.machinery_image_url
                 },
+                related_booking: row.related_booking || null,
                 last_message: row.last_message || null,
                 unread_count: row.unread_count || 0
             };
@@ -153,7 +171,7 @@ router.get("/conversations", async (req, res) => {
 // ---------------------------------------------------------------------------
 router.post("/conversations", async (req, res) => {
     try {
-        const { machinery_id: rawMachineryId } = req.body;
+        const { machinery_id: rawMachineryId, farmer_id: rawFarmerId } = req.body;
         const parsedMachinery = parsePositiveInteger(rawMachineryId, "machinery_id");
         if (parsedMachinery.error) {
             return res.status(400).json({ message: parsedMachinery.error });
@@ -177,9 +195,26 @@ router.post("/conversations", async (req, res) => {
         }
 
         const machine = machineResult.rows[0];
+        const isOwnerCalling = String(userId) === String(machine.owner_id);
+
+        let targetFarmerId;
+        if (isOwnerCalling) {
+            if (!rawFarmerId) {
+                return res.status(400).json({
+                    message: "You cannot message yourself about your own machinery."
+                });
+            }
+            const parsedFarmer = parsePositiveInteger(rawFarmerId, "farmer_id");
+            if (parsedFarmer.error) {
+                return res.status(400).json({ message: parsedFarmer.error });
+            }
+            targetFarmerId = parsedFarmer.value;
+        } else {
+            targetFarmerId = userId;
+        }
 
         // Prevent users from messaging themselves
-        if (String(userId) === String(machine.owner_id)) {
+        if (String(targetFarmerId) === String(machine.owner_id)) {
             return res.status(400).json({
                 message: "You cannot message yourself about your own machinery."
             });
@@ -190,7 +225,7 @@ router.post("/conversations", async (req, res) => {
             `SELECT id, farmer_id, owner_id, machinery_id, created_at, updated_at
              FROM conversations
              WHERE farmer_id = $1 AND machinery_id = $2`,
-            [userId, machineryId]
+            [targetFarmerId, machineryId]
         );
 
         let conversationId;
@@ -206,19 +241,56 @@ router.post("/conversations", async (req, res) => {
                 `INSERT INTO conversations (farmer_id, owner_id, machinery_id)
                  VALUES ($1, $2, $3)
                  RETURNING id, farmer_id, owner_id, machinery_id, created_at, updated_at`,
-                [userId, machine.owner_id, machineryId]
+                [targetFarmerId, machine.owner_id, machineryId]
             );
             conversationRecord = insertResult.rows[0];
             conversationId = conversationRecord.id;
             isNew = true;
         }
 
-        // Fetch current user details for response
-        const userResult = await pool.query(
-            "SELECT name, phone, email FROM users WHERE id = $1",
-            [userId]
+        // Fetch related booking if any exists
+        const bookingResult = await pool.query(
+            `SELECT JSONB_BUILD_OBJECT(
+                'id', bk.id,
+                'booking_date', TO_CHAR(bk.booking_date, 'YYYY-MM-DD'),
+                'start_time', TO_CHAR(bk.start_time, 'HH24:MI'),
+                'end_time', TO_CHAR(bk.end_time, 'HH24:MI'),
+                'status', bk.status,
+                'rental_rate', bk.rental_rate,
+                'rental_unit', bk.rental_unit,
+                'estimated_total', bk.estimated_total
+            ) AS related_booking
+            FROM bookings bk
+            WHERE bk.farmer_id = $1 AND bk.machinery_id = $2
+            ORDER BY bk.created_at DESC, bk.id DESC
+            LIMIT 1`,
+            [targetFarmerId, machineryId]
         );
-        const farmerInfo = userResult.rows[0] || {};
+        const relatedBooking = bookingResult.rows[0]?.related_booking || null;
+        const isAccepted = relatedBooking && relatedBooking.status === "accepted";
+
+        // Fetch other user info
+        const isFarmer = String(targetFarmerId) === String(userId);
+        let otherUser;
+        if (isFarmer) {
+            otherUser = {
+                id: machine.owner_id,
+                name: machine.owner_name,
+                role: "owner",
+                phone: isAccepted ? machine.owner_phone : null,
+                email: machine.owner_email
+            };
+        } else {
+            const farmerRes = await pool.query("SELECT name, phone, email FROM users WHERE id = $1", [targetFarmerId]);
+            const farmerRow = farmerRes.rows[0] || {};
+            otherUser = {
+                id: targetFarmerId,
+                name: farmerRow.name || "Farmer",
+                role: "farmer",
+                phone: farmerRow.phone || null,
+                email: farmerRow.email || null
+            };
+        }
 
         const responsePayload = {
             id: conversationRecord.id,
@@ -227,14 +299,8 @@ router.post("/conversations", async (req, res) => {
             machinery_id: conversationRecord.machinery_id,
             created_at: conversationRecord.created_at,
             updated_at: conversationRecord.updated_at,
-            user_role: "farmer",
-            other_user: {
-                id: machine.owner_id,
-                name: machine.owner_name,
-                role: "owner",
-                phone: machine.owner_phone,
-                email: machine.owner_email
-            },
+            user_role: isFarmer ? "farmer" : "owner",
+            other_user: otherUser,
             machinery: {
                 id: machine.id,
                 name: machine.name,
@@ -246,6 +312,7 @@ router.post("/conversations", async (req, res) => {
                 location: machine.location,
                 image_url: machine.image_url
             },
+            related_booking: relatedBooking,
             last_message: null,
             unread_count: 0
         };
@@ -288,7 +355,23 @@ router.get("/conversations/:id", async (req, res) => {
                     WHERE unread_m.conversation_id = c.id
                       AND unread_m.sender_id <> $1
                       AND unread_m.is_read = FALSE
-                ) AS unread_count
+                ) AS unread_count,
+                (
+                    SELECT JSONB_BUILD_OBJECT(
+                        'id', bk.id,
+                        'booking_date', TO_CHAR(bk.booking_date, 'YYYY-MM-DD'),
+                        'start_time', TO_CHAR(bk.start_time, 'HH24:MI'),
+                        'end_time', TO_CHAR(bk.end_time, 'HH24:MI'),
+                        'status', bk.status,
+                        'rental_rate', bk.rental_rate,
+                        'rental_unit', bk.rental_unit,
+                        'estimated_total', bk.estimated_total
+                    )
+                    FROM bookings bk
+                    WHERE bk.farmer_id = c.farmer_id AND bk.machinery_id = c.machinery_id
+                    ORDER BY bk.created_at DESC, bk.id DESC
+                    LIMIT 1
+                ) AS related_booking
              FROM conversations c
              JOIN users farmer ON farmer.id = c.farmer_id
              JOIN users owner ON owner.id = c.owner_id
@@ -311,12 +394,13 @@ router.get("/conversations/:id", async (req, res) => {
             });
         }
 
+        const isAccepted = row.related_booking && row.related_booking.status === "accepted";
         const otherUser = isFarmer
             ? {
                 id: row.owner_id,
                 name: row.owner_name,
                 role: "owner",
-                phone: row.owner_phone,
+                phone: isAccepted ? row.owner_phone : null,
                 email: row.owner_email
             }
             : {
@@ -348,6 +432,7 @@ router.get("/conversations/:id", async (req, res) => {
                     location: row.machinery_location,
                     image_url: row.machinery_image_url
                 },
+                related_booking: row.related_booking || null,
                 unread_count: row.unread_count || 0
             }
         });

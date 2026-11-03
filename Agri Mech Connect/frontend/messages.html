@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="AgriMachConnect Messenger - Chat directly with agricultural machinery owners and farmers to arrange equipment rentals and logistics.">
+    <title>Messages | AgriMachConnect</title>
+    <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+    <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
+    <link rel="apple-touch-icon" href="images/agrimach-icon.png">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/messages.css">
+</head>
+<body class="messages-page">
+
+<!-- Standard AgriMachConnect 88px Dark Forest-Green Header -->
+<header class="messages-topbar site-header">
+    <a href="index.html" class="logo-wrap site-brand site-brand--dark" id="brandHomeLink" aria-label="AgriMachConnect Home">
+        <picture class="brand-picture">
+            <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
+            <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg">
+        </picture>
+        <span class="site-brand-tagline" data-i18n="brand.tagline">Rent | Farm | Grow Together.</span>
+    </a>
+
+    <nav class="nav-links" id="mainNavLinks" aria-label="Messenger Navigation">
+        <a href="farmer-dashboard.html" class="nav-link" id="navDashboardLink">
+            <svg class="nav-icon" viewBox="0 0 24 24"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path><polyline points="9 22 9 12 15 12 15 22"></polyline></svg>
+            <span data-i18n="nav.dashboard">Dashboard</span>
+        </a>
+        <a href="my-bookings.html" class="nav-link" id="navSecondaryLink">
+            <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+            <span id="navSecondaryText" data-i18n="nav.myBookings">My Bookings</span>
+        </a>
+        <a href="messages.html" class="nav-link nav-pill-active" aria-current="page">
+            <svg class="nav-icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+            <span data-i18n="nav.messages">Messages</span>
+        </a>
+
+        <!-- Current User Chip -->
+        <div class="nav-user-chip" id="currentUserChip">
+            <div class="nav-avatar" id="currentUserAvatar">U</div>
+            <span id="currentUserName">User</span>
+            <span class="nav-role-badge" id="currentUserRoleBadge">Farmer</span>
+        </div>
+
+        <button type="button" class="nav-logout-btn" id="logoutBtn" title="Log out">
+            <svg class="nav-icon" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+            <span data-i18n="nav.logout">Logout</span>
+        </button>
+    </nav>
+</header>
+
+<!-- Main WhatsApp Web-style Messaging Container -->
+<main class="messages-app-container" id="messagesAppContainer">
+
+    <!-- LEFT SIDEBAR: Conversation List Panel -->
+    <aside class="conversations-panel" id="conversationsPanel" aria-label="Conversation List">
+        <!-- Sidebar Header -->
+        <div class="conv-header">
+            <div class="conv-header-title-wrap">
+                <h1 data-i18n="messages.title">Messages</h1>
+                <span class="total-unread-badge" id="totalUnreadBadge" style="display:none;">0</span>
+            </div>
+            <div class="conv-header-actions">
+                <button type="button" class="conv-action-btn" id="refreshConversationsBtn" title="Refresh conversations" aria-label="Refresh conversations">
+                    <svg viewBox="0 0 24 24"><polyline points="23 4 23 10 17 10"></polyline><polyline points="1 20 1 14 7 14"></polyline><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="conv-search-wrap">
+            <div class="conv-search-box">
+                <svg class="search-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+                <input type="text" id="convSearchInput" placeholder="Search conversations or machinery..." data-i18n-placeholder="messages.searchPlaceholder" autocomplete="off">
+                <button type="button" class="conv-search-clear" id="convSearchClear" aria-label="Clear search">✕</button>
+            </div>
+        </div>
+
+        <!-- Filter Row (All, Unread, and Role filter chip) -->
+        <div class="conv-filter-row">
+            <button type="button" class="conv-filter-chip is-active" data-filter="all" data-i18n="common.all">All</button>
+            <button type="button" class="conv-filter-chip" data-filter="unread" data-i18n="ownerDashboard.unreadTitle">Unread</button>
+            <button type="button" class="conv-filter-chip" id="roleFilterChip" data-filter="role">Owners</button>
+        </div>
+
+        <!-- Scrollable Conversation List Area -->
+        <div class="conversations-scroll-area" id="conversationsList" role="list">
+            <!-- Dynamically populated by messages.js -->
+        </div>
+    </aside>
+
+    <!-- RIGHT SIDE: Chat Window Panel -->
+    <section class="chat-panel" id="chatPanel" aria-label="Chat Window">
+
+        <!-- Welcome / Empty Screen (when no chat is active) -->
+        <div class="chat-welcome-screen" id="chatWelcomeScreen">
+            <div class="chat-welcome-card">
+                <div class="chat-welcome-icon-box" aria-hidden="true">
+                    <svg viewBox="0 0 24 24"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"></path></svg>
+                </div>
+                <h2>AgriMachConnect Messenger</h2>
+                <p data-i18n="messages.selectPrompt">Select a conversation from the left to coordinate farm equipment availability, field pickup timing, and rental logistics.</p>
+                <div class="chat-welcome-security-chip">
+                    <svg viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>
+                    <span>Secure Agricultural Rental Messaging</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Active Chat View (shown when conversation is active) -->
+        <div class="chat-active-view" id="chatActiveView" style="display:none;">
+            <!-- Chat Top Header Bar -->
+            <div class="chat-header">
+                <div class="chat-header-left">
+                    <button type="button" class="chat-back-btn" id="chatBackBtn" aria-label="Back to conversations">
+                        <svg viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                    </button>
+                    <div class="chat-header-avatar" id="chatHeaderAvatar">
+                        <span id="chatHeaderInitials">U</span>
+                        <span class="online-dot" aria-hidden="true"></span>
+                    </div>
+                    <div class="chat-header-info">
+                        <div class="chat-header-name-row">
+                            <h2 class="chat-header-name" id="chatHeaderName">Other User</h2>
+                            <span class="chat-header-role-pill role-owner" id="chatHeaderRole">Owner</span>
+                        </div>
+                        <span class="chat-header-status" id="chatHeaderStatus">
+                            <span class="chat-header-status-indicator"></span>
+                            <span>Online</span>
+                        </span>
+                    </div>
+                </div>
+
+                <div class="chat-header-right">
+                    <!-- Machinery & Booking Badge (Clickable to view details) -->
+                    <button type="button" class="chat-machinery-badge-card" id="chatMachineryBadge" title="Click to view booking & machinery details">
+                        <img src="images/favicon.svg" alt="" class="chat-machinery-thumb" id="chatMachineryThumb">
+                        <div class="chat-machinery-text">
+                            <div class="chat-machinery-top-line">
+                                <h4 class="chat-machinery-title" id="chatMachineryTitle">Machinery Listing</h4>
+                                <span class="booking-status-tag" id="chatBookingStatusTag" style="display:none;">Accepted</span>
+                            </div>
+                            <p class="chat-booking-subtext" id="chatBookingSubtext">Booking Reference</p>
+                        </div>
+                    </button>
+
+                    <!-- Verified Owner Contact (Shown only when booking is accepted) -->
+                    <a href="#" class="chat-contact-btn" id="chatContactPhoneBtn" style="display:none;" title="Direct call to machinery owner">
+                        <svg viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                        <span id="chatContactPhoneText">Call Owner</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- Messages Timeline Area -->
+            <div class="chat-messages-area" id="chatMessagesArea" role="log" aria-live="polite">
+                <!-- Message bubbles rendered dynamically -->
+            </div>
+
+            <!-- Input Form Area -->
+            <div class="chat-input-area">
+                <!-- Quick Suggestions Chips (Customized by role in JS) -->
+                <div class="chat-quick-suggestions" id="chatQuickSuggestions">
+                    <!-- Populated dynamically based on user role -->
+                </div>
+
+                <div class="chat-status-banner" id="chatErrorBanner" style="display:none;"></div>
+
+                <!-- Attachment Chip (Visible when user selects a file) -->
+                <div class="chat-attachment-chip" id="chatAttachmentChip" style="display:none;">
+                    <span class="attach-icon">📎</span>
+                    <span class="attach-name" id="chatAttachmentName">filename.jpg</span>
+                    <button type="button" class="attach-remove-btn" id="chatRemoveAttachmentBtn" title="Remove attachment" aria-label="Remove attachment">✕</button>
+                </div>
+
+                <!-- Emoji Picker Popover -->
+                <div class="chat-emoji-popover" id="chatEmojiPopover" hidden>
+                    <div class="chat-emoji-grid">
+                        <button type="button" class="emoji-cell" data-emoji="🚜">🚜</button>
+                        <button type="button" class="emoji-cell" data-emoji="🌾">🌾</button>
+                        <button type="button" class="emoji-cell" data-emoji="🌱">🌱</button>
+                        <button type="button" class="emoji-cell" data-emoji="🌿">🌿</button>
+                        <button type="button" class="emoji-cell" data-emoji="🌽">🌽</button>
+                        <button type="button" class="emoji-cell" data-emoji="🍅">🍅</button>
+                        <button type="button" class="emoji-cell" data-emoji="☀️">☀️</button>
+                        <button type="button" class="emoji-cell" data-emoji="🌧️">🌧️</button>
+                        <button type="button" class="emoji-cell" data-emoji="📍">📍</button>
+                        <button type="button" class="emoji-cell" data-emoji="⏰">⏰</button>
+                        <button type="button" class="emoji-cell" data-emoji="📅">📅</button>
+                        <button type="button" class="emoji-cell" data-emoji="✅">✅</button>
+                        <button type="button" class="emoji-cell" data-emoji="❌">❌</button>
+                        <button type="button" class="emoji-cell" data-emoji="📞">📞</button>
+                        <button type="button" class="emoji-cell" data-emoji="💬">💬</button>
+                        <button type="button" class="emoji-cell" data-emoji="👍">👍</button>
+                        <button type="button" class="emoji-cell" data-emoji="👋">👋</button>
+                        <button type="button" class="emoji-cell" data-emoji="🤝">🤝</button>
+                        <button type="button" class="emoji-cell" data-emoji="🙏">🙏</button>
+                        <button type="button" class="emoji-cell" data-emoji="😊">😊</button>
+                    </div>
+                </div>
+
+                <form class="chat-form" id="chatMessageForm">
+                    <!-- Tool buttons (Emoji & Attachment) -->
+                    <div class="chat-tools-group">
+                        <button type="button" class="chat-tool-btn" id="chatEmojiBtn" title="Insert emoji" aria-label="Insert emoji">
+                            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><path d="M8 14s1.5 2 4 2 4-2 4-2"></path><line x1="9" y1="9" x2="9.01" y2="9"></line><line x1="15" y1="9" x2="15.01" y2="9"></line></svg>
+                        </button>
+                        <button type="button" class="chat-tool-btn" id="chatAttachBtn" title="Attach file or photo" aria-label="Attach file">
+                            <svg viewBox="0 0 24 24"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"></path></svg>
+                        </button>
+                        <input type="file" id="chatFileInput" accept="image/*,.pdf,.doc,.docx" style="display:none;">
+                    </div>
+
+                    <div class="chat-textarea-wrap">
+                        <textarea id="chatMessageInput" class="chat-textarea" rows="1" maxlength="2000" placeholder="Type a message... (Press Enter to send, Shift+Enter for new line)" data-i18n-placeholder="messages.typePlaceholder" required></textarea>
+                        <div class="chat-form-bottom-row">
+                            <span class="chat-char-counter" id="chatCharCount">0 / 2000</span>
+                            <span class="chat-input-shortcut-hint">Press Enter ↵ to send</span>
+                        </div>
+                    </div>
+                    <button type="submit" class="chat-send-btn" id="chatSendBtn" aria-label="Send message" title="Send message">
+                        <svg viewBox="0 0 24 24"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+                    </button>
+                </form>
+            </div>
+        </div>
+
+    </section>
+</main>
+
+<!-- Booking & Machinery Details Modal Dialog -->
+<dialog id="bookingDetailsDialog" class="messenger-details-dialog" aria-labelledby="bookingDialogTitle">
+    <div class="dialog-card">
+        <div class="dialog-header">
+            <div>
+                <span class="dialog-eyebrow">EQUIPMENT &amp; RESERVATION</span>
+                <h3 id="bookingDialogTitle">Booking Details</h3>
+            </div>
+            <button type="button" class="dialog-close-btn" id="bookingDialogCloseBtn" aria-label="Close dialog">✕</button>
+        </div>
+        <div class="dialog-body" id="bookingDialogBody">
+            <!-- Populated dynamically by messages.js -->
+        </div>
+    </div>
+</dialog>
+
+<script src="translations.js"></script>
+<script src="i18n.js"></script>
+<script src="api.js"></script>
+<script src="messages.js"></script>
+</body>
+</html>

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Logo Comparison Test</title>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      margin: 0;
+      padding: 40px;
+      font-family: 'Inter', sans-serif;
+      background: #0f172a;
+      color: #fff;
+    }
+    .test-box {
+      margin-bottom: 40px;
+      padding: 24px;
+      border-radius: 14px;
+    }
+    .test-light {
+      background: #f8faf6;
+      color: #0f172a;
+      border: 1px solid #e2e8f0;
+    }
+    .test-dark {
+      background: #021208;
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+    
+    /* Shared Site Brand Component */
+    .site-brand {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      flex-shrink: 0;
+      text-decoration: none;
+      line-height: 1;
+    }
+    .site-brand .brand-picture {
+      display: inline-flex;
+      align-items: center;
+    }
+    .site-brand img.logo-svg {
+      width: 210px;
+      height: 38px;
+      max-width: 220px;
+      object-fit: contain;
+      object-position: left center;
+      display: block;
+      flex-shrink: 0;
+    }
+    .site-brand-tagline {
+      margin-top: 3px;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 0.06em;
+      line-height: 1.2;
+      white-space: nowrap;
+    }
+
+    /* Light Variant on Owner Header (White Background) */
+    .owner-header-mock {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 80px;
+      padding: 12px 32px;
+      background: rgba(255, 255, 255, 0.98);
+      border-bottom: 1px solid rgba(21, 74, 43, 0.12);
+      box-shadow: 0 4px 20px rgba(19, 56, 31, 0.07);
+      border-radius: 10px;
+    }
+    .site-brand--light .site-brand-tagline {
+      color: #0b3d22 !important; /* Dark Green Tagline */
+    }
+
+    /* Dark Variant on Farmer Set Location Header (Dark Background) */
+    .farmer-location-header-mock {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 80px;
+      padding: 12px 32px;
+      background: rgba(4, 35, 19, 0.95);
+      border-bottom: 1px solid rgba(52, 211, 153, 0.2);
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25);
+      border-radius: 10px;
+    }
+    .site-brand--dark .site-brand-tagline {
+      color: #ffffff !important; /* Crisp White Tagline */
+    }
+  </style>
+</head>
+<body>
+  <h1>AgriMachConnect Official Dual-Variant Logo System</h1>
+
+  <!-- 1. Light Variant on Owner Header (White) -->
+  <div class="test-box test-light">
+    <h2>1. Owner Dashboard Header (White Background: rgba(255, 255, 255, 0.98))</h2>
+    <div class="owner-header-mock">
+      <a href="#" class="site-brand site-brand--light">
+        <picture class="brand-picture">
+          <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
+          <img src="images/agrimachconnect-logo-light.png" alt="AgriMachConnect" class="logo-svg logo-light">
+        </picture>
+        <span class="site-brand-tagline">Rent | Farm | Grow Together.</span>
+      </a>
+
+      <div style="display: flex; gap: 20px; align-items: center; font-weight: 700; color: #365541; font-size: 0.95rem;">
+        <span style="color: #17663a;">Dashboard</span>
+        <span>My Machinery</span>
+        <span>Booking Requests (3)</span>
+        <span style="background: #eef8f0; color: #15803d; padding: 6px 14px; border-radius: 20px; border: 1px solid #86efac;">+ Add Machinery</span>
+        <span style="color: #064e3b; font-size: 0.9rem;">🌐 English ▼</span>
+        <span style="color: #dc2626;">Log out</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Dark Variant on Farmer Set Location Header (Dark) -->
+  <div class="test-box test-dark">
+    <h2>2. Farmer Set-Location Header (Dark Forest Green: rgba(4, 35, 19, 0.95))</h2>
+    <div class="farmer-location-header-mock">
+      <a href="#" class="site-brand site-brand--dark">
+        <picture class="brand-picture">
+          <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
+          <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg logo-dark">
+        </picture>
+        <span class="site-brand-tagline">Rent | Farm | Grow Together.</span>
+      </a>
+
+      <div style="display: flex; gap: 20px; align-items: center; font-weight: 600; color: #e2e8f0; font-size: 0.95rem;">
+        <span style="color: #34d399;">Home</span>
+        <span style="background: rgba(16, 185, 129, 0.15); color: #34d399; padding: 6px 14px; border-radius: 20px; border: 1px solid #10b981;">🌐 English ▼</span>
+        <span style="color: #fca5a5;">Log out</span>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
+

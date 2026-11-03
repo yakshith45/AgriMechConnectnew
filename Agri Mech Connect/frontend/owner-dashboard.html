@@ -6,25 +6,33 @@
     <meta name="description" content="Manage your agricultural machinery listings and farmer booking requests on AgriMachConnect.">
     <title>Owner Dashboard | AgriMachConnect</title>
     <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+    <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
+    <link rel="apple-touch-icon" href="images/agrimach-icon.png">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
 <body class="owner-dashboard-page">
     <header class="owner-header">
-        <a href="index.html" class="logo-wrap site-brand" aria-label="AgriMachConnect home">
-            <img src="images/AgriMachConnect%20Leaf%20Gear%20Logo.png" alt="AgriMachConnect" class="logo-svg">
-            <span class="site-brand-tagline">Rent | Farm | Grow Together.</span>
+        <a href="index.html" class="logo-wrap site-brand site-brand--light" aria-label="AgriMachConnect home">
+            <picture class="brand-picture">
+                <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
+                <img src="images/agrimachconnect-logo-light.png" alt="AgriMachConnect" class="logo-svg logo-light">
+            </picture>
+            <span class="site-brand-tagline" data-i18n="brand.tagline">Rent | Farm | Grow Together.</span>
         </a>
         <button class="mobile-toggle" id="mobileToggle" aria-label="Toggle navigation" aria-controls="mainNav" aria-expanded="false" type="button">☰</button>
         <nav id="mainNav" aria-label="Owner navigation">
             <div class="nav-links">
-                <a href="#dashboardTop" class="active"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"></path></svg><span>Dashboard</span></a>
-                <a href="#myMachinery"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"></path><path d="M17 8h3l2 3"></path></svg><span>My Machinery</span></a>
-                <a href="#bookingRequests"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg><span>Booking Requests</span><span class="owner-nav-count" id="ownerPendingNavCount" hidden>0</span></a>
-                <a href="#recentMessages"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.8-.9L4 20l1.1-3.5A7.3 7.3 0 0 1 4 12a7.5 7.5 0 0 1 8-7.5 7.5 7.5 0 0 1 8 7Z"></path><path d="M8 12h.01M12 12h.01M16 12h.01"></path></svg><span>Messages</span><span class="owner-nav-count" id="ownerUnreadNavCount" hidden>0</span></a>
-                <a href="#ownerProfile"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg><span>Profile</span></a>
-                <a href="#addMachinery" class="btn btn-sm owner-add-nav-button" id="addMachineryButton"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M12 5v14M5 12h14"></path></svg><span>Add Machinery</span></a>
-                <a href="index.html" id="logoutLink" class="btn btn-sm btn-outline"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M10 17l5-5-5-5M15 12H3"></path><path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"></path></svg><span>Logout</span></a>
+                <a href="#dashboardTop" class="active"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"></path></svg><span data-i18n="nav.dashboard">Dashboard</span></a>
+                <a href="#myMachinery"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"></path><path d="M17 8h3l2 3"></path></svg><span data-i18n="nav.myMachinery">My Machinery</span></a>
+                <a href="#bookingRequests"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg><span data-i18n="nav.bookingRequests">Booking Requests</span><span class="owner-nav-count" id="ownerPendingNavCount" hidden>0</span></a>
+                <a href="messages.html"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.8-.9L4 20l1.1-3.5A7.3 7.3 0 0 1 4 12a7.5 7.5 0 0 1 8-7.5 7.5 7.5 0 0 1 8 7Z"></path><path d="M8 12h.01M12 12h.01M16 12h.01"></path></svg><span data-i18n="nav.messages">Messages</span><span class="owner-nav-count" id="ownerUnreadNavCount" hidden>0</span></a>
+                <a href="#ownerProfile"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg><span data-i18n="nav.profile">Profile</span></a>
+                <a href="add-machinery.html" class="btn btn-sm owner-add-nav-button" id="addMachineryButton"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M12 5v14M5 12h14"></path></svg><span data-i18n="nav.addMachinery">Add Machinery</span></a>
+                <a href="index.html" id="logoutLink" class="btn btn-sm btn-outline"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false"><path d="M10 17l5-5-5-5M15 12H3"></path><path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"></path></svg><span data-i18n="nav.logout">Logout</span></a>
             </div>
         </nav>
     </header>
@@ -32,28 +40,28 @@
     <main class="owner-dashboard-main dashboard" id="dashboardTop">
         <section class="owner-dashboard-hero">
             <div class="owner-dashboard-hero-copy">
-                <span class="dashboard-hero-tag">Your equipment, managed simply</span>
-                <h1 id="welcomeGreeting">Welcome, <span id="ownerWelcomeName">Machinery Owner</span></h1>
-                <p>Keep your machinery up to date and respond to local farmers in one place.</p>
+                <span class="dashboard-hero-tag" data-i18n="ownerDashboard.tag">Your equipment, managed simply</span>
+                <h1 id="welcomeGreeting"><span data-i18n="ownerDashboard.welcome">Welcome,</span> <span id="ownerWelcomeName">Machinery Owner</span></h1>
+                <p data-i18n="ownerDashboard.subheading">Keep your machinery up to date and respond to local farmers in one place.</p>
             </div>
         </section>
 
         <section class="owner-summary-grid" aria-label="Machinery, booking, and message summary">
             <button type="button" class="owner-summary-card" data-owner-stat="machinery" aria-controls="ownerStatDialog">
                 <span class="owner-summary-icon" aria-hidden="true"><svg class="owner-section-icon" viewBox="0 0 24 24" focusable="false"><path d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"></path><path d="M17 8h3l2 3"></path></svg></span>
-                <div><span class="owner-summary-label">My Machinery</span><strong id="ownerMachineryCount" aria-live="polite">—</strong><small>Total listings</small></div>
+                <div><span class="owner-summary-label" data-i18n="ownerDashboard.myMachineryTitle">My Machinery</span><strong id="ownerMachineryCount" aria-live="polite">—</strong><small data-i18n="ownerDashboard.totalListings">Total listings</small></div>
             </button>
             <button type="button" class="owner-summary-card" data-owner-stat="pending" aria-controls="ownerStatDialog">
                 <span class="owner-summary-icon owner-summary-icon-gold" aria-hidden="true"><svg class="owner-section-icon" viewBox="0 0 24 24" focusable="false"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg></span>
-                <div><span class="owner-summary-label">Pending Bookings</span><strong id="ownerBookingCount" aria-live="polite">—</strong><small>Need your response</small></div>
+                <div><span class="owner-summary-label" data-i18n="ownerDashboard.pendingTitle">Pending Bookings</span><strong id="ownerBookingCount" aria-live="polite">—</strong><small data-i18n="ownerDashboard.needResponse">Need your response</small></div>
             </button>
             <button type="button" class="owner-summary-card" data-owner-stat="available" aria-controls="ownerStatDialog">
                 <span class="owner-summary-icon owner-summary-icon-green" aria-hidden="true"><svg class="owner-section-icon" viewBox="0 0 24 24" focusable="false"><path d="m5 12 4 4L19 6"></path><circle cx="12" cy="12" r="9"></circle></svg></span>
-                <div><span class="owner-summary-label">Available Machinery</span><strong id="ownerAvailableCount" aria-live="polite">—</strong><small>Ready to book</small></div>
+                <div><span class="owner-summary-label" data-i18n="ownerDashboard.availableTitle">Available Machinery</span><strong id="ownerAvailableCount" aria-live="polite">—</strong><small data-i18n="ownerDashboard.readyToBook">Ready to book</small></div>
             </button>
             <button type="button" class="owner-summary-card" data-owner-stat="messages" aria-controls="ownerStatDialog">
                 <span class="owner-summary-icon owner-summary-icon-message" aria-hidden="true"><svg class="owner-section-icon" viewBox="0 0 24 24" focusable="false"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.8-.9L4 20l1.1-3.5A7.3 7.3 0 0 1 4 12a7.5 7.5 0 0 1 8-7.5 7.5 7.5 0 0 1 8 7Z"></path><path d="M8 12h.01M12 12h.01M16 12h.01"></path></svg></span>
-                <div><span class="owner-summary-label">Unread Messages</span><strong id="ownerUnreadCount" aria-live="polite">—</strong><small>From local farmers</small></div>
+                <div><span class="owner-summary-label" data-i18n="ownerDashboard.unreadTitle">Unread Messages</span><strong id="ownerUnreadCount" aria-live="polite">—</strong><small data-i18n="ownerDashboard.fromFarmers">From local farmers</small></div>
             </button>
         </section>
 
@@ -69,15 +77,40 @@
         <section class="owner-content-section" id="myMachinery" aria-labelledby="ownerListingsTitle">
             <div class="owner-section-heading">
                 <div><span class="owner-eyebrow">YOUR LISTINGS</span><h2 id="ownerListingsTitle"><svg class="owner-heading-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"></path><path d="M17 8h3l2 3"></path></svg>My Machinery</h2></div>
-                <a class="btn btn-accent" href="#addMachinery" id="addMachinerySectionButton">＋ Add Machinery</a>
+                <a class="btn btn-accent" href="add-machinery.html" id="addMachinerySectionButton" data-i18n="ownerDashboard.addNewBtn">＋ Add Machinery</a>
             </div>
+
+            <!-- 4 Listing Status Categories -->
+            <div class="owner-listings-tabs" role="tablist" aria-label="Machinery status categories">
+                <button type="button" class="owner-tab-btn active" role="tab" id="tabActive" data-tab="active" aria-selected="true">
+                    <span class="owner-tab-indicator is-active"></span>
+                    <span class="owner-tab-title">Active Listings</span>
+                    <span class="owner-tab-badge" id="countActive">0</span>
+                </button>
+                <button type="button" class="owner-tab-btn" role="tab" id="tabFullyBooked" data-tab="fully_booked" aria-selected="false">
+                    <span class="owner-tab-indicator is-fully-booked"></span>
+                    <span class="owner-tab-title">Fully Booked</span>
+                    <span class="owner-tab-badge" id="countFullyBooked">0</span>
+                </button>
+                <button type="button" class="owner-tab-btn" role="tab" id="tabExpired" data-tab="expired" aria-selected="false">
+                    <span class="owner-tab-indicator is-expired"></span>
+                    <span class="owner-tab-title">Expired Listings & Renewal</span>
+                    <span class="owner-tab-badge" id="countExpired">0</span>
+                </button>
+                <button type="button" class="owner-tab-btn" role="tab" id="tabDraft" data-tab="draft" aria-selected="false">
+                    <span class="owner-tab-indicator is-draft"></span>
+                    <span class="owner-tab-title">Draft Listings</span>
+                    <span class="owner-tab-badge" id="countDraft">0</span>
+                </button>
+            </div>
+
             <p id="ownerListingStatus" class="form-feedback" role="status" aria-live="polite">Loading your machinery…</p>
             <div id="ownerListings" class="owner-machinery-grid" aria-live="polite"></div>
         </section>
 
         <section class="owner-add-section" id="addMachinery" aria-labelledby="formTitle" hidden>
             <div class="owner-section-heading">
-                <div><span class="owner-eyebrow">GROW YOUR LOCAL MARKETPLACE</span><h2 id="formTitle">Add Machinery</h2></div>
+                <div><span class="owner-eyebrow">GROW YOUR LOCAL MARKETPLACE</span><h2 id="formTitle" data-i18n="ownerDashboard.addNewBtn">Add Machinery</h2></div>
                 <button type="button" class="btn btn-outline owner-close-form-button" id="closeAddMachinery"><svg class="owner-form-action-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m6 6 12 12M18 6 6 18"></path></svg><span>Close</span></button>
             </div>
             <p class="owner-form-intro">Share accurate details and a real pickup point so nearby farmers can find your equipment.</p>
@@ -88,7 +121,7 @@
                         <label class="form-group" for="name">Machinery name<input id="name" maxlength="200" placeholder="e.g. Mahindra 575 DI" required></label>
                         <label class="form-group" for="type">Category
                             <select id="type" required>
-                                <option value="">Choose a category</option><option>Tractor</option><option>Harvester</option><option>Tiller / Rotavator</option><option>Power Tiller</option><option>Adike (Arecanut) Sprayer</option><option>Agricultural Drone</option><option>Trailer</option>
+                                <option value="">Choose a category</option><option>Tractor</option><option>Harvester</option><option>Tiller / Rotavator</option><option>Power Tiller</option><option>Adike (Arecanut) Sprayer</option><option>Agricultural Drone</option><option>Trailer</option><option>Other Machinery</option>
                             </select>
                         </label>
                         <label class="form-group" for="brand">Brand (optional)<input id="brand" maxlength="100" placeholder="e.g. Mahindra"></label>
@@ -167,7 +200,7 @@
 
         <section class="owner-content-section" id="bookingRequests" aria-labelledby="bookingRequestsTitle">
             <div class="owner-section-heading">
-                <div><span class="owner-eyebrow">FARMER ENQUIRIES</span><h2 id="bookingRequestsTitle"><svg class="owner-heading-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>Pending Bookings</h2></div>
+                <div><span class="owner-eyebrow">FARMER ENQUIRIES</span><h2 id="bookingRequestsTitle"><svg class="owner-heading-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg><span data-i18n="ownerDashboard.pendingTitle">Pending Bookings</span></h2></div>
                 <span id="ownerPendingBadge" class="owner-pending-badge" hidden>0 pending</span>
             </div>
             <p id="bookingMessage" class="form-feedback" role="status" aria-live="polite"></p>
@@ -177,7 +210,10 @@
         <section class="owner-content-section" id="recentMessages" aria-labelledby="recentMessagesTitle">
             <div class="owner-section-heading">
                 <div><span class="owner-eyebrow">FARMER CONVERSATIONS</span><h2 id="recentMessagesTitle"><svg class="owner-heading-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.8-.9L4 20l1.1-3.5A7.3 7.3 0 0 1 4 12a7.5 7.5 0 0 1 8-7.5 7.5 7.5 0 0 1 8 7Z"></path><path d="M8 12h.01M12 12h.01M16 12h.01"></path></svg>Recent Messages</h2></div>
-                <span id="ownerMessagesUnreadSummary" class="owner-messages-unread-summary">Loading messages…</span>
+                <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                    <span id="ownerMessagesUnreadSummary" class="owner-messages-unread-summary">Loading messages…</span>
+                    <a href="messages.html" class="btn btn-sm btn-accent" style="text-decoration:none;">Open Messenger</a>
+                </div>
             </div>
             <p id="ownerMessagesStatus" class="form-feedback" role="status" aria-live="polite">Loading your recent conversations…</p>
             <div id="ownerRecentMessages" class="owner-messages-list" aria-live="polite"></div>
@@ -204,21 +240,41 @@
         <div id="ownerStatDialogContent" class="owner-stat-dialog-content" aria-live="polite"></div>
     </dialog>
 
-    <dialog id="ownerChatDialog" class="owner-chat-dialog" aria-labelledby="ownerChatTitle">
-        <div class="owner-chat-dialog-header">
-            <div>
-                <span class="owner-eyebrow">FARMER CONVERSATION</span>
-                <h2 id="ownerChatTitle">Messages</h2>
-                <p id="ownerChatMachinery"></p>
+    
+
+    <!-- Expired Listing Renewal Modal -->
+    <dialog id="renewListingModal" class="machinery-dialog renew-listing-dialog" aria-labelledby="renewTitle">
+        <form id="renewListingForm" class="machinery-dialog-card renew-dialog-card">
+            <button type="button" id="closeRenewListingModal" class="dialog-close" aria-label="Close">×</button>
+            <div class="renew-dialog-header">
+                <span class="renew-category-badge">Renew Listing</span>
+                <h3 id="renewTitle" class="renew-machine-title">Renew Machinery Availability</h3>
+                <p class="renew-desc">Set new availability dates to publish your machinery back to the marketplace. Your machinery details, location, and photo records remain safe.</p>
             </div>
-            <button type="button" class="btn btn-outline" id="ownerChatClose">Close</button>
-        </div>
-        <p id="ownerChatStatus" class="form-feedback" role="status" aria-live="polite"></p>
-        <div id="ownerChatHistory" class="owner-chat-history" aria-live="polite"></div>
-        <form id="ownerChatForm" class="owner-chat-form">
-            <label for="ownerChatInput">Write a message</label>
-            <textarea id="ownerChatInput" maxlength="2000" rows="3" required></textarea>
-            <button type="submit" class="btn btn-accent" id="ownerChatSend">Send message</button>
+            <div id="renewMachineSummary" class="renew-machine-summary"></div>
+            <div class="renew-dates-grid">
+                <label class="form-group">
+                    <span class="renew-field-label">Available From (Start Date) *</span>
+                    <input type="date" id="renewStartDate" name="availability_start_date" required>
+                </label>
+                <label class="form-group">
+                    <span class="renew-field-label">Available Until (End Date) *</span>
+                    <input type="date" id="renewEndDate" name="availability_end_date" required>
+                </label>
+                <label class="form-group">
+                    <span class="renew-field-label">Daily Start Time (Optional)</span>
+                    <input type="time" id="renewStartTime" name="availability_start_time">
+                </label>
+                <label class="form-group">
+                    <span class="renew-field-label">Daily End Time (Optional)</span>
+                    <input type="time" id="renewEndTime" name="availability_end_time">
+                </label>
+            </div>
+            <p id="renewMessage" class="form-feedback" role="alert" aria-live="polite"></p>
+            <div class="renew-dialog-actions">
+                <button type="button" id="cancelRenewListing" class="btn btn-outline" data-i18n="common.cancel">Cancel</button>
+                <button type="submit" id="submitRenewListing" class="btn btn-accent">Renew & Publish Listing</button>
+            </div>
         </form>
     </dialog>
 
@@ -260,6 +316,8 @@
         }
     </script>
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="translations.js"></script>
+    <script src="i18n.js"></script>
     <script src="api.js"></script>
     <script src="owner.js"></script>
     <script src="booking-requests.js"></script>

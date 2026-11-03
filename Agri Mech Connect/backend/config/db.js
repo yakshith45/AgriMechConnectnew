@@ -1,4 +1,9 @@
-const { Pool } = require("pg");
+const { Pool, types } = require("pg");
+
+// Return PostgreSQL DATE (OID 1082) and TIME (OID 1083) columns as plain strings
+// to prevent any timezone shifts or Date object conversions
+types.setTypeParser(1082, str => str);
+types.setTypeParser(1083, str => str);
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, "..", ".env") });
 

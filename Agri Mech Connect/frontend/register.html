@@ -7,6 +7,11 @@
     <meta name="description" content="Create your AgriMachConnect account.">
     <title>Register | AgriMachConnect</title>
     <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+    <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
+    <link rel="apple-touch-icon" href="images/agrimach-icon.png">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
 </head>
 
@@ -38,9 +43,12 @@
         <span class="agri-particle particle-four"></span>
     </div>
     <section class="auth-card form-container" aria-labelledby="registerTitle">
+        <a href="index.html" class="logo-wrap site-brand auth-brand" aria-label="AgriMachConnect Home" style="margin-bottom: 20px; align-items: center; width: 100%; text-decoration: none;">
+            <img src="images/agrimachconnect-full-logo.png" alt="AgriMachConnect" class="auth-full-logo" style="width: min(240px, 85%); height: auto; object-fit: contain; display: block; filter: drop-shadow(0 4px 14px rgba(0,0,0,0.35));">
+        </a>
         <div class="form-header">
-            <h1 id="registerTitle">Create Your Account</h1>
-            <p>Join AgriMachConnect and get started.</p>
+            <h1 id="registerTitle" data-i18n="auth.createAccount">Create Your Account</h1>
+            <p data-i18n="auth.registerSubtitle">Join AgriMachConnect and get started.</p>
         </div>
 
         <p class="role-permission-note">
@@ -49,15 +57,15 @@
                 <line x1="10" y1="7" x2="10" y2="10"/>
                 <circle cx="10" cy="13.5" r="0.8" fill="currentColor"/>
             </svg>
-            <span><strong>Role Permanence Policy:</strong> Choose your role carefully. User roles are permanent and cannot be changed after registration.</span>
+            <span><strong data-i18n="auth.rolePolicyLabel">Role Permanence Policy:</strong> <span data-i18n="auth.rolePolicyText">Choose your role carefully. User roles are permanent and cannot be changed after registration.</span></span>
         </p>
         <form id="registrationForm" novalidate>
             <div class="form-group">
                 <div class="role-selection-label">
-                    <span>Choose Your Account Role</span>
-                    <span>Permanent &amp; Fixed</span>
+                    <span data-i18n="auth.chooseRole">Choose Your Account Role</span>
+                    <span data-i18n="auth.permanentFixed">Permanent &amp; Fixed</span>
                 </div>
-                <div class="role-choice-group" role="radiogroup" aria-label="Select Account Role">
+                <div class="role-choice-group" role="radiogroup" aria-label="Select Account Role" data-i18n-aria="auth.chooseRole">
                     <label class="role-choice is-selected" for="roleFarmer" id="cardRoleFarmer">
                         <input type="radio" id="roleFarmer" name="role" value="farmer" checked>
                         <div class="role-card-top">
@@ -86,22 +94,22 @@
                             </div>
                         </div>
                         <div class="role-title-row">
-                            <strong class="role-title">Farmer</strong>
-                            <span class="role-tag">Renter</span>
+                            <strong class="role-title" data-i18n="auth.roleFarmer">Farmer</strong>
+                            <span class="role-tag" data-i18n="auth.roleRenter">Renter</span>
                         </div>
-                        <p class="role-desc">Find and rent agricultural machinery.</p>
+                        <p class="role-desc" data-i18n="auth.farmerCardDesc">Find and rent agricultural machinery.</p>
                         <ul class="role-benefits-list">
                             <li>
                                 <svg class="benefit-check-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg>
-                                <span>Find and rent machinery</span>
+                                <span data-i18n="auth.benefitFindRent">Find and rent machinery</span>
                             </li>
                             <li>
                                 <svg class="benefit-check-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg>
-                                <span>Save time and costs</span>
+                                <span data-i18n="auth.benefitSaveCosts">Save time and costs</span>
                             </li>
                             <li>
                                 <svg class="benefit-check-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg>
-                                <span>Improve farming productivity</span>
+                                <span data-i18n="auth.benefitProductivity">Improve farming productivity</span>
                             </li>
                         </ul>
                     </label>
@@ -136,67 +144,67 @@
                             </div>
                         </div>
                         <div class="role-title-row">
-                            <strong class="role-title">Machinery Owner</strong>
-                            <span class="role-tag owner-tag">Partner</span>
+                            <strong class="role-title" data-i18n="auth.roleOwner">Machinery Owner</strong>
+                            <span class="role-tag owner-tag" data-i18n="auth.rolePartner">Partner</span>
                         </div>
-                        <p class="role-desc">List machinery and manage rental bookings.</p>
+                        <p class="role-desc" data-i18n="auth.ownerCardDesc">List machinery and manage rental bookings.</p>
                         <ul class="role-benefits-list">
                             <li>
                                 <svg class="benefit-check-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg>
-                                <span>List machinery</span>
+                                <span data-i18n="auth.benefitListMachinery">List machinery</span>
                             </li>
                             <li>
                                 <svg class="benefit-check-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg>
-                                <span>Manage rental bookings</span>
+                                <span data-i18n="auth.benefitManageBookings">Manage rental bookings</span>
                             </li>
                             <li>
                                 <svg class="benefit-check-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/></svg>
-                                <span>Earn rental income</span>
+                                <span data-i18n="auth.benefitEarnIncome">Earn rental income</span>
                             </li>
                         </ul>
                     </label>
                 </div>
             </div>
             <div class="form-group">
-                <label for="fullName">Full Name</label>
+                <label for="fullName" data-i18n="auth.fullName">Full Name</label>
                 <div class="registration-input-wrap">
                     <svg class="registration-input-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.7-3.4 3.1-5.2 7-5.2s6.3 1.8 7 5.2"/></svg>
-                    <input type="text" id="fullName" name="name" placeholder="e.g. Ramesh Kumar" autocomplete="name" required>
+                    <input type="text" id="fullName" name="name" placeholder="e.g. Ramesh Kumar" data-i18n-placeholder="auth.fullNamePlaceholder" autocomplete="name" required>
                 </div>
             </div>
             <div class="form-group">
-                <label for="phoneNumber">Mobile Number</label>
+                <label for="phoneNumber" data-i18n="auth.phone">Mobile Number</label>
                 <div class="registration-input-wrap">
                     <svg class="registration-input-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 4.5 9.6 4l2 4.5-1.8 1.6a13.3 13.3 0 0 0 4.1 4.1l1.6-1.8 4.5 2-.5 2.1c-.3 1.2-1.5 2-2.7 1.8C10.5 17.4 6.6 13.5 5.7 7.2c-.2-1.2.6-2.4 1.8-2.7Z"/></svg>
-                    <input type="tel" id="phoneNumber" name="phone" placeholder="e.g. +91 98765 43210" autocomplete="tel" inputmode="tel" required>
+                    <input type="tel" id="phoneNumber" name="phone" placeholder="e.g. +91 98765 43210" data-i18n-placeholder="auth.phonePlaceholder" autocomplete="tel" inputmode="tel" required>
                 </div>
             </div>
             <div class="form-group">
-                <label for="emailAddress">Email Address</label>
+                <label for="emailAddress" data-i18n="auth.email">Email Address</label>
                 <div class="registration-input-wrap">
                     <svg class="registration-input-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="5.5" width="17" height="13" rx="2"/><path d="m4.5 7 7.5 5.2L19.5 7"/></svg>
-                    <input type="email" id="emailAddress" name="email" placeholder="e.g. ramesh@gmail.com" autocomplete="email" required>
+                    <input type="email" id="emailAddress" name="email" placeholder="e.g. ramesh@gmail.com" data-i18n-placeholder="auth.emailPlaceholder" autocomplete="email" required>
                 </div>
             </div>
             <div class="form-group">
-                <label for="passwordField">Account Password</label>
+                <label for="passwordField" data-i18n="auth.password">Account Password</label>
                 <div class="password-input-wrap">
                     <svg class="registration-input-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-                    <input type="password" id="passwordField" name="password" placeholder="Choose a password" autocomplete="new-password" required>
-                    <button type="button" class="password-visibility-toggle" data-password-target="passwordField" aria-controls="passwordField" aria-pressed="false">Show</button>
+                    <input type="password" id="passwordField" name="password" placeholder="Choose a password" data-i18n-placeholder="auth.passwordPlaceholder" autocomplete="new-password" required>
+                    <button type="button" class="password-visibility-toggle" data-password-target="passwordField" aria-controls="passwordField" aria-pressed="false" data-i18n="auth.showPassword">Show</button>
                 </div>
             </div>
             <div class="form-group">
-                <label for="confirmPasswordField">Confirm Password</label>
+                <label for="confirmPasswordField" data-i18n="auth.confirmPassword">Confirm Password</label>
                 <div class="password-input-wrap">
                     <svg class="registration-input-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="12" height="9" rx="2"/><path d="M7 10V7a3 3 0 0 1 6 0v3M17 16l1.5 1.5L21 14"/></svg>
-                    <input type="password" id="confirmPasswordField" name="confirmPassword" placeholder="Re-enter your password" autocomplete="new-password" required>
-                    <button type="button" class="password-visibility-toggle" data-password-target="confirmPasswordField" aria-controls="confirmPasswordField" aria-pressed="false">Show</button>
+                    <input type="password" id="confirmPasswordField" name="confirmPassword" placeholder="Re-enter your password" data-i18n-placeholder="auth.confirmPasswordPlaceholder" autocomplete="new-password" required>
+                    <button type="button" class="password-visibility-toggle" data-password-target="confirmPasswordField" aria-controls="confirmPasswordField" aria-pressed="false" data-i18n="auth.showPassword">Show</button>
                 </div>
             </div>
             <p id="registrationFeedback" class="form-feedback" role="alert" aria-live="polite"></p>
-            <button type="submit" class="btn btn-accent" id="registerButton">Create Account</button>
-            <p class="auth-switch">Already have an account? <a href="login.html">Log in</a></p>
+            <button type="submit" class="btn btn-accent" id="registerButton" data-i18n="auth.createAccountBtn">Create Account</button>
+            <p class="auth-switch"><span data-i18n="auth.alreadyHaveAccount">Already have an account?</span> <a href="login.html" data-i18n="auth.logIn">Log in</a></p>
         </form>
     </section>
 </main>
@@ -208,13 +216,15 @@
                 <path d="m8 16.5 5.2 5.2L24.5 10"/>
             </svg>
         </div>
-        <h2 id="registrationSuccessTitle">Registration Successful!</h2>
-        <p id="registrationSuccessMessage">Your account has been created successfully.</p>
-        <button type="button" class="btn btn-accent" id="registrationSuccessOk">OK</button>
+        <h2 id="registrationSuccessTitle" data-i18n="auth.regSuccessTitle">Registration Successful!</h2>
+        <p id="registrationSuccessMessage" data-i18n="auth.regSuccessDefault">Your account has been created successfully.</p>
+        <button type="button" class="btn btn-accent" id="registrationSuccessOk" data-i18n="auth.regSuccessOk">OK</button>
     </section>
 </div>
 
 <script src="api.js"></script>
+<script src="translations.js"></script>
+<script src="i18n.js"></script>
 <script>
     const registrationForm = document.getElementById("registrationForm");
     const feedback = document.getElementById("registrationFeedback");
@@ -229,7 +239,10 @@
             const input = document.getElementById(toggle.dataset.passwordTarget);
             const showPassword = input.type === "password";
             input.type = showPassword ? "text" : "password";
-            toggle.textContent = showPassword ? "Hide" : "Show";
+            const i18n = window.AgriMachI18n;
+            toggle.textContent = showPassword 
+                ? (i18n ? i18n.t("auth.hidePassword", "Hide") : "Hide")
+                : (i18n ? i18n.t("auth.showPassword", "Show") : "Show");
             toggle.setAttribute("aria-pressed", String(showPassword));
             input.focus();
         });
@@ -238,13 +251,17 @@
     function validateMobileNumber() {
         const normalizedPhone = phoneInput.value.replace(/[()\s-]/g, "");
         const isValid = /^(?:\+?91)?[6-9]\d{9}$/.test(normalizedPhone);
-        phoneInput.setCustomValidity(isValid ? "" : "Enter a valid 10-digit Indian mobile number.");
+        const i18n = window.AgriMachI18n;
+        const msg = i18n ? i18n.t("auth.valMobileNumber", "Enter a valid 10-digit Indian mobile number.") : "Enter a valid 10-digit Indian mobile number.";
+        phoneInput.setCustomValidity(isValid ? "" : msg);
     }
 
     function validatePasswordMatch() {
+        const i18n = window.AgriMachI18n;
+        const msg = i18n ? i18n.t("auth.valPasswordMatch", "Passwords do not match.") : "Passwords do not match.";
         confirmationInput.setCustomValidity(
             confirmationInput.value && confirmationInput.value !== passwordInput.value
-                ? "Passwords do not match."
+                ? msg
                 : ""
         );
     }
@@ -253,11 +270,26 @@
     passwordInput.addEventListener("input", validatePasswordMatch);
     confirmationInput.addEventListener("input", validatePasswordMatch);
 
+    // Update dynamic text and toggles on language switch
+    window.addEventListener("languageChanged", () => {
+        const i18n = window.AgriMachI18n;
+        document.querySelectorAll(".password-visibility-toggle").forEach(toggle => {
+            const input = document.getElementById(toggle.dataset.passwordTarget);
+            const isShown = input && input.type === "text";
+            toggle.textContent = isShown
+                ? (i18n ? i18n.t("auth.hidePassword", "Hide") : "Hide")
+                : (i18n ? i18n.t("auth.showPassword", "Show") : "Show");
+        });
+        if (phoneInput.value) validateMobileNumber();
+        if (confirmationInput.value) validatePasswordMatch();
+    });
+
     registrationForm.addEventListener("submit", async event => {
         event.preventDefault();
         feedback.textContent = "";
         feedback.className = "form-feedback";
 
+        const i18n = window.AgriMachI18n;
         const name = document.getElementById("fullName").value.trim();
         const emailInput = document.getElementById("emailAddress");
         const email = emailInput.value.trim();
@@ -265,12 +297,16 @@
         validatePasswordMatch();
 
         if (!name) {
-            document.getElementById("fullName").setCustomValidity("Enter your full name.");
+            document.getElementById("fullName").setCustomValidity(
+                i18n ? i18n.t("auth.valFullName", "Enter your full name.") : "Enter your full name."
+            );
         } else {
             document.getElementById("fullName").setCustomValidity("");
         }
         if (!email) {
-            emailInput.setCustomValidity("Enter your email address.");
+            emailInput.setCustomValidity(
+                i18n ? i18n.t("auth.valEmail", "Enter your email address.") : "Enter your email address."
+            );
         } else {
             emailInput.setCustomValidity("");
         }
@@ -288,7 +324,7 @@
         }
 
         submitButton.disabled = true;
-        submitButton.textContent = "Creating Account...";
+        submitButton.textContent = i18n ? i18n.t("auth.creatingAccount", "Creating Account...") : "Creating Account...";
 
         try {
             const selectedRole = document.querySelector('input[name="role"]:checked')?.value || "farmer";
@@ -304,26 +340,35 @@
                 })
             });
             if (!data.user || !data.token) {
-                throw new Error("The server confirmed the request but returned an incomplete account session. Try logging in before submitting registration again.");
+                throw new Error(
+                    i18n ? i18n.t("auth.errIncompleteSession", "The server confirmed the request but returned an incomplete account session. Try logging in before submitting registration again.") : "The server confirmed the request but returned an incomplete account session. Try logging in before submitting registration again."
+                );
             }
-            const roleLabel = selectedRole === "owner" ? "Machinery Owner" : "Farmer";
-            document.getElementById("registrationSuccessMessage").textContent =
-                `Your ${roleLabel} account has been created successfully. Your role is permanent and cannot be changed.`;
+            const roleLabel = selectedRole === "owner"
+                ? (i18n ? i18n.t("auth.roleOwner", "Machinery Owner") : "Machinery Owner")
+                : (i18n ? i18n.t("auth.roleFarmer", "Farmer") : "Farmer");
+            
+            document.getElementById("registrationSuccessMessage").textContent = i18n
+                ? i18n.t("auth.regSuccessMessage", `Your ${roleLabel} account has been created successfully. Your role is permanent and cannot be changed.`, { role: roleLabel })
+                : `Your ${roleLabel} account has been created successfully. Your role is permanent and cannot be changed.`;
+            
             successPopup.hidden = false;
             document.getElementById("registrationSuccessOk").focus();
         } catch (error) {
             console.error("Registration request failed:", error);
             feedback.className = "form-feedback error";
+            const defaultErrMsg = i18n ? i18n.t("auth.errRegistrationFailed", "Registration could not be completed.") : "Registration could not be completed.";
             const errorMessage = error instanceof Error
                 ? error.message
-                : "Registration could not be completed.";
+                : defaultErrMsg;
+            const timeoutExtra = i18n ? i18n.t("auth.errServerProcessing", "The server may still finish processing; try logging in before submitting registration again.") : "The server may still finish processing; try logging in before submitting registration again.";
             feedback.textContent = error?.status === undefined &&
                 errorMessage.toLowerCase().includes("timed out")
-                ? `${errorMessage} The server may still finish processing; try logging in before submitting registration again.`
+                ? `${errorMessage} ${timeoutExtra}`
                 : errorMessage;
         } finally {
             submitButton.disabled = false;
-            submitButton.textContent = "Create Account";
+            submitButton.textContent = i18n ? i18n.t("auth.createAccountBtn", "Create Account") : "Create Account";
         }
     });
 

@@ -6,28 +6,38 @@
     <meta name="description" content="Review real farmer machinery booking requests.">
     <title>Booking Requests | AgriMech Connect</title>
     <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+    <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
+    <link rel="apple-touch-icon" href="images/agrimach-icon.png">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 <header>
-    <a href="index.html" class="logo-wrap" aria-label="AgriMech Connect Home">
-        <img src="images/logo.svg" alt="AgriMech Connect" class="logo-svg">
+    <a href="index.html" class="logo-wrap site-brand site-brand--dark" aria-label="AgriMachConnect Home">
+        <picture class="brand-picture">
+            <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
+            <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg">
+        </picture>
+        <span class="site-brand-tagline" data-i18n="brand.tagline">Rent | Farm | Grow Together.</span>
     </a>
     <button class="mobile-toggle" id="mobileToggle" aria-label="Toggle navigation" type="button">☰</button>
     <nav id="mainNav">
         <div class="nav-links">
-            <a href="owner-dashboard.html">Owner Portal</a>
-            <a href="add-machinery.html">Manage Machinery</a>
-            <a href="booking-requests.html" class="active">Booking Requests</a>
-            <a href="index.html" id="logoutLink" class="btn btn-sm btn-outline">Log out</a>
+            <a href="owner-dashboard.html" data-i18n="nav.ownerPortal">Owner Portal</a>
+            <a href="add-machinery.html" data-i18n="nav.manageMachinery">Manage Machinery</a>
+            <a href="booking-requests.html" class="active" data-i18n="nav.bookingRequests">Booking Requests</a>
+            <a href="messages.html" data-i18n="nav.messages">Messages</a>
+            <a href="index.html" id="logoutLink" class="btn btn-sm btn-outline" data-i18n="nav.logout">Log out</a>
         </div>
     </nav>
 </header>
 <main class="dashboard">
     <div style="margin-bottom:28px">
-        <span class="section-tag" style="margin-bottom:8px">Incoming requests</span>
-        <h1 style="font-family:var(--font-heading);font-size:clamp(1.8rem,3.5vw,2.5rem);font-weight:800;color:var(--ink-900);margin:0 0 6px">Farmer Booking Requests</h1>
-        <p style="color:var(--ink-500);margin:0">Review dates and respond to booking requests for your machinery.</p>
+        <span class="section-tag" style="margin-bottom:8px" data-i18n="ownerDashboard.incomingRequests">Incoming requests</span>
+        <h1 style="font-family:var(--font-heading);font-size:clamp(1.8rem,3.5vw,2.5rem);font-weight:800;color:var(--ink-900);margin:0 0 6px" data-i18n="ownerDashboard.pendingTitle">Farmer Booking Requests</h1>
+        <p style="color:var(--ink-500);margin:0" data-i18n="ownerDashboard.subheading">Review dates and respond to booking requests for your machinery.</p>
     </div>
     <p id="bookingMessage" class="form-feedback" role="status" aria-live="polite"></p>
     <div id="bookingList" class="machinery-grid" aria-live="polite"></div>
@@ -40,6 +50,8 @@
         localStorage.removeItem("user");
     });
 </script>
+<script src="translations.js"></script>
+<script src="i18n.js"></script>
 <script src="api.js"></script>
 <script src="booking-requests.js"></script>
 </body>

@@ -7,32 +7,48 @@ const {
 
 const router = express.Router();
 
+const {
+    getIndiaToday,
+    daysBetweenInclusive,
+    dateRangesOverlap
+} = require("../utils/dateAvailability");
+
+function getLocalTodayDateStr() {
+    return getIndiaToday();
+}
+
 function validDate(value) {
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-    const parsed = new Date(`${value}T00:00:00.000Z`);
-    return Number.isFinite(parsed.getTime()) &&
-        parsed.toISOString().slice(0, 10) === value &&
-        value >= new Date().toISOString().slice(0, 10);
+    const [y, m, d] = value.split("-").map(Number);
+    const parsed = new Date(y, m - 1, d);
+    if (parsed.getFullYear() !== y || parsed.getMonth() !== m - 1 || parsed.getDate() !== d) {
+        return false;
+    }
+    return value >= getLocalTodayDateStr();
 }
 
 function validTime(value) {
     return typeof value === "string" && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value);
 }
 
-function rentalEstimate(startTime, endTime, rate, unit) {
+function rentalEstimate(startTime, endTime, rate, unit, startDateStr = null, endDateStr = null) {
     const [startHour, startMinute] = startTime.split(":").map(Number);
     const [endHour, endMinute] = endTime.split(":").map(Number);
     const durationHours = ((endHour * 60 + endMinute) - (startHour * 60 + startMinute)) / 60;
-    const units = unit === "hour" ? durationHours : Math.max(1, Math.ceil(durationHours / 24));
+    const days = (startDateStr && endDateStr) ? Math.max(1, daysBetweenInclusive(startDateStr, endDateStr)) : 1;
+    const units = unit === "hour" ? (durationHours * days) : days;
     return Math.round(Number(rate) * units * 100) / 100;
 }
 
 function normalizeDateStr(value) {
     if (!value) return null;
     if (value instanceof Date) {
-        return value.toISOString().slice(0, 10);
+        const y = value.getFullYear();
+        const m = String(value.getMonth() + 1).padStart(2, "0");
+        const d = String(value.getDate()).padStart(2, "0");
+        return `${y}-${m}-${d}`;
     }
-    return String(value).slice(0, 10);
+    return String(value).trim().slice(0, 10);
 }
 
 function normalizeTimeStr(value) {
@@ -40,19 +56,29 @@ function normalizeTimeStr(value) {
     return String(value).trim().slice(0, 5);
 }
 
-function withinListingAvailability(listing, date, startTime, endTime) {
-    const d = normalizeDateStr(date);
-    const s = normalizeTimeStr(startTime);
-    const e = normalizeTimeStr(endTime);
+function withinListingAvailability(listing, startDate, endDateOrStartTime, startTimeOrEndTime, maybeEndTime) {
+    let endDate = startDate;
+    let startTime = endDateOrStartTime;
+    let endTime = startTimeOrEndTime;
+    if (maybeEndTime !== undefined) {
+        endDate = endDateOrStartTime;
+        startTime = startTimeOrEndTime;
+        endTime = maybeEndTime;
+    }
+
+    const sDate = normalizeDateStr(startDate);
+    const eDate = normalizeDateStr(endDate || startDate);
+    const sTime = normalizeTimeStr(startTime);
+    const eTime = normalizeTimeStr(endTime);
     const availStartDate = normalizeDateStr(listing.availability_start_date);
     const availEndDate = normalizeDateStr(listing.availability_end_date);
     const availStartTime = normalizeTimeStr(listing.availability_start_time);
     const availEndTime = normalizeTimeStr(listing.availability_end_time);
 
-    if (availStartDate && d && d < availStartDate) return false;
-    if (availEndDate && d && d > availEndDate) return false;
-    if (availStartTime && s && s < availStartTime) return false;
-    if (availEndTime && e && e > availEndTime) return false;
+    if (availStartDate && sDate && sDate < availStartDate) return false;
+    if (availEndDate && eDate && eDate > availEndDate) return false;
+    if (availStartTime && sTime && sTime < availStartTime) return false;
+    if (availEndTime && eTime && eTime > availEndTime) return false;
     return true;
 }
 
@@ -85,13 +111,25 @@ function formatAvailabilityMismatchMessage(listing) {
 }
 
 router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
-    const { machinery_id: machineryId, booking_date: bookingDate, start_time: startTime, end_time: endTime } = req.body;
+    const {
+        machinery_id: machineryId,
+        booking_date: bookingDate,
+        booking_end_date: bookingEndDateRaw,
+        start_time: startTime,
+        end_time: endTime
+    } = req.body;
+
+    const bookingEndDate = (bookingEndDateRaw && String(bookingEndDateRaw).trim())
+        ? String(bookingEndDateRaw).trim()
+        : bookingDate;
+
     if (!/^\d+$/.test(String(machineryId ?? ""))) {
         return res.status(400).json({ message: "Choose a valid machinery listing." });
     }
-    if (!validDate(bookingDate) || !validTime(startTime) || !validTime(endTime) || endTime <= startTime) {
+    if (!validDate(bookingDate) || !validDate(bookingEndDate) || bookingEndDate < bookingDate ||
+        !validTime(startTime) || !validTime(endTime) || endTime <= startTime) {
         return res.status(400).json({
-            message: "Choose a valid future date and an end time later than the start time."
+            message: "Choose valid future dates (end date on or after start date) and an end time later than start time."
         });
     }
 
@@ -103,7 +141,7 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
         transactionOpen = true;
 
         const listingResult = await client.query(
-                `SELECT id, availability, admin_active, price, price_unit,
+            `SELECT id, availability, admin_active, price, price_unit,
                     availability_start_date::TEXT, availability_end_date::TEXT,
                     availability_start_time::TEXT, availability_end_time::TEXT
              FROM machinery
@@ -117,7 +155,7 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
             return res.status(404).json({ message: "Machinery is not currently available." });
         }
         const listing = listingResult.rows[0];
-        if (!withinListingAvailability(listing, bookingDate, startTime, endTime)) {
+        if (!withinListingAvailability(listing, bookingDate, bookingEndDate, startTime, endTime)) {
             await client.query("ROLLBACK");
             transactionOpen = false;
             return res.status(409).json({ message: formatAvailabilityMismatchMessage(listing) });
@@ -127,36 +165,44 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
             `SELECT id
              FROM bookings
              WHERE machinery_id = $1
-               AND booking_date = $2
+               AND booking_date <= $3::DATE
+               AND COALESCE(booking_end_date, booking_date) >= $2::DATE
                AND status IN ('pending', 'accepted')
-               AND start_time < $4::TIME
-               AND end_time > $3::TIME
+               AND start_time < $5::TIME
+               AND end_time > $4::TIME
              LIMIT 1`,
-            [machineryId, bookingDate, startTime, endTime]
+            [machineryId, bookingDate, bookingEndDate, startTime, endTime]
         );
         if (overlap.rows.length) {
             await client.query("ROLLBACK");
             transactionOpen = false;
             return res.status(409).json({
-                message: "This machinery has a pending or accepted booking that overlaps this time. Choose another time."
+                message: "This machinery has a pending or accepted booking that overlaps this date range and time. Choose another date or time."
             });
         }
 
+        const calculatedTotal = rentalEstimate(startTime, endTime, listing.price, listing.price_unit || "day", bookingDate, bookingEndDate);
         const result = await client.query(
             `INSERT INTO bookings
-                (farmer_id, machinery_id, booking_date, start_time, end_time,
+                (farmer_id, machinery_id, booking_date, booking_end_date, start_time, end_time,
                  rental_rate, rental_unit, estimated_total, status)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'pending')
-             RETURNING *`,
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending')
+             RETURNING id, farmer_id, machinery_id,
+                 booking_date::TEXT AS booking_date,
+                 COALESCE(booking_end_date, booking_date)::TEXT AS booking_end_date,
+                 start_time::TEXT AS start_time,
+                 end_time::TEXT AS end_time,
+                 rental_rate, rental_unit, estimated_total, status, created_at`,
             [
                 req.user.id,
                 machineryId,
                 bookingDate,
+                bookingEndDate,
                 startTime,
                 endTime,
                 listing.price,
                 listing.price_unit || "day",
-                rentalEstimate(startTime, endTime, listing.price, listing.price_unit || "day")
+                calculatedTotal
             ]
         );
         await client.query("COMMIT");
@@ -183,13 +229,20 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
 router.get("/farmer", authenticateToken, requireRole("farmer"), async (req, res) => {
     try {
         const result = await pool.query(
-            `SELECT b.*, 
+            `SELECT b.id, b.farmer_id, b.machinery_id,
+                    b.booking_date::TEXT AS booking_date,
+                    COALESCE(b.booking_end_date, b.booking_date)::TEXT AS booking_end_date,
+                    b.start_time::TEXT AS start_time,
+                    b.end_time::TEXT AS end_time,
+                    b.rental_rate, b.rental_unit, b.estimated_total,
+                    b.status, b.created_at,
                     (b.created_at + INTERVAL '6 hours') AS cancellation_deadline,
                     (b.created_at > NOW() - INTERVAL '6 hours') AS cancellation_allowed,
                     m.name AS machinery_name, m.type AS machinery_type,
                     m.location, m.price, m.price_unit, m.image_url, m.specifications,
-                    b.rental_rate, b.rental_unit, b.estimated_total,
-                    u.name AS owner_name, u.phone AS owner_phone
+                    u.name AS owner_name,
+                    CASE WHEN b.status = 'accepted' THEN u.phone ELSE NULL END AS owner_phone,
+                    (SELECT c.id FROM conversations c WHERE c.farmer_id = b.farmer_id AND c.machinery_id = b.machinery_id LIMIT 1) AS conversation_id
              FROM bookings b
              JOIN machinery m ON b.machinery_id = m.id
              JOIN users u ON m.owner_id = u.id
@@ -207,9 +260,15 @@ router.get("/farmer", authenticateToken, requireRole("farmer"), async (req, res)
 router.get("/owner", authenticateToken, requireRole("owner"), async (req, res) => {
     try {
         const result = await pool.query(
-            `SELECT b.*, m.name AS machinery_name, m.type AS machinery_type,
-                    m.location, m.price, m.price_unit, m.image_url, m.specifications,
+            `SELECT b.id, b.farmer_id, b.machinery_id,
+                    b.booking_date::TEXT AS booking_date,
+                    COALESCE(b.booking_end_date, b.booking_date)::TEXT AS booking_end_date,
+                    b.start_time::TEXT AS start_time,
+                    b.end_time::TEXT AS end_time,
                     b.rental_rate, b.rental_unit, b.estimated_total,
+                    b.status, b.created_at,
+                    m.name AS machinery_name, m.type AS machinery_type,
+                    m.location, m.price, m.price_unit, m.image_url, m.specifications,
                     u.name AS farmer_name, u.phone AS farmer_phone, u.email AS farmer_email,
                     COALESCE(u.selected_location, u.farm_location) AS farmer_location,
                     COALESCE(u.selected_latitude, u.farm_latitude) AS farmer_latitude,
@@ -275,7 +334,13 @@ router.put("/:id/status", authenticateToken, async (req, res) => {
         }
 
         const bookingResult = await client.query(
-                `SELECT b.*, m.owner_id, m.availability,
+                `SELECT b.id, b.farmer_id, b.machinery_id,
+                    b.booking_date::TEXT AS booking_date,
+                    COALESCE(b.booking_end_date, b.booking_date)::TEXT AS booking_end_date,
+                    b.start_time::TEXT AS start_time,
+                    b.end_time::TEXT AS end_time,
+                    b.status, b.created_at,
+                    m.owner_id, m.availability,
                     (b.created_at > NOW() - INTERVAL '6 hours') AS cancellation_allowed,
                     m.availability_start_date::TEXT, m.availability_end_date::TEXT,
                     m.availability_start_time::TEXT, m.availability_end_time::TEXT
@@ -314,7 +379,7 @@ router.put("/:id/status", authenticateToken, async (req, res) => {
 
         if (isOwner && status === "accepted" && (
             !booking.availability ||
-            !withinListingAvailability(booking, booking.booking_date, booking.start_time, booking.end_time)
+            !withinListingAvailability(booking, booking.booking_date, booking.booking_end_date, booking.start_time, booking.end_time)
         )) {
             await client.query("ROLLBACK");
             transactionOpen = false;
@@ -337,18 +402,19 @@ router.put("/:id/status", authenticateToken, async (req, res) => {
                  FROM bookings
                  WHERE machinery_id = $1
                    AND id <> $2
-                   AND booking_date = $3
+                   AND booking_date <= $4::DATE
+                   AND COALESCE(booking_end_date, booking_date) >= $3::DATE
                    AND status = 'accepted'
-                   AND start_time < $5::TIME
-                   AND end_time > $4::TIME
+                   AND start_time < $6::TIME
+                   AND end_time > $5::TIME
                  LIMIT 1`,
-                [booking.machinery_id, booking.id, booking.booking_date, booking.start_time, booking.end_time]
+                [booking.machinery_id, booking.id, booking.booking_date, booking.booking_end_date, booking.start_time, booking.end_time]
             );
             if (conflict.rows.length) {
                 await client.query("ROLLBACK");
                 transactionOpen = false;
                 return res.status(409).json({
-                    message: "Another booking for this machinery has already been accepted for an overlapping time."
+                    message: "Another booking for this machinery has already been accepted for an overlapping date and time."
                 });
             }
         }
@@ -357,7 +423,12 @@ router.put("/:id/status", authenticateToken, async (req, res) => {
             `UPDATE bookings
              SET status = $1
              WHERE id = $2
-             RETURNING *`,
+             RETURNING id, farmer_id, machinery_id,
+                 booking_date::TEXT AS booking_date,
+                 COALESCE(booking_end_date, booking_date)::TEXT AS booking_end_date,
+                 start_time::TEXT AS start_time,
+                 end_time::TEXT AS end_time,
+                 rental_rate, rental_unit, estimated_total, status, created_at`,
             [status, booking.id]
         );
         await client.query("COMMIT");
@@ -380,6 +451,46 @@ router.put("/:id/status", authenticateToken, async (req, res) => {
         res.status(500).json({ message: "Failed to update booking status." });
     } finally {
         client?.release();
+    }
+});
+
+// GET /api/bookings/:id/owner-contact
+// Returns owner contact details ONLY if:
+// 1. Authenticated user is the farmer who created the booking (farmer_id = req.user.id)
+// 2. Booking status is 'accepted'
+router.get("/:id/owner-contact", authenticateToken, requireRole("farmer"), async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) {
+        return res.status(400).json({ message: "Invalid booking ID." });
+    }
+    try {
+        const result = await pool.query(
+            `SELECT b.id, b.status, b.farmer_id, u.name AS owner_name, u.phone AS owner_phone
+             FROM bookings b
+             JOIN machinery m ON b.machinery_id = m.id
+             JOIN users u ON m.owner_id = u.id
+             WHERE b.id = $1`,
+            [req.params.id]
+        );
+        if (!result.rows.length) {
+            return res.status(404).json({ message: "Booking not found." });
+        }
+        const booking = result.rows[0];
+        if (String(booking.farmer_id) !== String(req.user.id)) {
+            return res.status(403).json({ message: "You are not authorized to view this booking's contact details." });
+        }
+        if (booking.status !== "accepted") {
+            return res.status(403).json({
+                message: "Owner phone number is only available after the booking request has been accepted."
+            });
+        }
+        res.json({
+            booking_id: booking.id,
+            owner_name: booking.owner_name,
+            owner_phone: booking.owner_phone
+        });
+    } catch (error) {
+        console.error("Owner contact fetch failed:", error.message);
+        res.status(500).json({ message: "Failed to fetch owner contact." });
     }
 });
 

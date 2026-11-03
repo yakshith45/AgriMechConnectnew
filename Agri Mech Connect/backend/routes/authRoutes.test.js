@@ -63,7 +63,7 @@ mockedDatabaseModule.exports = {
                 }] : []
             };
         }
-        if (sql.includes("FROM bookings b") && sql.includes("WHERE m.owner_id = $1")) {
+        if (!sql.includes("FROM machinery m") && sql.includes("FROM bookings b") && sql.includes("WHERE m.owner_id = $1")) {
             return {
                 rows: Array.from(bookings.values())
                     .filter(item => Number(machineryListings.get(item.machinery_id)?.owner_id) === Number(values[0]))
@@ -178,7 +178,7 @@ mockedDatabaseModule.exports = {
             machineryListings.set(listing.id, listing);
             return { rows: [{ ...listing }] };
         }
-        if (sql.includes("SELECT * FROM machinery") && sql.includes("owner_id = $1")) {
+        if (sql.includes("FROM machinery") && (sql.includes("owner_id = $1") || sql.includes("m.owner_id = $1"))) {
             return {
                 rows: Array.from(machineryListings.values()).filter(item => item.owner_id === values[0])
             };
@@ -224,7 +224,7 @@ mockedDatabaseModule.exports = {
                     }))
             };
         }
-        if (sql.includes("FROM bookings b") && sql.includes("WHERE m.owner_id = $1")) {
+        if (!sql.includes("FROM machinery m") && sql.includes("FROM bookings b") && sql.includes("WHERE m.owner_id = $1")) {
             return {
                 rows: Array.from(bookings.values())
                     .filter(item => machineryListings.get(item.machinery_id)?.owner_id === values[0])
@@ -246,7 +246,7 @@ mockedDatabaseModule.exports = {
         if (sql.includes("WITH nearby AS")) {
             const [latitude, longitude, radius, category, matchingTypes, minPrice, maxPrice, date, start, end, tankCapacity,
                 availabilityDate, availabilityStart, availabilityEnd, horsepowerRange, horsepowerMinimum, horsepowerMaximum,
-                approvedTypes, noAvailabilityRestrictions] = values;
+                approvedTypes, noAvailabilityRestrictions, standard7Types, brand, condition] = values;
             const rows = [];
             for (const listing of machineryListings.values()) {
                 if (!listing.availability || listing.latitude == null || listing.longitude == null) continue;
@@ -333,7 +333,7 @@ mockedDatabaseModule.exports = {
                     bookings.set(booking.id, booking);
                     return { rows: [{ ...booking }] };
                 }
-                if (sql.includes("SELECT b.*, m.owner_id")) {
+                if (sql.includes("SELECT b.*, m.owner_id") || (sql.includes("FROM bookings b") && sql.includes("FOR UPDATE OF b"))) {
                     const booking = bookings.get(Number(values[0]));
                     const listing = booking && machineryListings.get(booking.machinery_id);
                     return { rows: booking && listing ? [{
@@ -1184,7 +1184,7 @@ test("marketplace search and booking flow use saved coordinates and enforce over
     });
     assert.equal((await wrongPowerSearch.json()).length, 0);
 
-    for (const type of ["All Machinery", "Sprayer Machine", "Other Machinery", "Other Agricultural Machinery"]) {
+    for (const type of ["All Machinery", "Sprayer Machine", "Other Agricultural Machinery"]) {
         const rejectedCategory = await fetch(`${baseUrl}/api/machinery-owner`, {
             method: "POST",
             headers: {

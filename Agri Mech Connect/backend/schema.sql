@@ -218,9 +218,14 @@ CREATE TABLE IF NOT EXISTS bookings (
 );
 
 ALTER TABLE bookings
+    ADD COLUMN IF NOT EXISTS booking_end_date DATE,
     ADD COLUMN IF NOT EXISTS rental_rate NUMERIC(12, 2),
     ADD COLUMN IF NOT EXISTS rental_unit TEXT,
     ADD COLUMN IF NOT EXISTS estimated_total NUMERIC(12, 2);
+
+UPDATE bookings
+SET booking_end_date = booking_date
+WHERE booking_end_date IS NULL;
 
 UPDATE bookings b
 SET rental_rate = m.price,

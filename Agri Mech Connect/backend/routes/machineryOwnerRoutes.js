@@ -8,9 +8,13 @@ const {
     authenticateToken,
     requireRole
 } = require("../middleware/authMiddleware");
+const {
+    calculateListingAvailability,
+    getIndiaToday
+} = require("../utils/dateAvailability");
 
 const router = express.Router();
-const PRICE_UNITS = ["hour", "day"];
+const PRICE_UNITS = ["hour", "day", "week"];
 const MAX_IMAGE_DATA_URL_LENGTH = 4_200_000;
 const MACHINERY_CATEGORIES = [
     "Tractor",
@@ -19,10 +23,11 @@ const MACHINERY_CATEGORIES = [
     "Power Tiller",
     "Adike (Arecanut) Sprayer",
     "Agricultural Drone",
-    "Trailer"
+    "Trailer",
+    "Other Machinery"
 ];
 
-router.use(authenticateToken, requireRole("owner"));
+router.use(authenticateToken, requireRole("owner", "farmer"));
 
 function optionalText(value, field, maxLength) {
     if (value == null) return { value: null };
@@ -62,8 +67,9 @@ function parseSpecifications(value) {
 function validAvailabilityDate(value) {
     if (value == null || value === "") return true;
     if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-    const parsed = new Date(`${value}T00:00:00.000Z`);
-    return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+    const [y, m, d] = value.split("-").map(Number);
+    const parsed = new Date(y, m - 1, d);
+    return parsed.getFullYear() === y && parsed.getMonth() === m - 1 && parsed.getDate() === d;
 }
 
 function normalizeAvailabilityTime(value) {
@@ -76,7 +82,7 @@ function normalizeAvailabilityTime(value) {
 function validImageUrl(value) {
     if (value == null || value === "") return true;
     if (typeof value !== "string" || value.length > MAX_IMAGE_DATA_URL_LENGTH) return false;
-    if (/^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) return true;
+    if (/^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/]+={0,2}$/.test(value)) return true;
     return /^(?:https?:\/\/|\/|images\/)[^\s]+$/i.test(value);
 }
 
@@ -108,8 +114,8 @@ function validateListing(body, { partial = false } = {}) {
                 return { error: `${key} must be non-empty text no longer than 200 characters.` };
             }
             const value = body[key].trim();
-            if (key === "type" && !MACHINERY_CATEGORIES.includes(value)) {
-                return { error: "Choose one of the seven supported machinery categories." };
+            if (key === "type" && !MACHINERY_CATEGORIES.includes(value) && value.toLowerCase() !== "other") {
+                return { error: "Choose one of the supported machinery categories or Other Machinery." };
             }
             fields[key] = value;
         }
@@ -123,7 +129,7 @@ function validateListing(body, { partial = false } = {}) {
     if (body.price_unit !== undefined || !partial) {
         const priceUnit = body.price_unit ?? "day";
         if (!PRICE_UNITS.includes(priceUnit)) {
-            return { error: "Pricing unit must be per hour or per day." };
+            return { error: "Pricing unit must be per hour, per day, or per week." };
         }
         fields.price_unit = priceUnit;
     }
@@ -148,6 +154,20 @@ function validateListing(body, { partial = false } = {}) {
             return { error: "Upload a PNG, JPEG, or WebP photo smaller than 3 MB." };
         }
         fields.image_url = body.image_url || null;
+    }
+    if (body.images !== undefined) {
+        if (!Array.isArray(body.images)) {
+            return { error: "Images must be a list of photo URLs or image files." };
+        }
+        const validImages = [];
+        for (const img of body.images) {
+            if (typeof img === "string" && validImageUrl(img)) {
+                validImages.push(img);
+            }
+        }
+        if (validImages.length && !fields.image_url) {
+            fields.image_url = validImages[0];
+        }
     }
     if (body.availability !== undefined) {
         if (typeof body.availability !== "boolean") {
@@ -204,18 +224,60 @@ function validateListing(body, { partial = false } = {}) {
 router.get("/", async (req, res) => {
     try {
         const result = await pool.query(
-            `SELECT * FROM machinery
-             WHERE owner_id = $1
-             ORDER BY created_at DESC`,
+            `SELECT m.id, m.owner_id, m.name, m.type, m.brand, m.model,
+                    m.description, m.price, m.price_unit, m.specifications,
+                    m.location, m.latitude, m.longitude, m.image_url,
+                    m.availability, m.admin_active, m.created_at,
+                    m.availability_start_date::TEXT AS availability_start_date,
+                    m.availability_end_date::TEXT AS availability_end_date,
+                    m.availability_start_time::TEXT AS availability_start_time,
+                    m.availability_end_time::TEXT AS availability_end_time,
+                    COALESCE(b_stats.total_bookings_count, 0) AS total_bookings_count,
+                    COALESCE(b_stats.pending_bookings_count, 0) AS pending_bookings_count,
+                    COALESCE(b_stats.accepted_bookings_count, 0) AS accepted_bookings_count,
+                    COALESCE(b_stats.active_bookings, '[]'::json) AS active_bookings
+             FROM machinery m
+             LEFT JOIN (
+                 SELECT b.machinery_id,
+                        COUNT(*)::INT AS total_bookings_count,
+                        COUNT(*) FILTER (WHERE b.status = 'pending')::INT AS pending_bookings_count,
+                        COUNT(*) FILTER (WHERE b.status = 'accepted')::INT AS accepted_bookings_count,
+                        COALESCE(json_agg(json_build_object(
+                            'id', b.id,
+                            'booking_date', b.booking_date::TEXT,
+                            'booking_end_date', COALESCE(b.booking_end_date, b.booking_date)::TEXT,
+                            'start_time', b.start_time::TEXT,
+                            'end_time', b.end_time::TEXT,
+                            'status', b.status,
+                            'farmer_name', u.name,
+                            'farmer_phone', u.phone,
+                            'estimated_total', b.estimated_total
+                        ) ORDER BY b.booking_date, b.start_time) FILTER (WHERE b.status IN ('pending', 'accepted')), '[]'::json) AS active_bookings
+                 FROM bookings b
+                 JOIN users u ON u.id = b.farmer_id
+                 GROUP BY b.machinery_id
+             ) b_stats ON b_stats.machinery_id = m.id
+             WHERE m.owner_id = $1
+             ORDER BY m.created_at DESC`,
             [req.user.id]
         );
+        const enriched = result.rows.map(listing => {
+            const acceptedBookings = (listing.active_bookings || []).filter(b => b.status === "accepted");
+            const availabilityInfo = calculateListingAvailability(listing, acceptedBookings);
+            return {
+                ...listing,
+                ...availabilityInfo
+            };
+        });
         console.info("Owner machinery listings loaded:", {
             ownerId: req.user.id,
-            totalListings: result.rows.length,
-            availableListings: result.rows.filter(listing => listing.availability === true).length,
-            listingIds: result.rows.map(listing => listing.id)
+            totalListings: enriched.length,
+            availableListings: enriched.filter(l => l.status === "active").length,
+            expiredListings: enriched.filter(l => l.status === "expired").length,
+            fullyBookedListings: enriched.filter(l => l.status === "fully_booked").length,
+            draftListings: enriched.filter(l => l.status === "draft").length
         });
-        res.json(result.rows);
+        res.json(enriched);
     } catch (error) {
         console.error("Owner listing fetch failed:", error.message);
         res.status(500).json({ message: "Failed to fetch your listings" });
@@ -235,7 +297,11 @@ router.post("/", async (req, res) => {
                  image_url, availability, availability_start_date, availability_end_date,
                  availability_start_time, availability_end_time)
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::JSONB,$10,$11,$12,$13,$14,$15,$16,$17,$18)
-             RETURNING *`,
+             RETURNING *,
+                 availability_start_date::TEXT AS availability_start_date,
+                 availability_end_date::TEXT AS availability_end_date,
+                 availability_start_time::TEXT AS availability_start_time,
+                 availability_end_time::TEXT AS availability_end_time`,
             [
                 req.user.id,
                 listing.name,
@@ -299,7 +365,11 @@ router.put("/:id", async (req, res) => {
                  availability_start_time = CASE WHEN $18 THEN $19::TIME ELSE availability_start_time END,
                  availability_end_time = CASE WHEN $20 THEN $21::TIME ELSE availability_end_time END
              WHERE id = $22 AND owner_id = $23
-             RETURNING *`,
+             RETURNING *,
+                 availability_start_date::TEXT AS availability_start_date,
+                 availability_end_date::TEXT AS availability_end_date,
+                 availability_start_time::TEXT AS availability_start_time,
+                 availability_end_time::TEXT AS availability_end_time`,
             [
                 listing.name ?? null,
                 listing.type ?? null,
@@ -356,6 +426,88 @@ router.delete("/:id", async (req, res) => {
         console.error("Machinery listing deactivation failed:", error.message);
         res.status(500).json({ message: "Failed to mark listing unavailable." });
     }
+});
+
+router.post("/:id/renew", async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) {
+        return res.status(400).json({ message: "Invalid machinery listing ID." });
+    }
+    const {
+        availability_start_date: startDateRaw,
+        availability_end_date: endDateRaw,
+        availability_start_time: startTimeRaw,
+        availability_end_time: endTimeRaw
+    } = req.body;
+
+    const todayStr = getIndiaToday();
+    const startDate = startDateRaw ? String(startDateRaw).trim().slice(0, 10) : todayStr;
+    const endDate = endDateRaw ? String(endDateRaw).trim().slice(0, 10) : null;
+
+    if (!validAvailabilityDate(startDate) || startDate < todayStr) {
+        return res.status(400).json({ message: "Renewal start date must be today or a future date." });
+    }
+    if (!endDate || !validAvailabilityDate(endDate) || endDate < startDate) {
+        return res.status(400).json({ message: "Renewal end date must be on or after the start date." });
+    }
+
+    const startTime = startTimeRaw !== undefined && startTimeRaw !== null && String(startTimeRaw).trim() !== ""
+        ? normalizeAvailabilityTime(startTimeRaw)
+        : null;
+    const endTime = endTimeRaw !== undefined && endTimeRaw !== null && String(endTimeRaw).trim() !== ""
+        ? normalizeAvailabilityTime(endTimeRaw)
+        : null;
+
+    if (startTime && endTime && startTime >= endTime) {
+        return res.status(400).json({ message: "Availability end time must be later than the start time." });
+    }
+
+    try {
+        const result = await pool.query(
+            `UPDATE machinery
+             SET availability = TRUE,
+                 availability_start_date = $1::DATE,
+                 availability_end_date = $2::DATE,
+                 availability_start_time = CASE WHEN $3::BOOLEAN THEN $4::TIME ELSE availability_start_time END,
+                 availability_end_time = CASE WHEN $5::BOOLEAN THEN $6::TIME ELSE availability_end_time END
+             WHERE id = $7 AND owner_id = $8
+             RETURNING *,
+                 availability_start_date::TEXT AS availability_start_date,
+                 availability_end_date::TEXT AS availability_end_date,
+                 availability_start_time::TEXT AS availability_start_time,
+                 availability_end_time::TEXT AS availability_end_time`,
+            [
+                startDate,
+                endDate,
+                startTime !== null,
+                startTime,
+                endTime !== null,
+                endTime,
+                req.params.id,
+                req.user.id
+            ]
+        );
+        if (!result.rows.length) {
+            return res.status(404).json({ message: "Machinery listing not found." });
+        }
+        const updated = result.rows[0];
+        const availabilityInfo = calculateListingAvailability(updated, []);
+        res.json({
+            message: "Listing renewed successfully and republished as active.",
+            machinery: {
+                ...updated,
+                ...availabilityInfo
+            }
+        });
+    } catch (error) {
+        console.error("Machinery renewal failed:", error.message);
+        res.status(500).json({ message: "Failed to renew machinery listing." });
+    }
+});
+
+router.put("/:id/renew", async (req, res) => {
+    // Alias PUT to POST handler
+    req.url = `/${req.params.id}/renew`;
+    return router.handle(req, res);
 });
 
 module.exports = router;

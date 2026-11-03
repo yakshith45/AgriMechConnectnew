@@ -6,10 +6,12 @@
     <meta name="description" content="Rent tractors and agricultural machinery near you. Save money, share equipment, and grow more with AgriMachConnect.">
     <title>AgriMachConnect — Smart Farming Starts Here</title>
     <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+    <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
+    <link rel="apple-touch-icon" href="images/agrimach-icon.png">
     <link rel="preload" as="image" href="images/Golden%20Hour%20Tractor%20in%20Farmland.png">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
     <style>
         .home-page {
@@ -75,11 +77,11 @@
 
         .home-logo img {
             display: block;
-            width: min(100%, 340px);
-            height: 86px;
+            width: min(100%, 210px);
+            height: 38px;
             flex: 0 0 auto;
-            object-fit: cover;
-            object-position: center;
+            object-fit: contain;
+            object-position: left center;
             transition: filter 220ms ease, transform 220ms ease;
         }
 
@@ -89,7 +91,7 @@
         }
 
         .home-brand-tagline {
-            margin-top: -7px;
+            margin-top: 2px;
             color: #ffffff;
             font-size: 0.74rem;
             font-weight: 600;
@@ -323,8 +325,8 @@
             }
 
             .home-logo img {
-                width: min(100%, 280px);
-                height: 72px;
+                width: min(100%, 200px);
+                height: 36px;
             }
 
             .home-brand-tagline {
@@ -350,8 +352,8 @@
             }
 
             .home-logo img {
-                width: min(100%, 260px);
-                height: 68px;
+                width: min(100%, 190px);
+                height: 34px;
             }
 
             .home-nav {
@@ -405,8 +407,8 @@
             }
 
             .home-logo img {
-                width: min(100%, 240px);
-                height: 64px;
+                width: min(100%, 180px);
+                height: 33px;
             }
 
             .home-nav {
@@ -439,8 +441,8 @@
             }
 
             .home-logo img {
-                width: min(100%, 230px);
-                height: 62px;
+                width: min(100%, 170px);
+                height: 31px;
             }
 
             .home-nav {
@@ -470,24 +472,27 @@
     <main>
         <section class="home-hero" aria-labelledby="home-title">
             <header class="home-header">
-                <a class="home-logo" href="index.html" aria-label="AgriMachConnect home">
-                    <img src="images/AgriMachConnect%20Leaf%20Gear%20Logo.png" alt="AgriMachConnect Leaf Gear Logo">
-                    <span class="home-brand-tagline">Rent | Farm | Grow Together.</span>
+                <a class="home-logo site-brand site-brand--dark" href="index.html" aria-label="AgriMachConnect home">
+                    <picture class="brand-picture">
+                        <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
+                        <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect Leaf Gear Logo">
+                    </picture>
+                    <span class="home-brand-tagline" data-i18n="brandTagline">Rent | Farm | Grow Together.</span>
                 </a>
                 <nav class="home-nav" aria-label="Main navigation">
-                    <a href="aboutus.html">
+                    <a href="aboutus.html" data-i18n="nav.aboutUs">
                         <svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg>
                         About Us
                     </a>
-                    <a href="contact.html">
+                    <a href="contact.html" data-i18n="nav.contactUs">
                         <svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
                         Contact Us
                     </a>
-                    <a href="login.html">
+                    <a href="login.html" data-i18n="nav.login">
                         <svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg>
                         Login
                     </a>
-                    <a class="home-register" href="register.html">
+                    <a class="home-register" href="register.html" data-i18n="nav.register">
                         <svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a6 6 0 0 1 6-6h2m6-2v8m-4-4h8"/></svg>
                         Register
                     </a>
@@ -495,15 +500,15 @@
             </header>
 
             <div class="home-hero-content">
-                <p class="home-eyebrow">Shared equipment. Stronger harvests.</p>
-                <h1 class="home-title" id="home-title">Smart Farming <span>Starts Here</span></h1>
-                <p class="home-tagline">Rent Machinery. Save Money. Grow More.</p>
+                <p class="home-eyebrow" data-i18n="home.eyebrow">Shared equipment. Stronger harvests.</p>
+                <h1 class="home-title" id="home-title"><span data-i18n="home.titleMain">Smart Farming</span> <span data-i18n="home.titleHighlight">Starts Here</span></h1>
+                <p class="home-tagline" data-i18n="home.tagline">Rent Machinery. Save Money. Grow More.</p>
                 <div class="home-actions">
-                    <a class="home-button" href="login.html">
+                    <a class="home-button" href="login.html" data-i18n="nav.login">
                         <svg class="home-button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg>
                         Login
                     </a>
-                    <a class="home-button home-register" href="register.html">
+                    <a class="home-button home-register" href="register.html" data-i18n="nav.register">
                         <svg class="home-button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a6 6 0 0 1 6-6h2m6-2v8m-4-4h8"/></svg>
                         Register
                     </a>
@@ -513,10 +518,12 @@
     </main>
     <footer class="home-footer">
         <a class="home-footer-brand" href="index.html" aria-label="AgriMachConnect home">
-            <img src="images/AgriMachConnect%20Leaf%20Gear%20Logo.png" alt="AgriMachConnect Leaf Gear Logo">
-            <span class="home-brand-tagline">Rent | Farm | Grow Together.</span>
+            <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect Leaf Gear Logo">
+            <span class="home-brand-tagline" data-i18n="brandTagline">Rent | Farm | Grow Together.</span>
         </a>
-        <p>Connecting farms with the machinery that helps them grow.</p>
+        <p data-i18n="home.footerCopy">Connecting farms with the machinery that helps them grow.</p>
     </footer>
+    <script src="translations.js"></script>
+    <script src="i18n.js"></script>
 </body>
 </html>

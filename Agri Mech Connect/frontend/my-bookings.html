@@ -3,50 +3,257 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="View real machinery booking requests and their status.">
-    <title>My Bookings | AgriMech Connect</title>
+    <meta name="description" content="Manage and track your agricultural machinery rental reservations, chat with owners, and view booking statuses.">
+    <title>My Bookings | AgriMachConnect</title>
     <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+    <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
+    <link rel="apple-touch-icon" href="images/agrimach-icon.png">
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/my-bookings.css">
 </head>
-<body>
-<header>
-    <a href="index.html" class="logo-wrap" aria-label="AgriMech Connect Home">
-        <img src="images/logo.svg" alt="AgriMech Connect" class="logo-svg">
+<body class="bookings-page">
+
+<!-- Dark Forest-Green Navigation Bar -->
+<header class="bookings-header-nav">
+    <a href="farmer-dashboard.html" class="logo-wrap site-brand site-brand--dark" aria-label="AgriMachConnect Home">
+        <picture class="brand-picture">
+            <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
+            <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg">
+        </picture>
+        <span class="site-brand-tagline">Rent | Farm | Grow Together.</span>
     </a>
-    <button class="mobile-toggle" id="mobileToggle" aria-label="Toggle navigation" type="button">☰</button>
-    <nav id="mainNav">
-        <div class="nav-links">
-            <a href="farmer-dashboard.html">Available Machinery</a>
-            <a href="my-bookings.html" class="active">My Bookings</a>
-            <a href="index.html" id="logoutLink" class="btn btn-sm btn-outline">Log out</a>
+
+    <button type="button" class="mobile-toggle" id="mobileToggle" aria-label="Toggle navigation menu">☰</button>
+
+    <nav class="nav-links" id="mainNavLinks" aria-label="Farmer Navigation">
+        <a href="farmer-dashboard.html" class="nav-link">
+            <svg class="nav-icon" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg>
+            <span data-i18n="nav.availableMachinery">Available Machinery</span>
+        </a>
+        <a href="my-bookings.html" class="nav-link nav-pill-active" aria-current="page">
+            <svg class="nav-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+            <span data-i18n="nav.myBookings">My Bookings</span>
+        </a>
+        <a href="messages.html" class="nav-link" id="navMessagesLink" title="Messages">
+            <svg class="nav-icon" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+            <span data-i18n="nav.messages">Messages</span>
+            <span id="unreadMessagesBadge" class="nav-count-badge" style="display:none;">0</span>
+        </a>
+        <button type="button" class="nav-icon-btn" id="navNotificationsBtn" title="Notifications" aria-label="Notifications">
+            <svg class="nav-icon" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+            <span class="nav-notification-dot" aria-hidden="true"></span>
+        </button>
+
+        <!-- User Profile Dropdown -->
+        <div class="nav-user-dropdown-wrap">
+            <button type="button" class="nav-user-btn" id="navUserMenuBtn" aria-expanded="false" aria-haspopup="true">
+                <div class="nav-avatar" id="navUserAvatar">F</div>
+                <span class="nav-username" id="navUserName">Farmer</span>
+                <svg class="nav-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
+            </button>
+            <div class="nav-user-menu" id="navUserMenu" hidden>
+                <div class="nav-user-header">
+                    <strong id="menuUserFullName">Farmer</strong>
+                    <small id="menuUserEmail">farmer@agrimech.in</small>
+                    <span class="nav-location-pill" id="menuUserLocation">📍 Confirmed Location</span>
+                </div>
+                <div class="nav-user-divider"></div>
+                <a href="select-role-location.html" class="nav-dropdown-item">
+                    <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
+                    <span data-i18n="nav.changeLocation">Change Confirmed Location</span>
+                </a>
+                <a href="farmer-dashboard.html" class="nav-dropdown-item">
+                    <svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg>
+                    <span data-i18n="myBookings.browseMachinery">Browse Available Machinery</span>
+                </a>
+                <div class="nav-user-divider"></div>
+                <button type="button" class="nav-dropdown-item nav-logout-item" id="logoutBtn">
+                    <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    <span data-i18n="nav.logout">Sign Out</span>
+                </button>
+            </div>
         </div>
     </nav>
 </header>
-<main class="dashboard">
-    <div style="margin-bottom:28px">
-        <span class="section-tag" style="margin-bottom:8px">Farmer reservations</span>
-        <h1 style="font-family:var(--font-heading);font-size:clamp(1.8rem,3.5vw,2.5rem);font-weight:800;color:var(--ink-900);margin:0 0 6px">My Machinery Bookings</h1>
-        <p style="color:var(--ink-500);margin:0">Track your real booking requests, status, and available owner contact details. You may cancel within 6 hours of submitting a request; the server checks the recorded booking time.</p>
+
+<!-- Main Page Content -->
+<main class="bookings-main">
+
+    <!-- Hero Banner Card with Tractor Image -->
+    <section class="bookings-hero-card" aria-label="Page overview">
+        <div class="hero-content">
+            <div class="hero-icon-badge" aria-hidden="true">
+                <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+            </div>
+            <div class="hero-text">
+                <div class="hero-tag">
+                    <svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:#065f46;fill:none;stroke-width:2.2;"><path d="M11 20A7 7 0 0 1 4 13c0-4.5 4.5-9 8-11 3.5 2 8 6.5 8 11a7 7 0 0 1-7 7Z"></path><path d="M12 20v-8"></path></svg>
+                    <span data-i18n="myBookings.eyebrow">FARMER RESERVATIONS</span>
+                </div>
+                <h1 data-i18n="myBookings.title">My Machinery Bookings</h1>
+                <p data-i18n="myBookings.subtitle">Track your booking requests, status, and owner contact details. You may cancel within 6 hours of submitting a request.</p>
+            </div>
+        </div>
+        <div class="hero-graphic" aria-hidden="true">
+            <img src="images/Golden%20Hour%20Tractor%20in%20Farmland.png" alt="Tractor in farmland at golden hour" class="hero-tractor-img">
+        </div>
+    </section>
+
+    <!-- Booking Status Summary Cards / Tabs Bar with Real Database Counts -->
+    <section class="bookings-tabs-bar" role="tablist" aria-label="Booking status summary cards">
+        <button type="button" class="status-tab active" data-status="all" role="tab" aria-selected="true" title="Filter by All Bookings">
+            <svg class="tab-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
+            <span data-i18n="status.allBookings">All Bookings</span>
+            <span class="tab-badge badge-all" id="countAll">0</span>
+        </button>
+        <button type="button" class="status-tab" data-status="pending" role="tab" aria-selected="false" title="Filter by Pending Bookings">
+            <svg class="tab-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+            <span data-i18n="status.pending">Pending</span>
+            <span class="tab-badge badge-pending" id="countPending">0</span>
+        </button>
+        <button type="button" class="status-tab" data-status="accepted" role="tab" aria-selected="false" title="Filter by Accepted Bookings">
+            <svg class="tab-icon" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+            <span data-i18n="status.accepted">Accepted</span>
+            <span class="tab-badge badge-accepted" id="countAccepted">0</span>
+        </button>
+        <button type="button" class="status-tab" data-status="rejected" role="tab" aria-selected="false" title="Filter by Rejected Bookings">
+            <svg class="tab-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="15" y1="9" x2="9" y2="15"></line><line x1="9" y1="9" x2="15" y2="15"></line></svg>
+            <span data-i18n="status.rejected">Rejected</span>
+            <span class="tab-badge badge-rejected" id="countRejected">0</span>
+        </button>
+        <button type="button" class="status-tab" data-status="cancelled" role="tab" aria-selected="false" title="Filter by Cancelled Bookings">
+            <svg class="tab-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="8" y1="12" x2="16" y2="12"></line></svg>
+            <span data-i18n="status.cancelled">Cancelled</span>
+            <span class="tab-badge badge-cancelled" id="countCancelled">0</span>
+        </button>
+    </section>
+
+    <!-- Search and Date Filter Bar -->
+    <section class="bookings-filters-bar" aria-label="Filter bookings">
+        <div class="filter-search-group">
+            <svg class="filter-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
+            <input type="text" id="bookingSearchInput" data-i18n-placeholder="myBookings.searchPlaceholder" placeholder="Search by machinery name or booking ID..." aria-label="Search bookings">
+        </div>
+        <div class="unified-date-picker-wrap">
+            <svg class="date-side-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+            <input type="text" onfocus="this.type='date'" onblur="if(!this.value)this.type='text'" id="bookingFromDate" class="unified-date-input" aria-label="Filter from date" data-i18n-placeholder="myBookings.fromDate" placeholder="From Date">
+            <span class="unified-date-sep">&mdash;</span>
+            <input type="text" onfocus="this.type='date'" onblur="if(!this.value)this.type='text'" id="bookingToDate" class="unified-date-input" aria-label="Filter to date" data-i18n-placeholder="myBookings.toDate" placeholder="To Date">
+            <svg class="date-side-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+        </div>
+        <div class="filter-actions-group">
+            <button type="button" id="resetFiltersBtn" class="filter-reset-btn" title="Reset all search filters">
+                <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"></path><path d="M21 3v5h-5"></path><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"></path><path d="M3 21v-5h5"></path></svg>
+                <span data-i18n="common.reset">Reset</span>
+            </button>
+            <button type="button" id="applyFiltersBtn" class="filter-apply-btn" title="Apply search and date filters">
+                <svg viewBox="0 0 24 24"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon></svg>
+                <span data-i18n="common.applyFilter">Apply Filter</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- Skeleton Shimmer Loaders -->
+    <div id="bookingSkeletons" class="bookings-grid" style="display:none;" aria-hidden="true">
+        <div class="booking-skeleton-card">
+            <div class="skeleton-shimmer skeleton-badge"></div>
+            <div class="skeleton-machine-row">
+                <div class="skeleton-shimmer skeleton-img"></div>
+                <div class="skeleton-lines">
+                    <div class="skeleton-shimmer skeleton-line" style="width:85%;"></div>
+                    <div class="skeleton-shimmer skeleton-line" style="width:50%;"></div>
+                    <div class="skeleton-shimmer skeleton-line" style="width:70%;"></div>
+                </div>
+            </div>
+            <div class="skeleton-shimmer skeleton-line" style="width:100%;height:32px;margin-top:8px;"></div>
+        </div>
+        <div class="booking-skeleton-card">
+            <div class="skeleton-shimmer skeleton-badge"></div>
+            <div class="skeleton-machine-row">
+                <div class="skeleton-shimmer skeleton-img"></div>
+                <div class="skeleton-lines">
+                    <div class="skeleton-shimmer skeleton-line" style="width:85%;"></div>
+                    <div class="skeleton-shimmer skeleton-line" style="width:50%;"></div>
+                    <div class="skeleton-shimmer skeleton-line" style="width:70%;"></div>
+                </div>
+            </div>
+            <div class="skeleton-shimmer skeleton-line" style="width:100%;height:32px;margin-top:8px;"></div>
+        </div>
+        <div class="booking-skeleton-card">
+            <div class="skeleton-shimmer skeleton-badge"></div>
+            <div class="skeleton-machine-row">
+                <div class="skeleton-shimmer skeleton-img"></div>
+                <div class="skeleton-lines">
+                    <div class="skeleton-shimmer skeleton-line" style="width:85%;"></div>
+                    <div class="skeleton-shimmer skeleton-line" style="width:50%;"></div>
+                    <div class="skeleton-shimmer skeleton-line" style="width:70%;"></div>
+                </div>
+            </div>
+            <div class="skeleton-shimmer skeleton-line" style="width:100%;height:32px;margin-top:8px;"></div>
+        </div>
     </div>
-    <div class="filter-chips" style="margin-bottom:24px" role="group" aria-label="Filter bookings">
-        <button type="button" class="filter-chip active" data-filter="all">All Bookings</button>
-        <button type="button" class="filter-chip" data-filter="pending">Pending</button>
-        <button type="button" class="filter-chip" data-filter="accepted">Accepted</button>
-        <button type="button" class="filter-chip" data-filter="rejected">Rejected</button>
-        <button type="button" class="filter-chip" data-filter="cancelled">Cancelled</button>
+
+    <!-- Alert Message / Error Banner -->
+    <p id="bookingMessage" class="form-feedback" role="status" aria-live="polite" style="display:none;"></p>
+
+    <!-- Bookings 3-Column Responsive Grid -->
+    <section class="bookings-grid" id="bookingList" aria-live="polite"></section>
+
+    <!-- Pagination & Results Count Bar -->
+    <div class="bookings-pagination-bar" id="bookingsPaginationBar" style="display:none;">
+        <div class="bookings-count-label" id="bookingsCountLabel">Showing 0 bookings</div>
+        <div class="pagination-controls" id="paginationControls"></div>
+        <a href="farmer-dashboard.html" class="pagination-btn browse-more-btn">
+            <svg viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="m12 5 7 7-7 7"></path></svg>
+            <span data-i18n="myBookings.browseMachinery">Browse Available Machinery</span>
+        </a>
     </div>
-    <p id="bookingMessage" class="form-feedback" role="status" aria-live="polite"></p>
-    <div id="bookingList" class="machinery-grid" aria-live="polite"></div>
-    <p><a href="farmer-dashboard.html" class="btn btn-sm btn-accent">Browse available machinery</a></p>
+
 </main>
-<footer><div class="footer-bottom" style="margin:0 auto;text-align:center"><div>&copy; 2026 AgriMech Connect. Modern Agricultural Equipment Sharing.</div></div></footer>
-<script>
-    document.getElementById("mobileToggle")?.addEventListener("click", () => document.getElementById("mainNav").classList.toggle("show"));
-    document.getElementById("logoutLink")?.addEventListener("click", () => {
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
-    });
-</script>
+
+<!-- Booking Full Details Modal Dialog -->
+<dialog id="bookingDetailsModal" class="details-modal" aria-labelledby="bookingDetailsTitle">
+    <div class="details-modal-header">
+        <h3 id="bookingDetailsTitle" data-i18n="myBookings.specsTitle">Machinery Booking Details</h3>
+        <button type="button" class="chat-dialog-close" id="bookingDetailsClose" aria-label="Close details">×</button>
+    </div>
+    <div class="details-modal-content" id="bookingDetailsContent"></div>
+</dialog>
+
+<!-- Cancellation Confirmation Modal Dialog -->
+<dialog id="cancelConfirmModal" class="cancel-modal" aria-labelledby="cancelModalTitle" aria-describedby="cancelModalDesc">
+    <div class="cancel-modal-card">
+        <div class="cancel-modal-icon-wrap" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
+        </div>
+        <h3 id="cancelModalTitle" data-i18n="myBookings.cancelModalTitle">Cancel Booking Request?</h3>
+        <p id="cancelModalDesc" class="cancel-modal-subtitle" data-i18n="myBookings.cancelModalPrompt">Are you sure you want to cancel this booking? Its reserved time slot will be released for other farmers.</p>
+        <div class="cancel-modal-details" id="cancelModalDetails"></div>
+        <p class="cancel-modal-warning" data-i18n="bookings.cannotUndo">⚠️ This action cannot be reversed once confirmed.</p>
+        <div class="cancel-modal-actions">
+            <button type="button" class="btn btn-outline" id="keepBookingBtn" data-i18n="myBookings.keepBooking">Keep Booking</button>
+            <button type="button" class="btn btn-danger" id="confirmCancelBtn" data-i18n="myBookings.confirmCancel">Yes, Cancel Booking</button>
+        </div>
+    </div>
+</dialog>
+
+<!-- Floating Toast Notification -->
+<div id="bookingToast" class="booking-toast" role="status" aria-live="polite" style="display:none;">
+    <svg style="width:18px;height:18px;stroke:#34d399;fill:none;stroke-width:2;" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+    <span id="toastMessage"></span>
+</div>
+
+<footer>
+    <div class="footer-bottom" style="margin:40px auto 20px;text-align:center;color:#64748b;font-size:0.86rem;">
+        <div>&copy; 2026 AgriMech Connect. Modern Agricultural Equipment Sharing.</div>
+    </div>
+</footer>
+
+<script src="translations.js"></script>
+<script src="i18n.js"></script>
 <script src="api.js"></script>
 <script src="my-bookings.js"></script>
 </body>

@@ -3,113 +3,237 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Confirm your AgriMachConnect role and service location.">
-    <title>Select Your Role &amp; Location | AgriMachConnect</title>
+    <meta name="description" content="Set your AgriMachConnect farming location within 25 km of Sullia.">
+    <title data-i18n="location.pageTitle">Set Your Farming Location | AgriMachConnect</title>
     <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+    <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
+    <link rel="apple-touch-icon" href="images/agrimach-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" onerror="this.onerror=null;this.href='https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css';">
 </head>
-<body class="auth-page role-location-page">
-    <header>
-        <a href="index.html" class="logo-wrap site-brand" aria-label="AgriMachConnect Home">
-            <img src="images/AgriMachConnect%20Leaf%20Gear%20Logo.png" alt="AgriMachConnect leaf and gear logo" class="logo-svg">
-            <span class="site-brand-tagline">Rent | Farm | Grow Together.</span>
+<body class="auth-page role-location-page farmer-location-mode">
+    <!-- Dark Forest-Green Header Bar -->
+    <header class="role-location-header">
+        <a href="index.html" class="logo-wrap site-brand site-brand--dark" aria-label="AgriMachConnect Home">
+            <picture class="brand-picture">
+                <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
+                <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg logo-dark">
+            </picture>
+            <span class="site-brand-tagline" data-i18n="brand.tagline">Rent | Farm | Grow Together.</span>
         </a>
-        <nav aria-label="Main navigation">
-            <div class="nav-links">
-                <a href="index.html">Home</a>
-                <a href="login.html" id="logoutLink">Log out</a>
-            </div>
+        <nav class="nav-links" aria-label="Main navigation">
+            <a href="index.html" class="nav-home-link" data-i18n="nav.home">Home</a>
+            <!-- Mount point for multi-language selector pill -->
+            <div id="langSelectorMount" class="nav-lang-mount"></div>
+            <a href="login.html" id="logoutLink" class="nav-logout-btn" data-i18n="nav.logout">Log out</a>
         </nav>
     </header>
 
     <main class="role-location-main">
-        <section class="role-location-heading">
-            <span class="role-location-kicker"><span aria-hidden="true">✦</span> YOUR AGRICULTURAL MARKETPLACE</span>
-            <h1>Select Your Role <span>&amp; Location</span></h1>
-            <p>Choose how you want to use AgriMachConnect, then set your location to get started.</p>
-        </section>
+        <!-- Background decorative ambient lighting -->
+        <div class="farmer-ambient-backdrop" aria-hidden="true">
+            <div class="ambient-glow glow-emerald"></div>
+            <div class="ambient-glow glow-gold"></div>
+        </div>
 
-        <form id="roleLocationForm" class="role-location-card">
-            <div class="account-role-display-panel" style="margin-bottom: 24px; padding: 18px; border-radius: 12px; background: rgba(11, 61, 37, 0.05); border: 1px solid rgba(11, 61, 37, 0.15); display: flex; align-items: center; justify-content: space-between; gap: 16px;">
-                <div style="display: flex; align-items: center; gap: 14px;">
-                    <span id="roleBadgeIcon" style="font-size: 2rem;" aria-hidden="true">🌾</span>
-                    <div>
-                        <div style="display: flex; align-items: center; gap: 8px;">
-                            <strong id="roleBadgeTitle" style="font-size: 1.15rem; color: var(--ink-900);">Farmer Account</strong>
-                            <span style="display: inline-block; padding: 2px 8px; border-radius: 999px; background: #e6f4ea; color: #137333; font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;">Permanent Role</span>
-                        </div>
-                        <small id="roleBadgeDescription" style="color: var(--ink-600); display: block; margin-top: 2px;">Your role was fixed at registration and cannot be modified.</small>
+        <!-- Section Heading: Farmer Exclusivity -->
+        <section class="role-location-heading">
+            <div class="farmer-kicker-pill">
+                <span class="kicker-sparkle" aria-hidden="true">✦</span>
+                <span data-i18n="location.kicker">YOUR AGRICULTURAL MARKETPLACE</span>
+            </div>
+            <h1 class="farmer-page-title" data-i18n="location.heading">Set Your Farming Location</h1>
+            <p class="farmer-page-subtitle" data-i18n="location.subtitle">Choose a village and fine-tune your pin within 25 km of Sullia.</p>
+
+            <!-- Farmer Account Permanent Role Badge -->
+            <div class="farmer-account-badge-card" role="region" aria-label="Farmer Account Information">
+                <div class="badge-icon-box" aria-hidden="true">🌾</div>
+                <div class="badge-text-box">
+                    <div class="badge-title-row">
+                        <strong id="roleBadgeTitle" class="badge-role-title" data-i18n="location.farmerAccount">Farmer Account</strong>
+                        <span class="badge-pill-permanent" data-i18n="location.permanentRole">Permanent Role</span>
                     </div>
+                    <small id="roleBadgeDescription" class="badge-role-desc" data-i18n="location.farmerBadgeDesc">Your Farmer role is permanent and cannot be modified.</small>
                 </div>
             </div>
+        </section>
 
-            <section class="location-picker" aria-labelledby="locationPickerTitle">
-                <div class="location-picker-heading">
-                    <div class="location-picker-title">
-                        <span class="workflow-step">2</span>
-                        <div>
-                            <h2 id="locationPickerTitle">Set your location</h2>
-                            <p>Choose a village and fine-tune your pin within 25 km of Sullia.</p>
-                        </div>
-                    </div>
-                    <label class="map-provider-control" for="mapProvider">
-                        Map style
-                        <select id="mapProvider" aria-label="Map provider">
-                            <option value="osm">OpenStreetMap</option>
-                            <option value="google" disabled>Google Maps (not configured)</option>
-                        </select>
-                    </label>
+        <!-- Main Location Selection Form -->
+        <form id="roleLocationForm" class="role-location-card" novalidate>
+            <!-- 1. Village & Gram Panchayat Search Section -->
+            <section class="farmer-search-section" aria-label="Location search">
+                <label for="locationSearch" class="search-label" data-i18n="location.searchLabel">Search village or Gram Panchayat</label>
+                <div class="search-input-wrapper">
+                    <span class="search-leading-icon" aria-hidden="true">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                        </svg>
+                    </span>
+                    <input id="locationSearch" type="search" autocomplete="off" placeholder="Search village or Gram Panchayat" data-i18n-placeholder="location.searchPlaceholder" aria-describedby="locationSearchHelp">
+                    <button type="button" id="clearLocationSearch" class="btn-search-clear" aria-label="Clear search" data-i18n-title="location.clearSearch" title="Clear search" hidden>✕</button>
+                    <button type="button" class="btn btn-outline btn-use-curr-location" id="useCurrentLocation">
+                        <span class="btn-curr-loc-icon" aria-hidden="true">◎</span>
+                        <span class="btn-curr-loc-label" data-i18n="location.useCurrentLocation">Use My Current Location</span>
+                    </button>
                 </div>
-
-                <label class="visually-hidden" for="locationSearch">Search villages and addresses</label>
-                <div class="location-search-row">
-                    <span class="location-search-icon" aria-hidden="true">⌕</span>
-                    <input id="locationSearch" type="search" autocomplete="off" placeholder="Search village or gram panchayat" aria-describedby="locationSearchHelp">
-                    <button type="button" class="btn btn-outline location-current-button" id="useCurrentLocation"><span aria-hidden="true">◎</span> Use My Current Location</button>
-                </div>
-                <p id="locationSearchHelp" class="location-search-help">Search real village and gram panchayat names around Sullia. Results depend on OpenStreetMap data coverage.</p>
+                <p id="locationSearchHelp" class="search-hint" data-i18n="location.searchHelp">Search real village and Gram Panchayat names around Sullia. Results depend on OpenStreetMap data coverage.</p>
                 <div id="locationSearchResults" class="location-search-results" role="listbox" aria-label="Location search results" hidden></div>
+            </section>
+
+            <!-- 2. Interactive Map Locator Section -->
+            <section class="farmer-map-section" aria-label="Interactive map locator">
+                <div class="map-toolbar-row">
+                    <div class="map-toolbar-title-box">
+                        <span class="map-toolbar-icon" aria-hidden="true">🗺️</span>
+                        <h2 class="map-toolbar-title" data-i18n="location.mapToolbarTitle">Interactive Farm Locator</h2>
+                        <span class="map-toolbar-subhint" data-i18n="location.mapToolbarHint">(Click map or drag pin to adjust)</span>
+                    </div>
+                    <div class="map-toolbar-controls">
+                        <label class="map-provider-label" for="mapProvider">
+                            <span data-i18n="location.mapStyle">Map style</span>
+                            <select id="mapProvider" aria-label="Map style provider">
+                                <option value="osm">OpenStreetMap</option>
+                                <option value="google" disabled>Google Maps (not configured)</option>
+                            </select>
+                        </label>
+                    </div>
+                </div>
 
                 <div class="location-map-frame">
                     <div id="locationMap" class="location-map" role="application" aria-label="Location map"></div>
-                    <div class="map-area-badge"><span aria-hidden="true">◉</span> Sullia service area <strong>25 km</strong></div>
+                    <div class="map-area-badge">
+                        <span class="map-badge-dot" aria-hidden="true">◉</span>
+                        <span data-i18n="location.sulliaServiceArea">Sullia service area</span>
+                        <strong data-i18n="location.serviceArea25km">25 km</strong>
+                    </div>
+                    <button type="button" id="recenterMapBtn" class="btn-map-recenter" title="Center map on pin" data-i18n-title="location.centerOnPin" aria-label="Center map on pin">
+                        <span aria-hidden="true">🎯</span>
+                    </button>
                 </div>
                 <p id="mapMessage" class="map-message" role="status" aria-live="polite" hidden></p>
-                <p class="map-attribution" id="mapAttribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Search by <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a>.</p>
+                <p class="map-attribution" id="mapAttribution">Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Search by <a href="https://photon.komoot.io/" target="_blank" rel="noreferrer">Photon</a>.</p>
+            </section>
 
-                <div class="selected-location-panel" aria-live="polite">
-                    <span class="selected-location-icon" aria-hidden="true">⌖</span>
-                    <div class="selected-location-summary">
-                        <small>SELECTED LOCATION</small>
-                        <strong id="selectedLocationName">Sullia, Dakshina Kannada, Karnataka, India</strong>
-                        <span id="radiusStatus" class="radius-status"></span>
+            <!-- 3. Selected Location Details Card -->
+            <section class="selected-location-container" aria-label="Selected location details" aria-live="polite">
+                <div class="selected-loc-card-header">
+                    <div class="header-pin-icon-wrap" aria-hidden="true">📍</div>
+                    <div class="header-loc-meta">
+                        <span class="header-loc-eyebrow" data-i18n="location.selectedLocationTitle">SELECTED LOCATION DETAILS</span>
+                        <h3 id="selectedLocationName" class="header-loc-address">Sullia, Dakshina Kannada, Karnataka, India</h3>
                     </div>
-                    <div class="selected-coordinates">
-                        <span><small>LATITUDE</small><output id="selectedLatitude">12.561000</output></span>
-                        <span><small>LONGITUDE</small><output id="selectedLongitude">75.387000</output></span>
+                    <div id="radiusStatusBadge" class="radius-status-badge inside">
+                        <span class="status-badge-icon" aria-hidden="true">✓</span>
+                        <span id="radiusStatusBadgeText" data-i18n="location.insideServiceArea">Within 25 km Sullia service area</span>
                     </div>
+                </div>
+
+                <!-- 4-Column Structured Details Grid -->
+                <div class="selected-details-grid">
+                    <div class="detail-cell">
+                        <span class="detail-cell-label" data-i18n="location.villageLabel">Village / Gram Panchayat</span>
+                        <strong id="selectedVillage" class="detail-cell-value">Sullia</strong>
+                    </div>
+                    <div class="detail-cell">
+                        <span class="detail-cell-label" data-i18n="location.talukDistrictLabel">Taluk & District</span>
+                        <strong id="selectedTalukDistrict" class="detail-cell-value">Sullia, Dakshina Kannada</strong>
+                    </div>
+                    <div class="detail-cell">
+                        <span class="detail-cell-label" data-i18n="location.stateCountryLabel">State & Country</span>
+                        <strong id="selectedStateCountry" class="detail-cell-value">Karnataka, India</strong>
+                    </div>
+                    <div class="detail-cell">
+                        <span class="detail-cell-label" data-i18n="location.distanceLabel">Distance from Sullia</span>
+                        <strong id="selectedDistanceKm" class="detail-cell-value highlight-dist">0.0 km</strong>
+                    </div>
+                </div>
+
+                <!-- Latitude / Longitude & Radius distance bar -->
+                <div class="selected-coords-bar">
+                    <div class="coords-items-group">
+                        <span class="coord-item">
+                            <small data-i18n="location.latitudeLabel">Latitude:</small>
+                            <output id="selectedLatitude">12.561000</output>
+                        </span>
+                        <span class="coord-divider" aria-hidden="true">•</span>
+                        <span class="coord-item">
+                            <small data-i18n="location.longitudeLabel">Longitude:</small>
+                            <output id="selectedLongitude">75.387000</output>
+                        </span>
+                    </div>
+                    <span id="radiusStatus" class="radius-status-line">0.0 km from Sullia · within the 25 km area</span>
                 </div>
             </section>
 
-            <p id="roleLocationMessage" class="form-feedback role-location-feedback" role="alert" aria-live="assertive"></p>
-            <button id="confirmRoleLocation" type="submit" class="btn btn-accent role-location-submit">Confirm Location &amp; Continue</button>
-            <p class="location-privacy-note"><span aria-hidden="true">🔒</span> Your location is only saved after you confirm.</p>
+            <!-- 4. Action Row & Submit Button -->
+            <div class="role-location-actions">
+                <p id="roleLocationMessage" class="form-feedback role-location-feedback" role="alert" aria-live="assertive"></p>
+                <button id="confirmRoleLocation" type="submit" class="btn btn-accent btn-save-location role-location-submit" data-i18n="location.saveAndContinue">
+                    <span class="btn-spinner" aria-hidden="true" hidden></span>
+                    <span class="btn-text-content" data-i18n="location.saveAndContinue">Save &amp; Continue</span>
+                </button>
+                <p class="location-privacy-note">
+                    <span aria-hidden="true">🔒</span>
+                    <span data-i18n="location.privacyNote">Your location is only saved after you confirm.</span>
+                </p>
+            </div>
         </form>
     </main>
 
+    <!-- 5. Success Modal Confirmation Dialog -->
+    <div id="locationSuccessModal" class="location-success-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="successModalTitle" hidden>
+        <div class="modal-card">
+            <div class="success-icon-ring" aria-hidden="true">
+                <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="20 6 9 17 4 12"></polyline>
+                </svg>
+            </div>
+            <h2 id="successModalTitle" class="modal-title" data-i18n="location.successTitle">Location Confirmed!</h2>
+            <p class="modal-subtitle" data-i18n="location.successMessage">Your farming location has been saved successfully. You can now browse machinery near your farm.</p>
+
+            <div class="modal-loc-summary-card">
+                <div class="summary-meta-row">
+                    <span class="summary-lbl" data-i18n="location.villageLabel">Village:</span>
+                    <strong id="modalSummaryVillage" class="summary-val">Sullia</strong>
+                </div>
+                <div class="summary-meta-row">
+                    <span class="summary-lbl" data-i18n="location.distanceLabel">Distance:</span>
+                    <span id="modalSummaryDistance" class="summary-val">0.0 km from Sullia</span>
+                </div>
+                <div class="summary-meta-row">
+                    <span class="summary-lbl" data-i18n="location.coordinatesLabel">Coordinates:</span>
+                    <span id="modalSummaryCoords" class="summary-val">12.561000, 75.387000</span>
+                </div>
+            </div>
+
+            <button type="button" id="continueToDashboardBtn" class="btn btn-continue-dashboard" data-i18n="location.continueToDashboard">
+                <span data-i18n="location.continueToDashboard">Continue to Dashboard</span>
+                <span aria-hidden="true"> →</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Footer -->
     <footer class="auth-footer">
         <div class="footer-bottom">
-            <a href="index.html" class="site-brand footer-brand" aria-label="AgriMachConnect home">
-                <img src="images/AgriMachConnect%20Leaf%20Gear%20Logo.png" alt="AgriMachConnect leaf and gear logo">
+            <a href="index.html" class="site-brand footer-brand site-brand--dark" aria-label="AgriMachConnect home">
+                <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect leaf and gear logo">
                 <span class="site-brand-tagline">Rent | Farm | Grow Together.</span>
             </a>
             <div>&copy; 2026 AgriMachConnect. All rights reserved.</div>
             <span>Location services powered by OpenStreetMap</span>
         </div>
     </footer>
+
+    <!-- Scripts -->
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="map-config.js"></script>
+    <script src="translations.js"></script>
+    <script src="i18n.js"></script>
     <script src="api.js"></script>
     <script src="select-role-location.js"></script>
 </body>

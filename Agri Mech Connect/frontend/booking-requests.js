@@ -5,7 +5,7 @@ const message = document.getElementById("bookingMessage");
 function ownerHeaders(json = false) {
     return {
         ...(json ? { "Content-Type": "application/json" } : {}),
-        Authorization: `Bearer ${token}`
+        Authorization: `Bearer ${localStorage.getItem("token") || token}`
     };
 }
 
@@ -119,24 +119,26 @@ function renderOwnerBookings(bookings) {
         title.textContent = `${booking.machinery_name || "Machinery"} · Request #${booking.id}`;
         const status = document.createElement("p");
         status.className = `booking-status-chip status-${booking.status}`;
+        const tSt = window.AgriMachI18n ? AgriMachI18n.t : (k, fb) => fb;
         const statusLabels = {
-            pending: "Pending",
-            accepted: "Booking Successfully Accepted",
-            rejected: "Rejected",
-            cancelled: "Cancelled",
-            completed: "Completed"
+            pending: tSt("status.pending", "Pending"),
+            accepted: tSt("ownerDashboard.acceptedNotice", "Booking Successfully Accepted"),
+            rejected: tSt("status.rejected", "Rejected"),
+            cancelled: tSt("status.cancelled", "Cancelled"),
+            completed: tSt("status.completed", "Completed")
         };
         status.textContent = statusLabels[booking.status] || "Status unavailable";
         card.append(title, status);
         appendBookingPhoto(card, booking);
-        appendDetail(card, "Machinery category", bookingCategory(booking.machinery_type).label);
-        appendDetail(card, "Farmer", booking.farmer_name);
-        appendDetail(card, "Farmer phone", booking.farmer_phone);
-        appendDetail(card, "Farmer email", booking.farmer_email);
-        appendDetail(card, "Farmer's selected farm location", booking.farmer_location);
-        appendDetail(card, "Date", booking.booking_date);
-        appendDetail(card, "Time", `${booking.start_time} – ${booking.end_time}`);
-        appendDetail(card, "Rental estimate", `${new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(booking.estimated_total))} (${booking.rental_unit || booking.price_unit || "day"}-rate)`);
+        const tDet = window.AgriMachI18n ? AgriMachI18n.t : (k, fb) => fb;
+        appendDetail(card, tDet("addMachinery.category", "Category"), bookingCategory(booking.machinery_type).label);
+        appendDetail(card, tDet("roles.farmer", "Farmer"), booking.farmer_name);
+        appendDetail(card, tDet("auth.phone", "Phone"), booking.farmer_phone);
+        appendDetail(card, tDet("auth.email", "Email"), booking.farmer_email);
+        appendDetail(card, tDet("bookings.pickupLocation", "Location"), booking.farmer_location);
+        appendDetail(card, tDet("bookings.bookingDate", "Date"), booking.booking_date);
+        appendDetail(card, tDet("bookings.time", "Time"), `${booking.start_time} – ${booking.end_time}`);
+        appendDetail(card, tDet("bookings.rentalEstimate", "Rental estimate"), `${new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(Number(booking.estimated_total))} (${booking.rental_unit || booking.price_unit || "day"}-rate)`);
         appendFarmerLocationMap(card, booking);
         if (booking.status === "pending") {
             for (const [nextStatus, label] of [["accepted", "Accept request"], ["rejected", "Decline"]]) {
@@ -145,11 +147,20 @@ function renderOwnerBookings(bookings) {
                 button.className = nextStatus === "accepted"
                     ? "btn btn-sm btn-accent"
                     : "btn btn-sm btn-outline owner-reject-button";
-                button.textContent = nextStatus === "accepted" ? "Accept" : "Reject";
+                button.textContent = nextStatus === "accepted" ? (window.AgriMachI18n ? AgriMachI18n.t("ownerDashboard.acceptBtn", "Accept") : "Accept") : (window.AgriMachI18n ? AgriMachI18n.t("ownerDashboard.rejectBtn", "Reject") : "Reject");
                 button.setAttribute("aria-label", `${label} for ${booking.machinery_name || "machinery"}`);
                 button.addEventListener("click", () => updateBooking(booking.id, nextStatus));
                 card.append(button);
             }
+        }
+                if (booking.machinery_id && booking.farmer_id) {
+            const chatBtn = document.createElement("a");
+            chatBtn.className = "btn btn-sm btn-outline";
+            chatBtn.style.marginTop = "8px";
+            chatBtn.style.textDecoration = "none";
+            chatBtn.href = `messages.html?machinery_id=${encodeURIComponent(booking.machinery_id)}&farmer_id=${encodeURIComponent(booking.farmer_id)}&booking_id=${encodeURIComponent(booking.id)}`;
+            chatBtn.textContent = window.AgriMachI18n ? ("💬 " + AgriMachI18n.t("common.chat", "Message Farmer")) : "💬 Message Farmer";
+            card.append(chatBtn);
         }
         container.append(card);
     }
@@ -188,7 +199,25 @@ async function updateBooking(id, status) {
             body: JSON.stringify({ status })
         });
         showOwnerMessage(result.message || (status === "accepted" ? "Booking Successfully Accepted" : "Booking declined."));
+        // Instant cross-tab synchronization for open farmer dashboard tabs
+        if (typeof BroadcastChannel !== "undefined") {
+            try {
+                const channel = new BroadcastChannel("agri_mech_bookings");
+                channel.postMessage({ type: "BOOKING_STATUS_CHANGED", id, status });
+                channel.close();
+            } catch (broadcastErr) {
+                console.debug("BroadcastChannel not available:", broadcastErr);
+            }
+        }
+        try {
+            localStorage.setItem("agri_mech_booking_sync", JSON.stringify({ id, status, timestamp: Date.now() }));
+        } catch (storageErr) {
+            console.debug("Storage sync not available:", storageErr);
+        }
         await loadOwnerBookings();
+        if (typeof loadListings === "function") {
+            await loadListings();
+        }
     } catch (error) {
         console.error("Booking status update failed:", error);
         showOwnerMessage(error.message || "Could not update this booking.", true);
@@ -198,3 +227,8 @@ async function updateBooking(id, status) {
 loadOwnerBookings();
 const requestRefreshTimer = window.setInterval(loadOwnerBookings, 30000);
 window.addEventListener("beforeunload", () => window.clearInterval(requestRefreshTimer));
+
+
+window.addEventListener("languageChanged", () => {
+    if (typeof loadOwnerBookings === "function") loadOwnerBookings();
+});
