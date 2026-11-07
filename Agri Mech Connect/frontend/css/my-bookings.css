@@ -2181,3 +2181,968 @@ body.lang-kn .bookings-pagination {
     line-height: 1.35 !important;
 }
 
+
+
+/* ==========================================================================
+   Interactive Route Map, Animated Map Button & Premium Machinery Photo UI
+   ========================================================================== */
+
+/* Upgraded Machinery Photo Banner with Dark Radial Container */
+.card-machine-banner-wrap {
+    width: 100%;
+    height: 190px !important;
+    border-radius: 12px !important;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 45%, #0d422d 0%, #06281b 70%, #03170f 100%) !important;
+    position: relative;
+    margin-bottom: 14px;
+    border: 1px solid rgba(5, 150, 105, 0.25) !important;
+    box-shadow: inset 0 2px 14px rgba(0, 0, 0, 0.45), 0 4px 12px rgba(6, 45, 25, 0.08);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.card-machine-banner-img {
+    width: 100% !important;
+    height: 100% !important;
+    object-fit: contain !important;
+    object-position: center !important;
+    display: block;
+    padding: 10px;
+    filter: drop-shadow(0 6px 14px rgba(0, 0, 0, 0.55));
+    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.booking-card:hover .card-machine-banner-img {
+    transform: scale(1.05);
+}
+
+/* Card Duration Chip */
+.card-duration-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+    font-size: 0.78rem;
+    font-weight: 700;
+    margin-left: 4px;
+}
+
+/* Pickup Header Row with Animated Route Button */
+.pickup-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.btn-pickup-route {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #059669;
+    border: 1px solid #047857;
+    color: #ffffff;
+    font-size: 0.76rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 2px 8px rgba(5, 150, 105, 0.35);
+    transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    position: relative;
+    user-select: none;
+    white-space: nowrap;
+}
+
+.btn-pickup-route:hover {
+    background: #047857;
+    transform: translateY(-2px) scale(1.03);
+    box-shadow: 0 5px 14px rgba(5, 150, 105, 0.45);
+}
+
+.btn-pickup-route:active {
+    transform: translateY(0) scale(0.98);
+}
+
+.route-btn-icon {
+    width: 13px;
+    height: 13px;
+    fill: currentColor;
+    stroke: none;
+    transform: rotate(45deg);
+}
+
+.route-pulse-beacon {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.8);
+    animation: mapPinPulse 1.8s infinite;
+}
+
+@keyframes mapPinPulse {
+    0% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.8);
+    }
+    70% {
+        transform: scale(1.15);
+        box-shadow: 0 0 0 7px rgba(52, 211, 153, 0);
+    }
+    100% {
+        transform: scale(0.95);
+        box-shadow: 0 0 0 0 rgba(52, 211, 153, 0);
+    }
+}
+
+/* ==========================================================================
+   Pickup Route Modal & Leaflet Styling
+   ========================================================================== */
+.pickup-route-modal {
+    border: none;
+    border-radius: 20px;
+    padding: 0;
+    background: transparent;
+    max-width: 920px;
+    width: min(920px, calc(100% - 32px));
+    box-shadow: 0 25px 60px -15px rgba(2, 44, 34, 0.45);
+    margin: auto;
+}
+
+.pickup-route-modal::backdrop {
+    background: rgba(2, 44, 34, 0.65);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+
+.route-modal-card {
+    background: #ffffff;
+    border-radius: 20px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    border: 1px solid rgba(6, 78, 59, 0.15);
+    animation: modalScaleUp 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes modalScaleUp {
+    from {
+        opacity: 0;
+        transform: scale(0.96) translateY(8px);
+    }
+    to {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+    }
+}
+
+.route-modal-header {
+    background: linear-gradient(135deg, #064e3b 0%, #022c22 100%);
+    color: #ffffff;
+    padding: 20px 24px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.route-modal-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.2);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    color: #a7f3d0;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    margin-bottom: 6px;
+}
+
+.route-modal-badge svg {
+    width: 12px;
+    height: 12px;
+    fill: currentColor;
+    transform: rotate(45deg);
+}
+
+.route-modal-header h3 {
+    margin: 0 0 4px;
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: #ffffff;
+}
+
+.route-modal-sub {
+    margin: 0;
+    font-size: 0.88rem;
+    color: #a7f3d0;
+    font-weight: 500;
+}
+
+.route-modal-close {
+    background: rgba(255, 255, 255, 0.12);
+    border: none;
+    color: #ffffff;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    font-size: 1.3rem;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+}
+
+.route-modal-close:hover {
+    background: rgba(255, 255, 255, 0.25);
+    transform: rotate(90deg);
+}
+
+/* Route Stats Strip */
+.route-stats-strip {
+    background: #f4f8f5;
+    border-bottom: 1px solid #e2ece3;
+    padding: 12px 24px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.route-stat-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.route-stat-arrow {
+    color: #059669;
+    font-weight: 900;
+    font-size: 1.1rem;
+}
+
+.route-stat-label {
+    font-size: 0.72rem;
+    color: #64748b;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.route-stat-value {
+    font-size: 0.92rem;
+    color: #0f172a;
+    font-weight: 700;
+    max-width: 180px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.route-stat-value.stat-highlight {
+    color: #065f46;
+    font-size: 1.15rem;
+    font-weight: 800;
+}
+
+.route-stat-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: #dcfce7;
+    border: 1px solid #86efac;
+    color: #065f46;
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.status-indicator-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #10b981;
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7);
+    animation: mapPinPulse 1.8s infinite;
+}
+
+/* Route Map Wrapper */
+.route-map-wrapper {
+    position: relative;
+    width: 100%;
+    height: 440px;
+    background: #e2ece3;
+}
+
+.pickup-route-map {
+    width: 100%;
+    height: 100%;
+    z-index: 1;
+}
+
+.route-map-loading {
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.85);
+    backdrop-filter: blur(4px);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    z-index: 10;
+    font-weight: 700;
+    color: #064e3b;
+    font-size: 0.92rem;
+}
+
+.route-spinner {
+    width: 36px;
+    height: 36px;
+    border: 3px solid rgba(5, 150, 105, 0.2);
+    border-top-color: #059669;
+    border-radius: 50%;
+    animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Modal Footer Controls */
+.route-modal-footer {
+    padding: 14px 24px;
+    background: #ffffff;
+    border-top: 1px solid #e2ece3;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.route-footer-left,
+.route-footer-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.btn-route-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    border: none;
+}
+
+.btn-gps-location {
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    color: #065f46;
+}
+
+.btn-gps-location:hover {
+    background: #d1fae5;
+    border-color: #34d399;
+    transform: translateY(-1px);
+}
+
+.btn-gps-location svg {
+    width: 16px;
+    height: 16px;
+    stroke: #059669;
+    fill: none;
+    stroke-width: 2.2;
+}
+
+.btn-google-nav {
+    background: #059669;
+    color: #ffffff;
+    box-shadow: 0 4px 14px rgba(5, 150, 105, 0.3);
+}
+
+.btn-google-nav:hover {
+    background: #047857;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(5, 150, 105, 0.4);
+}
+
+.btn-google-nav svg {
+    width: 15px;
+    height: 15px;
+    fill: currentColor;
+    transform: rotate(45deg);
+}
+
+.btn-route-close {
+    background: #f1f5f9;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+}
+
+.btn-route-close:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+/* Custom Leaflet Map Markers */
+.farmer-pin-marker {
+    background: transparent;
+    border: none;
+}
+
+.farmer-marker-inner {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #059669;
+    border: 3px solid #ffffff;
+    box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.4), 0 4px 10px rgba(0, 0, 0, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 13px;
+    animation: mapPinPulse 2s infinite;
+}
+
+.pickup-pin-marker {
+    background: transparent;
+    border: none;
+}
+
+.pickup-marker-inner {
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    background: #d97706;
+    border: 3px solid #ffffff;
+    box-shadow: 0 0 0 4px rgba(217, 119, 6, 0.4), 0 4px 12px rgba(0, 0, 0, 0.3);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #ffffff;
+    font-size: 16px;
+}
+
+@media (max-width: 640px) {
+    .route-map-wrapper {
+        height: 320px;
+    }
+    .route-stats-strip {
+        padding: 10px 16px;
+        font-size: 0.8rem;
+    }
+    .route-modal-footer {
+        flex-direction: column;
+        align-items: stretch;
+    }
+    .route-footer-left,
+    .route-footer-right {
+        width: 100%;
+        justify-content: stretch;
+    }
+    .btn-route-action {
+        flex: 1;
+        justify-content: center;
+    }
+}
+
+
+/* ==========================================================================
+   Profile Dropdown Redesign (Reference Screenshot 2), Completed Tab & Thumbnails
+   ========================================================================== */
+
+/* Navbar Brand & Layout Enhancements */
+.bookings-header-nav {
+    background: #063B2E !important;
+}
+
+.nav-brand-container {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+/* Notification Pulse Indicator */
+.nav-notification-dot.pulse-active {
+    display: block !important;
+    animation: notificationPulse 1.8s infinite;
+}
+
+@keyframes notificationPulse {
+    0% {
+        transform: scale(0.9);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.8);
+    }
+    70% {
+        transform: scale(1.15);
+        box-shadow: 0 0 0 7px rgba(239, 68, 68, 0);
+    }
+    100% {
+        transform: scale(0.9);
+        box-shadow: 0 0 0 0 rgba(239, 68, 68, 0);
+    }
+}
+
+/* User Profile Button in Navbar */
+.nav-user-dropdown-wrap {
+    position: relative;
+}
+
+.nav-user-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 6px 14px 6px 6px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    color: #ffffff;
+    cursor: pointer;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.nav-user-btn:hover {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: rgba(52, 211, 153, 0.45);
+    transform: translateY(-1px);
+}
+
+.nav-user-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    line-height: 1.15;
+}
+
+.nav-user-role-badge {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #a7f3d0;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+
+.nav-user-btn[aria-expanded="true"] .nav-arrow {
+    transform: rotate(180deg);
+}
+
+/* Floating Glass Profile Menu Panel (Reference Screenshot 2) */
+.nav-user-menu {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: 0;
+    width: 320px;
+    background: rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border-radius: 18px;
+    border: 1px solid rgba(6, 122, 75, 0.16);
+    box-shadow: 0 20px 48px -10px rgba(6, 43, 27, 0.28), 0 0 1px rgba(0, 0, 0, 0.1);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    z-index: 1000;
+    animation: profileMenuSlideDown 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+    transform-origin: top right;
+}
+
+@keyframes profileMenuSlideDown {
+    from {
+        opacity: 0;
+        transform: translateY(-8px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.nav-user-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.menu-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, #059669 0%, #064e3b 100%);
+    color: #ffffff;
+    font-size: 1.25rem;
+    font-weight: 800;
+    display: grid;
+    place-items: center;
+    box-shadow: 0 4px 12px rgba(5, 150, 105, 0.3);
+}
+
+.menu-user-details {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    overflow: hidden;
+}
+
+.menu-user-details strong {
+    font-size: 1rem;
+    font-weight: 800;
+    color: #0f172a;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.menu-user-details small {
+    font-size: 0.8rem;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* Saved Location in Light Green Card */
+.menu-location-card {
+    background: #e9f8ef;
+    border: 1px solid #a7f3d0;
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.menu-loc-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.menu-loc-icon {
+    width: 14px;
+    height: 14px;
+    stroke: #059669;
+    fill: none;
+    stroke-width: 2.2;
+}
+
+.menu-loc-label {
+    font-size: 0.68rem;
+    font-weight: 800;
+    color: #065f46;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
+.menu-loc-address {
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #172b24;
+    line-height: 1.3;
+    white-space: normal;
+}
+
+.nav-user-divider {
+    height: 1px;
+    background: #e2ece3;
+    margin: 2px 0;
+}
+
+/* Menu Items List */
+.nav-menu-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.nav-dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 9px 10px;
+    border-radius: 10px;
+    text-decoration: none;
+    color: #1e293b;
+    font-size: 0.88rem;
+    font-weight: 600;
+    transition: all 0.18s ease;
+    background: transparent;
+    border: none;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+}
+
+.nav-dropdown-item:hover {
+    background: #f0fdf4;
+    color: #065f46;
+    transform: translateX(2px);
+}
+
+.nav-dropdown-item.is-active-page {
+    background: #e9f8ef;
+    color: #064e3b;
+    font-weight: 700;
+}
+
+.item-icon-circle {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: #ecfdf5;
+    border: 1px solid #a7f3d0;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    color: #059669;
+}
+
+.item-icon-circle svg {
+    width: 16px;
+    height: 16px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+}
+
+.item-icon-circle.icon-logout {
+    background: #fef2f2;
+    border-color: #fecaca;
+    color: #dc2626;
+}
+
+.item-text-group {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    gap: 1px;
+    overflow: hidden;
+}
+
+.item-title {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: inherit;
+}
+
+.item-desc {
+    font-size: 0.72rem;
+    color: #64748b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.item-arrow {
+    width: 14px;
+    height: 14px;
+    stroke: #94a3b8;
+    fill: none;
+    stroke-width: 2;
+    flex-shrink: 0;
+    transition: transform 0.18s ease;
+}
+
+.nav-dropdown-item:hover .item-arrow {
+    transform: translateX(2px);
+    stroke: #059669;
+}
+
+.nav-logout-item:hover {
+    background: #fef2f2 !important;
+    color: #dc2626 !important;
+}
+
+/* Hero Section Enhancements */
+.hero-policy-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.15);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    color: #d1fae5;
+    font-size: 0.8rem;
+    font-weight: 700;
+    margin-top: 10px;
+}
+
+/* Completed Tab & Badge Styles */
+.status-tab.active[data-status="completed"] {
+    background: #e0f2fe !important;
+    border-color: #7dd3fc !important;
+    color: #0369a1 !important;
+}
+
+.badge-completed {
+    background: #bae6fd !important;
+    color: #0369a1 !important;
+}
+
+.card-status-badge.status-completed {
+    background: #e0f2fe !important;
+    color: #0369a1 !important;
+    border: 1px solid #7dd3fc !important;
+}
+
+.card-status-notice.notice-completed {
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+    color: #0369a1;
+}
+
+.card-status-notice.notice-completed svg {
+    stroke: #0284c7;
+}
+
+/* Multiple Thumbnail Gallery Strip */
+.card-thumbs-strip {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    margin-bottom: 8px;
+    overflow-x: auto;
+    padding: 2px 0;
+}
+
+.card-thumb-btn {
+    width: 46px;
+    height: 36px;
+    border-radius: 6px;
+    overflow: hidden;
+    border: 1px solid #d1d5db;
+    background: #062817;
+    cursor: pointer;
+    padding: 0;
+    flex-shrink: 0;
+    transition: all 0.18s ease;
+}
+
+.card-thumb-btn:hover,
+.card-thumb-btn.active {
+    border-color: #059669;
+    box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.45);
+    transform: scale(1.05);
+}
+
+.card-thumb-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+/* Booking Details Modal Timeline */
+.booking-status-timeline {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    padding: 14px 20px;
+    margin: 16px 0;
+}
+
+.timeline-step {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 5px;
+    position: relative;
+    z-index: 2;
+}
+
+.timeline-dot {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: #e2e8f0;
+    color: #64748b;
+    font-weight: 800;
+    font-size: 0.8rem;
+    display: grid;
+    place-items: center;
+    transition: all 0.25s ease;
+}
+
+.timeline-step.is-completed .timeline-dot {
+    background: #059669;
+    color: #ffffff;
+    box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.2);
+}
+
+.timeline-step.is-rejected .timeline-dot,
+.timeline-step.is-cancelled .timeline-dot {
+    background: #dc2626;
+    color: #ffffff;
+}
+
+.timeline-label {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #64748b;
+}
+
+.timeline-step.is-completed .timeline-label {
+    color: #065f46;
+}
+
+.timeline-line {
+    flex: 1;
+    height: 3px;
+    background: #e2e8f0;
+    margin: 0 8px;
+    position: relative;
+    top: -10px;
+}
+
+.timeline-line.is-completed {
+    background: #059669;
+}
+
+/* Modal Eyebrow */
+.details-eyebrow {
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #059669;
+    text-transform: uppercase;
+}
+
+/* Reduced Motion Support */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+    }
+}

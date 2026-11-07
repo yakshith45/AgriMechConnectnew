@@ -3,28 +3,32 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Manage and track your agricultural machinery rental reservations, chat with owners, and view booking statuses.">
+    <meta name="description" content="Manage and track your agricultural machinery rental reservations, chat with owners, view interactive route maps, and check booking statuses.">
     <title>My Bookings | AgriMachConnect</title>
     <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
     <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
     <link rel="apple-touch-icon" href="images/agrimach-icon.png">
-        <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Poppins:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Leaflet CSS for Interactive Routing & Map Display -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/my-bookings.css">
 </head>
 <body class="bookings-page">
 
-<!-- Dark Forest-Green Navigation Bar -->
+<!-- Dark Forest-Green Navigation Bar (Reference Screenshot 1) -->
 <header class="bookings-header-nav">
-    <a href="farmer-dashboard.html" class="logo-wrap site-brand site-brand--dark" aria-label="AgriMachConnect Home">
-        <picture class="brand-picture">
-            <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
-            <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg">
-        </picture>
-        <span class="site-brand-tagline">Rent | Farm | Grow Together.</span>
-    </a>
+    <div class="nav-brand-container">
+        <a href="farmer-dashboard.html" class="logo-wrap site-brand site-brand--dark" aria-label="AgriMachConnect Home">
+            <picture class="brand-picture">
+                <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
+                <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg">
+            </picture>
+            <span class="site-brand-tagline">Rent | Farm | Grow Together.</span>
+        </a>
+    </div>
 
     <button type="button" class="mobile-toggle" id="mobileToggle" aria-label="Toggle navigation menu">☰</button>
 
@@ -44,35 +48,103 @@
         </a>
         <button type="button" class="nav-icon-btn" id="navNotificationsBtn" title="Notifications" aria-label="Notifications">
             <svg class="nav-icon" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
-            <span class="nav-notification-dot" aria-hidden="true"></span>
+            <span class="nav-notification-dot" aria-hidden="true" style="display:none;"></span>
         </button>
 
-        <!-- User Profile Dropdown -->
+        <!-- Multilingual Language Selector Mount Point -->
+        <div id="langSelectorMount" class="lang-selector-container"></div>
+
+        <!-- User Profile Dropdown (Reference Screenshot 2) -->
         <div class="nav-user-dropdown-wrap">
             <button type="button" class="nav-user-btn" id="navUserMenuBtn" aria-expanded="false" aria-haspopup="true">
                 <div class="nav-avatar" id="navUserAvatar">F</div>
-                <span class="nav-username" id="navUserName">Farmer</span>
+                <div class="nav-user-info">
+                    <span class="nav-username" id="navUserName">Farmer</span>
+                    <span class="nav-user-role-badge">Farmer</span>
+                </div>
                 <svg class="nav-arrow" viewBox="0 0 24 24"><polyline points="6 9 12 15 18 9"></polyline></svg>
             </button>
             <div class="nav-user-menu" id="navUserMenu" hidden>
+                <!-- Profile Header with avatar, full name, email -->
                 <div class="nav-user-header">
-                    <strong id="menuUserFullName">Farmer</strong>
-                    <small id="menuUserEmail">farmer@agrimech.in</small>
-                    <span class="nav-location-pill" id="menuUserLocation">📍 Confirmed Location</span>
+                    <div class="menu-avatar-wrap">
+                        <div class="menu-avatar" id="menuUserAvatar">F</div>
+                    </div>
+                    <div class="menu-user-details">
+                        <strong id="menuUserFullName">Farmer</strong>
+                        <small id="menuUserEmail">farmer@agrimech.in</small>
+                    </div>
                 </div>
+
+                <!-- Saved Location in a light-green information card -->
+                <div class="menu-location-card">
+                    <div class="menu-loc-header">
+                        <svg viewBox="0 0 24 24" class="menu-loc-icon"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
+                        <span class="menu-loc-label" data-i18n="farmerDashboard.confirmedLoc">SAVED LOCATION</span>
+                    </div>
+                    <div class="menu-loc-address" id="menuUserLocation">Sullia, Dakshina Kannada, Karnataka</div>
+                </div>
+
                 <div class="nav-user-divider"></div>
-                <a href="select-role-location.html" class="nav-dropdown-item">
-                    <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
-                    <span data-i18n="nav.changeLocation">Change Confirmed Location</span>
-                </a>
-                <a href="farmer-dashboard.html" class="nav-dropdown-item">
-                    <svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg>
-                    <span data-i18n="myBookings.browseMachinery">Browse Available Machinery</span>
-                </a>
+
+                <!-- Menu Options (1 to 5) -->
+                <div class="nav-menu-list">
+                    <a href="select-role-location.html" class="nav-dropdown-item">
+                        <div class="item-icon-circle">
+                            <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
+                        </div>
+                        <div class="item-text-group">
+                            <span class="item-title" data-i18n="nav.changeLocation">Change Confirmed Location</span>
+                            <span class="item-desc">Update GPS coordinates & farm radius</span>
+                        </div>
+                        <svg class="item-arrow" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </a>
+
+                    <a href="farmer-dashboard.html" class="nav-dropdown-item">
+                        <div class="item-icon-circle">
+                            <svg viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM14 14h7v7h-7zM3 14h7v7H3z"/></svg>
+                        </div>
+                        <div class="item-text-group">
+                            <span class="item-title" data-i18n="nav.availableMachinery">Browse Available Machinery</span>
+                            <span class="item-desc">Find tractors, tillers, sprayers & harvesters</span>
+                        </div>
+                        <svg class="item-arrow" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </a>
+
+                    <a href="my-bookings.html" class="nav-dropdown-item is-active-page">
+                        <div class="item-icon-circle">
+                            <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
+                        </div>
+                        <div class="item-text-group">
+                            <span class="item-title" data-i18n="nav.myBookings">My Bookings</span>
+                            <span class="item-desc">Track active requests & reservations</span>
+                        </div>
+                        <svg class="item-arrow" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </a>
+
+                    <a href="messages.html" class="nav-dropdown-item">
+                        <div class="item-icon-circle">
+                            <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                        </div>
+                        <div class="item-text-group">
+                            <span class="item-title" data-i18n="nav.messages">Messages</span>
+                            <span class="item-desc">Chat directly with machinery owners</span>
+                        </div>
+                        <span id="menuUnreadBadge" class="nav-count-badge" style="display:none;">0</span>
+                        <svg class="item-arrow" viewBox="0 0 24 24"><polyline points="9 18 15 12 9 6"></polyline></svg>
+                    </a>
+                </div>
+
                 <div class="nav-user-divider"></div>
+
                 <button type="button" class="nav-dropdown-item nav-logout-item" id="logoutBtn">
-                    <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
-                    <span data-i18n="nav.logout">Sign Out</span>
+                    <div class="item-icon-circle icon-logout">
+                        <svg viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>
+                    </div>
+                    <div class="item-text-group">
+                        <span class="item-title" data-i18n="nav.logout">Sign Out</span>
+                        <span class="item-desc">Log out of your account</span>
+                    </div>
                 </button>
             </div>
         </div>
@@ -82,19 +154,24 @@
 <!-- Main Page Content -->
 <main class="bookings-main">
 
-    <!-- Hero Banner Card with Tractor Image -->
+    <!-- Hero Banner Card with Tractor Image & Agricultural Background -->
     <section class="bookings-hero-card" aria-label="Page overview">
+        <div class="hero-overlay"></div>
         <div class="hero-content">
             <div class="hero-icon-badge" aria-hidden="true">
                 <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
             </div>
             <div class="hero-text">
                 <div class="hero-tag">
-                    <svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:#065f46;fill:none;stroke-width:2.2;"><path d="M11 20A7 7 0 0 1 4 13c0-4.5 4.5-9 8-11 3.5 2 8 6.5 8 11a7 7 0 0 1-7 7Z"></path><path d="M12 20v-8"></path></svg>
+                    <svg viewBox="0 0 24 24" style="width:13px;height:13px;stroke:#059669;fill:none;stroke-width:2.2;"><path d="M11 20A7 7 0 0 1 4 13c0-4.5 4.5-9 8-11 3.5 2 8 6.5 8 11a7 7 0 0 1-7 7Z"></path><path d="M12 20v-8"></path></svg>
                     <span data-i18n="myBookings.eyebrow">FARMER RESERVATIONS</span>
                 </div>
                 <h1 data-i18n="myBookings.title">My Machinery Bookings</h1>
                 <p data-i18n="myBookings.subtitle">Track your booking requests, status, and owner contact details. You may cancel within 6 hours of submitting a request.</p>
+                <div class="hero-policy-pill">
+                    <svg viewBox="0 0 24 24" style="width:14px;height:14px;stroke:#10b981;fill:none;stroke-width:2.2;"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                    <span>Free cancellation within 6 hours of submission</span>
+                </div>
             </div>
         </div>
         <div class="hero-graphic" aria-hidden="true">
@@ -102,7 +179,7 @@
         </div>
     </section>
 
-    <!-- Booking Status Summary Cards / Tabs Bar with Real Database Counts -->
+    <!-- Booking Status Summary Cards / Tabs Bar with Real Database Counts (6 Tabs) -->
     <section class="bookings-tabs-bar" role="tablist" aria-label="Booking status summary cards">
         <button type="button" class="status-tab active" data-status="all" role="tab" aria-selected="true" title="Filter by All Bookings">
             <svg class="tab-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7"></rect><rect x="14" y="3" width="7" height="7"></rect><rect x="14" y="14" width="7" height="7"></rect><rect x="3" y="14" width="7" height="7"></rect></svg>
@@ -128,6 +205,11 @@
             <svg class="tab-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="8" y1="12" x2="16" y2="12"></line></svg>
             <span data-i18n="status.cancelled">Cancelled</span>
             <span class="tab-badge badge-cancelled" id="countCancelled">0</span>
+        </button>
+        <button type="button" class="status-tab" data-status="completed" role="tab" aria-selected="false" title="Filter by Completed Bookings">
+            <svg class="tab-icon" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
+            <span data-i18n="status.completed">Completed</span>
+            <span class="tab-badge badge-completed" id="countCompleted">0</span>
         </button>
     </section>
 
@@ -217,7 +299,10 @@
 <!-- Booking Full Details Modal Dialog -->
 <dialog id="bookingDetailsModal" class="details-modal" aria-labelledby="bookingDetailsTitle">
     <div class="details-modal-header">
-        <h3 id="bookingDetailsTitle" data-i18n="myBookings.specsTitle">Machinery Booking Details</h3>
+        <div class="details-modal-header-info">
+            <span class="details-eyebrow">RESERVATION SPECIFICATIONS</span>
+            <h3 id="bookingDetailsTitle" data-i18n="myBookings.specsTitle">Machinery Booking Details</h3>
+        </div>
         <button type="button" class="chat-dialog-close" id="bookingDetailsClose" aria-label="Close details">×</button>
     </div>
     <div class="details-modal-content" id="bookingDetailsContent"></div>
@@ -240,6 +325,74 @@
     </div>
 </dialog>
 
+<!-- Interactive Pickup Route Map Modal Dialog -->
+<dialog id="pickupRouteModal" class="pickup-route-modal" aria-labelledby="routeModalTitle">
+    <div class="route-modal-card">
+        <div class="route-modal-header">
+            <div class="route-modal-header-text">
+                <span class="route-modal-badge">
+                    <svg viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
+                    <span>OPTIMAL PICKUP ROUTE</span>
+                </span>
+                <h3 id="routeModalTitle">Route to Machinery Pickup</h3>
+                <p id="routeModalSubtitle" class="route-modal-sub">Navigating from your confirmed location to equipment pickup</p>
+            </div>
+            <button type="button" class="route-modal-close" id="routeModalCloseBtn" aria-label="Close route map">×</button>
+        </div>
+
+        <!-- Route Summary Strip -->
+        <div class="route-stats-strip">
+            <div class="route-stat-item">
+                <span class="route-stat-label">From:</span>
+                <span class="route-stat-value" id="routeStartLabel">Your Location</span>
+            </div>
+            <div class="route-stat-arrow" aria-hidden="true">➔</div>
+            <div class="route-stat-item">
+                <span class="route-stat-label">To:</span>
+                <span class="route-stat-value" id="routeDestLabel">Machinery Pickup</span>
+            </div>
+            <div class="route-stat-item route-stat-metric">
+                <span class="route-stat-label">Road Distance</span>
+                <span class="route-stat-value stat-highlight" id="routeDistanceVal">-- km</span>
+            </div>
+            <div class="route-stat-item route-stat-metric">
+                <span class="route-stat-label">Est. Driving Time</span>
+                <span class="route-stat-value stat-highlight" id="routeDurationVal">-- mins</span>
+            </div>
+            <div class="route-stat-status" id="routeStatusBadge">
+                <span class="status-indicator-dot"></span>
+                <span id="routeStatusText">Calculating Route...</span>
+            </div>
+        </div>
+
+        <!-- Leaflet Map Container -->
+        <div class="route-map-wrapper">
+            <div id="pickupRouteMap" class="pickup-route-map"></div>
+            <div id="routeMapLoading" class="route-map-loading" style="display:none;">
+                <div class="route-spinner"></div>
+                <span>Finding best driving route...</span>
+            </div>
+        </div>
+
+        <!-- Modal Footer Controls -->
+        <div class="route-modal-footer">
+            <div class="route-footer-left">
+                <button type="button" class="btn-route-action btn-gps-location" id="useCurrentLocationBtn" title="Detect and use current device location">
+                    <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path></svg>
+                    <span>Use My Current GPS</span>
+                </button>
+            </div>
+            <div class="route-footer-right">
+                <a href="#" target="_blank" rel="noopener noreferrer" class="btn-route-action btn-google-nav" id="openGoogleMapsBtn">
+                    <svg viewBox="0 0 24 24"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
+                    <span>Open in Google Maps</span>
+                </a>
+                <button type="button" class="btn-route-action btn-route-close" id="routeCloseFooterBtn">Close</button>
+            </div>
+        </div>
+    </div>
+</dialog>
+
 <!-- Floating Toast Notification -->
 <div id="bookingToast" class="booking-toast" role="status" aria-live="polite" style="display:none;">
     <svg style="width:18px;height:18px;stroke:#34d399;fill:none;stroke-width:2;" viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
@@ -255,6 +408,7 @@
 <script src="translations.js"></script>
 <script src="i18n.js"></script>
 <script src="api.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <script src="my-bookings.js"></script>
 </body>
 </html>

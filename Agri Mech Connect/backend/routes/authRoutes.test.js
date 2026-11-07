@@ -304,8 +304,8 @@ mockedDatabaseModule.exports = {
                         availability_end_time: listing.availability_end_time
                     }] : [] };
                 }
-                if (sql.includes("SELECT id") && sql.includes("FROM bookings") && sql.includes("start_time < $4::TIME")) {
-                    const [machineId, date, start, end] = values;
+                if (sql.includes("SELECT id") && sql.includes("FROM bookings") && sql.includes("status = 'pending'")) {
+                    const [machineId, date, endDate, start, end] = values.length === 5 ? values : [values[0], values[1], values[1], values[2], values[3]];
                     const conflicts = Array.from(bookings.values()).filter(item =>
                         item.machinery_id === Number(machineId) &&
                         item.booking_date === date &&
@@ -316,12 +316,13 @@ mockedDatabaseModule.exports = {
                     return { rows: conflicts.slice(0, 1).map(item => ({ id: item.id })) };
                 }
                 if (sql.includes("INSERT INTO bookings")) {
-                    const [farmerId, machineId, date, start, end, rentalRate, rentalUnit, estimatedTotal] = values;
+                    const [farmerId, machineId, date, endDate, start, end, rentalRate, rentalUnit, estimatedTotal] = values.length === 9 ? values : [values[0], values[1], values[2], values[2], values[3], values[4], values[5], values[6], values[7]];
                     const booking = {
                         id: nextBookingId++,
                         farmer_id: farmerId,
                         machinery_id: Number(machineId),
                         booking_date: date,
+                        booking_end_date: endDate || date,
                         start_time: start,
                         end_time: end,
                         rental_rate: rentalRate,
@@ -355,15 +356,17 @@ mockedDatabaseModule.exports = {
                     const listing = machineryListings.get(Number(values[0]));
                     return { rows: listing ? [{ id: listing.id }] : [] };
                 }
-                if (sql.includes("AND status = 'accepted'")) {
-                    const [machineId, bookingId, date, start, end] = values;
+                if (sql.includes("SELECT id") && sql.includes("FROM bookings") && sql.includes("id <> $2")) {
+                    const machineId = Number(values[0]);
+                    const bookingId = Number(values[1]);
+                    const startDate = values[2];
+                    const endDate = values[3] || values[2];
                     const conflicts = Array.from(bookings.values()).filter(item =>
-                        item.machinery_id === Number(machineId) &&
-                        item.id !== Number(bookingId) &&
-                        item.booking_date === date &&
+                        item.machinery_id === machineId &&
+                        item.id !== bookingId &&
                         item.status === "accepted" &&
-                        item.start_time < end &&
-                        item.end_time > start
+                        item.booking_date <= endDate &&
+                        (item.booking_end_date || item.booking_date) >= startDate
                     );
                     return { rows: conflicts.slice(0, 1).map(item => ({ id: item.id })) };
                 }

@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-[#F3F6F3]">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgriMachConnect — Farmer Machinery Marketplace | Sullia & Bellare, Dakshina Kannada</title>
+    <meta name="description" content="Agricultural machinery rental marketplace tailored for farmers in rural Karnataka (Sullia, Bellare, Dakshina Kannada). Rent tractors, adike sprayers, agricultural drones, and tillers.">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="images/agrimach-icon.png">
+
+    <!-- Google Fonts: Inter, Plus Jakarta Sans, Noto Sans Kannada -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+                        kannada: ['"Noto Sans Kannada"', '"Plus Jakarta Sans"', 'sans-serif'],
+                        mono: ['ui-monospace', 'monospace']
+                    },
+                    colors: {
+                        forest: {
+                            900: '#061D12',
+                            850: '#082316',
+                            800: '#0B291A',
+                            700: '#133D27',
+                            600: '#1B4F33'
+                        },
+                        sage: {
+                            50: '#F8FAF8',
+                            100: '#F3F6F3',
+                            200: '#E5EBE5',
+                            300: '#D1DDD1',
+                            400: '#A8BEA8'
+                        },
+                        emerald: {
+                            500: '#10B981',
+                            600: '#059669',
+                            700: '#047857'
+                        },
+                        gold: {
+                            400: '#FBBF24',
+                            500: '#F59E0B',
+                            600: '#D97706'
+                        }
+                    },
+                    boxShadow: {
+                        card: '0 4px 20px -2px rgba(6, 29, 18, 0.06), 0 2px 6px -1px rgba(6, 29, 18, 0.04)',
+                        'card-hover': '0 12px 30px -4px rgba(6, 29, 18, 0.12), 0 4px 12px -2px rgba(6, 29, 18, 0.06)',
+                        pill: '0 2px 8px rgba(6, 29, 18, 0.15)'
+                    }
+                }
+            }
+        };
+    </script>
+
+    <!-- Leaflet Map CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <style>
+        /* Smooth scrolling and transitions */
+        html { scroll-behavior: smooth; }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #F3F6F3; }
+        ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+        /* Custom Map Pin Styles */
+        .leaflet-popup-content-wrapper {
+            border-radius: 14px;
+            padding: 4px;
+            box-shadow: 0 10px 25px -5px rgba(6, 29, 18, 0.2);
+            border: 1px solid #10B981;
+        }
+        .leaflet-popup-content { margin: 8px 10px; font-family: inherit; }
+
+        /* Complex script fallback for Kannada */
+        .lang-kn { font-family: 'Noto Sans Kannada', 'Plus Jakarta Sans', system-ui, sans-serif !important; }
+        .lang-kn input, .lang-kn button, .lang-kn select, .lang-kn textarea {
+            font-family: 'Noto Sans Kannada', 'Plus Jakarta Sans', system-ui, sans-serif !important;
+        }
+    </style>
+</head>
+<body class="h-full flex flex-col bg-[#F3F6F3] text-gray-900 antialiased selection:bg-emerald-500 selection:text-white">
+
+    <!-- ========================================================================= -->
+    <!-- 1. TOP HEADER & NAVIGATION BAR (Deep Forest Pine #061D12)                 -->
+    <!-- ========================================================================= -->
+    <header class="sticky top-0 z-40 bg-[#061D12] text-white border-b border-emerald-900/40 shadow-xl transition-all">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-20 gap-4">
+                
+                <!-- BRAND EMBLEM & TITLE -->
+                <div class="flex items-center gap-3 shrink-0">
+                    <a href="index.html" class="flex items-center gap-3 group focus:outline-none focus:ring-2 focus:ring-emerald-400 rounded-lg p-1">
+                        <!-- Custom Vector Leaf-Gear Emblem -->
+                        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 via-emerald-600 to-forest-700 flex items-center justify-center shadow-lg border border-emerald-400/30 group-hover:scale-105 transition-transform duration-200">
+                            <svg class="w-6 h-6 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M7 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path>
+                                <path d="M17 17m-2 0a2 2 0 1 0 4 0a2 2 0 1 0 -4 0"></path>
+                                <path d="M5 17h-2v-11a1 1 0 0 1 1 -1h9v12m-4 0h6m4 0h2v-6a1 1 0 0 0 -1 -1h-5v7"></path>
+                                <path d="M12 9a6 6 0 0 0 6 -6"></path>
+                            </svg>
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="text-xl sm:text-2xl font-extrabold tracking-tight leading-none text-white">
+                                AgriMach<span class="text-emerald-400">Connect</span>
+                            </span>
+                            <span class="text-[11px] font-medium tracking-wide text-emerald-200/80 mt-1 flex items-center gap-1.5" id="brandTagline">
+                                <span>Rent</span>
+                                <span class="w-1 h-1 rounded-full bg-emerald-400"></span>
+                                <span>Farm</span>
+                                <span class="w-1 h-1 rounded-full bg-emerald-400"></span>
+                                <span>Grow Together</span>
+                            </span>
+                        </div>
+                    </a>
+                </div>
+
+                <!-- CENTER NAVIGATION PILL (Segmented Control) -->
+                <nav class="hidden md:flex items-center bg-[#0B291A] p-1.5 rounded-full border border-emerald-800/50 shadow-inner" aria-label="Main Navigation">
+                    <button id="navAvailableBtn" class="nav-tab-btn active px-4 py-2 rounded-full text-xs lg:text-sm font-semibold transition-all duration-200 bg-emerald-500 text-white shadow-pill flex items-center gap-2">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h7"/></svg>
+                        <span data-txt="navAvailable">Available Machinery</span>
+                    </button>
+                    <button id="navAddBtn" class="nav-tab-btn px-4 py-2 rounded-full text-xs lg:text-sm font-medium text-emerald-100/90 hover:text-white hover:bg-forest-700/60 transition-all duration-200 flex items-center gap-2">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+                        <span data-txt="navAdd">Add Machinery</span>
+                    </button>
+                    <button id="navBookingsBtn" class="nav-tab-btn px-4 py-2 rounded-full text-xs lg:text-sm font-medium text-emerald-100/90 hover:text-white hover:bg-forest-700/60 transition-all duration-200 flex items-center gap-2 relative">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        <span data-txt="navBookings">My Bookings</span>
+                        <span id="bookingCountBadge" class="inline-flex items-center justify-center px-1.5 py-0.5 text-[10px] font-bold leading-none text-forest-900 bg-amber-400 rounded-full">2</span>
+                    </button>
+                    <button id="navMessagesBtn" class="nav-tab-btn px-4 py-2 rounded-full text-xs lg:text-sm font-medium text-emerald-100/90 hover:text-white hover:bg-forest-700/60 transition-all duration-200 flex items-center gap-2 relative">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        <span data-txt="navMessages">Messages</span>
+                        <span class="inline-flex items-center justify-center w-5 h-5 text-[11px] font-bold text-white bg-emerald-600 rounded-full border border-forest-800">3</span>
+                    </button>
+                </nav>
+
+                <!-- RIGHT UTILITIES: LIST MACHINERY + LANGUAGE + PROFILE -->
+                <div class="flex items-center gap-2.5 sm:gap-3">
+                    
+                    <!-- HIGH-VISIBILITY PRIMARY CTA -->
+                    <button id="quickListBtn" class="hidden sm:inline-flex items-center gap-2 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-400 hover:to-emerald-500 text-white font-bold text-xs lg:text-sm px-4 lg:px-5 py-2.5 rounded-full shadow-lg shadow-emerald-950/40 border border-emerald-400/40 hover:scale-105 transition-all duration-200 active:scale-95">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg>
+                        <span data-txt="btnListMachinery">+ List Machinery</span>
+                    </button>
+
+                    <!-- LANGUAGE SELECTOR DROPDOWN (ENGLISH / KANNADA) -->
+                    <div class="relative" id="langSelectorDropdown">
+                        <button type="button" id="langToggleBtn" class="flex items-center gap-1.5 bg-[#0B291A] hover:bg-forest-700 text-emerald-100 hover:text-white px-3 py-2 rounded-full border border-emerald-700/50 text-xs sm:text-sm font-semibold transition-all">
+                            <span class="text-base">🌐</span>
+                            <span id="currentLangLabel">English</span>
+                            <svg class="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                        </button>
+                        <div id="langMenu" class="hidden absolute right-0 mt-2 w-36 bg-white rounded-xl shadow-2xl py-1.5 z-50 border border-emerald-200 text-gray-800 text-sm">
+                            <button class="w-full text-left px-3.5 py-2 flex items-center justify-between hover:bg-emerald-50 hover:text-emerald-700 font-semibold transition-colors" onclick="setAppLanguage('en')">
+                                <span>English</span>
+                                <span class="text-xs bg-gray-100 text-gray-600 px-1.5 py-0.5 rounded font-mono">EN</span>
+                            </button>
+                            <button class="w-full text-left px-3.5 py-2 flex items-center justify-between hover:bg-emerald-50 hover:text-emerald-700 font-semibold transition-colors font-kannada" onclick="setAppLanguage('kn')">
+                                <span>ಕನ್ನಡ (Kannada)</span>
+                                <span class="text-xs bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded font-bold">ಕ</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- PROFILE AVATAR / FARMER ACCOUNT CHIP -->
+                    <div class="flex items-center gap-2 pl-1 sm:pl-2 border-l border-emerald-900/60">
+                        <button id="profileBtn" class="flex items-center gap-2 p-1 rounded-full hover:bg-forest-800 transition-colors focus:ring-2 focus:ring-emerald-400" title="Farmer Account: Ramesh Gowda (Bellare)">
+                            <div class="w-9 h-9 rounded-full bg-gradient-to-tr from-amber-500 to-yellow-400 text-forest-900 font-extrabold flex items-center justify-center text-xs shadow-md border-2 border-emerald-400">
+                                RG
+                            </div>
+                            <div class="hidden xl:flex flex-col text-left">
+                                <span class="text-xs font-bold text-white leading-tight">Ramesh Gowda</span>
+                                <span class="text-[10px] text-emerald-300/80 font-medium leading-none">Farmer • Bellare</span>
+                            </div>
+                        </button>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================================================= -->
+    <!-- 2. LOCATION BANNER, RADIUS PILLS & VIEW SWITCHER                          -->
+    <!-- ========================================================================= -->
+    <section class="bg-white border-b border-gray-200/80 shadow-sm">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+                
+                <!-- GPS POSITION & CHANGE LOCATION -->
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-full bg-emerald-50 border border-emerald-200 flex items-center justify-center text-emerald-600 shrink-0">
+                        <svg class="w-5 h-5 animate-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700 bg-emerald-100/60 px-2 py-0.5 rounded" data-txt="lblConfirmedGps">Confirmed Farm Location</span>
+                            <button id="changeLocBtn" class="text-xs text-emerald-600 hover:text-emerald-800 font-semibold underline decoration-dotted transition-colors" data-txt="btnChangeLocation">Change</button>
+                        </div>
+                        <p class="text-sm sm:text-base font-bold text-forest-900 mt-0.5 flex items-center gap-1.5" id="currentLocationText">
+                            <span>Bellare Grama Panchayat, Sullia Taluk, Dakshina Kannada</span>
+                            <span class="text-xs text-gray-500 font-normal hidden sm:inline">(574254)</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- RADIUS QUICK-PILLS & VIEW CONTROLS -->
+                <div class="flex flex-wrap sm:flex-nowrap items-center justify-between lg:justify-end gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-gray-100">
+                    
+                    <!-- RADIUS BUTTONS -->
+                    <div class="flex items-center gap-1 bg-sage-100 p-1 rounded-xl border border-gray-200">
+                        <span class="text-xs font-bold text-gray-500 px-2 hidden sm:inline" data-txt="lblRadius">Radius:</span>
+                        <button class="radius-pill px-3 py-1.5 rounded-lg text-xs font-bold text-gray-600 hover:text-gray-900 transition-all" data-radius="5">5 km</button>
+                        <button class="radius-pill px-3 py-1.5 rounded-lg text-xs font-bold text-gray-600 hover:text-gray-900 transition-all" data-radius="10">10 km</button>
+                        <button class="radius-pill active px-3 py-1.5 rounded-lg text-xs font-bold bg-forest-900 text-white shadow-sm transition-all" data-radius="25">25 km</button>
+                        <button class="radius-pill px-3 py-1.5 rounded-lg text-xs font-bold text-gray-600 hover:text-gray-900 transition-all" data-radius="50">50+ km</button>
+                    </div>
+
+                    <!-- DUAL VIEW SWITCHER: GRID / MAP -->
+                    <div class="flex items-center bg-gray-100 p-1 rounded-xl border border-gray-200">
+                        <button id="viewGridBtn" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-forest-900 shadow-sm border border-gray-200/80 transition-all">
+                            <svg class="w-4 h-4 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                            <span data-txt="viewGrid">Grid View</span>
+                        </button>
+                        <button id="viewMapBtn" class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-gray-600 hover:text-forest-900 transition-all">
+                            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6"/><line x1="8" y1="2" x2="8" y2="18"/><line x1="16" y1="6" x2="16" y2="22"/></svg>
+                            <span data-txt="viewMap">Map Radar</span>
+                        </button>
+                    </div>
+
+                </div>
+
+            </div>
+        </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- 3. MAIN CONTENT WRAPPER: CATEGORIES, FILTERS, LISTINGS & MAP              -->
+    <!-- ========================================================================= -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
+
+        <!-- HORIZONTAL CATEGORY CAROUSEL (All 7 Regional Equipment Types) -->
+        <section aria-labelledby="categoryHeading">
+            <div class="flex items-center justify-between mb-3">
+                <div class="flex items-center gap-2">
+                    <h2 id="categoryHeading" class="text-sm sm:text-base font-extrabold text-forest-900 tracking-tight" data-txt="catHeading">
+                        Farming Machinery Categories (Sullia Region)
+                    </h2>
+                    <span id="activeResultCount" class="text-xs bg-emerald-100 text-emerald-800 font-bold px-2 py-0.5 rounded-full">
+                        8 Available
+                    </span>
+                </div>
+                <button id="resetCategoryBtn" class="text-xs text-gray-500 hover:text-emerald-700 font-semibold" data-txt="btnShowAll">
+                    Show All (8)
+                </button>
+            </div>
+
+            <!-- SCROLLABLE CAROUSEL CONTAINER -->
+            <div class="flex items-center gap-2.5 overflow-x-auto pb-2 scrollbar-none snap-x" id="categoryCarousel">
+                
+                <!-- 1. All Equipment -->
+                <button class="cat-pill active shrink-0 snap-start flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-forest-900 text-white font-bold text-xs sm:text-sm border border-forest-800 shadow-sm transition-all" data-category="all">
+                    <span class="text-base">🚜</span>
+                    <span data-txt="catAll">All Equipment</span>
+                </button>
+
+                <!-- 2. Adike Sprayer -->
+                <button class="cat-pill shrink-0 snap-start flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white text-gray-700 hover:bg-emerald-50 hover:text-emerald-800 font-semibold text-xs sm:text-sm border border-gray-200/90 shadow-sm transition-all" data-category="adikeSprayer">
+                    <span class="text-base">💦</span>
+                    <span data-txt="catAdike">Adike (Areca) Sprayer</span>
+                </button>
+
+                <!-- 3. Agricultural Drone -->
+                <button class="cat-pill shrink-0 snap-start flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white text-gray-700 hover:bg-emerald-50 hover:text-emerald-800 font-semibold text-xs sm:text-sm border border-gray-200/90 shadow-sm transition-all" data-category="drone">
+                    <span class="text-base">🚁</span>
+                    <span data-txt="catDrone">Agricultural Drone</span>
+                </button>
+
+                <!-- 4. 4WD Tractor -->
+                <button class="cat-pill shrink-0 snap-start flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white text-gray-700 hover:bg-emerald-50 hover:text-emerald-800 font-semibold text-xs sm:text-sm border border-gray-200/90 shadow-sm transition-all" data-category="tractor">
+                    <span class="text-base">🚜</span>
+                    <span data-txt="catTractor">4WD Tractor</span>
+                </button>
+
+                <!-- 5. Power Tiller -->
+                <button class="cat-pill shrink-0 snap-start flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white text-gray-700 hover:bg-emerald-50 hover:text-emerald-800 font-semibold text-xs sm:text-sm border border-gray-200/90 shadow-sm transition-all" data-category="powerTiller">
+                    <span class="text-base">⚙️</span>
+                    <span data-txt="catPowerTiller">Power Tiller</span>
+                </button>
+
+                <!-- 6. Tiller / Rotavator -->
+                <button class="cat-pill shrink-0 snap-start flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white text-gray-700 hover:bg-emerald-50 hover:text-emerald-800 font-semibold text-xs sm:text-sm border border-gray-200/90 shadow-sm transition-all" data-category="rotavator">
+                    <span class="text-base">🌾</span>
+                    <span data-txt="catRotavator">Tiller / Rotavator</span>
+                </button>
+
+                <!-- 7. Harvester / Thresher -->
+                <button class="cat-pill shrink-0 snap-start flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white text-gray-700 hover:bg-emerald-50 hover:text-emerald-800 font-semibold text-xs sm:text-sm border border-gray-200/90 shadow-sm transition-all" data-category="harvester">
+                    <span class="text-base">🌾</span>
+                    <span data-txt="catHarvester">Harvester / Thresher</span>
+                </button>
+
+                <!-- 8. Farm Trailer / Tipper -->
+                <button class="cat-pill shrink-0 snap-start flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white text-gray-700 hover:bg-emerald-50 hover:text-emerald-800 font-semibold text-xs sm:text-sm border border-gray-200/90 shadow-sm transition-all" data-category="trailer">
+                    <span class="text-base">🚛</span>
+                    <span data-txt="catTrailer">Farm Trailer / Tipper</span>
+                </button>
+
+            </div>
+        </section>
+
+        <!-- ADVANCED SEARCH & FILTER CONTROLS BAR -->
+        <section class="bg-white rounded-2xl border border-gray-200/90 p-4 shadow-sm">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-3.5 items-center">
+                
+                <!-- KEYWORD SEARCH (Machine, Owner, Village) -->
+                <div class="md:col-span-5 relative">
+                    <label for="searchInput" class="sr-only">Search Machinery</label>
+                    <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-gray-400">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    </div>
+                    <input type="text" id="searchInput" placeholder="Search by machine name, owner, or village (e.g. Bellare, Panja)..." class="w-full pl-10 pr-10 py-2.5 bg-sage-50 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-gray-800 placeholder-gray-400">
+                    <button id="clearSearchBtn" class="hidden absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-gray-600">
+                        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                    </button>
+                </div>
+
+                <!-- PRICE RANGE SLIDER (₹500 to ₹6,000 / day) -->
+                <div class="md:col-span-3 bg-sage-50 px-3.5 py-1.5 rounded-xl border border-gray-200 flex flex-col justify-center">
+                    <div class="flex items-center justify-between text-xs font-semibold text-gray-700">
+                        <span data-txt="lblMaxPrice">Max Rental Rate:</span>
+                        <span class="text-emerald-700 font-bold" id="priceDisplay">₹5,000 / day</span>
+                    </div>
+                    <input type="range" id="priceRange" min="500" max="6000" step="250" value="5000" class="w-full accent-emerald-600 cursor-pointer h-1.5 bg-gray-200 rounded-lg">
+                </div>
+
+                <!-- ADIKE SPRAYER TANK CAPACITY FILTER -->
+                <div class="md:col-span-2">
+                    <label for="tankFilter" class="sr-only">Sprayer Tank Capacity</label>
+                    <select id="tankFilter" class="w-full py-2.5 px-3 bg-sage-50 border border-gray-200 rounded-xl text-xs sm:text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="all" data-txt="optAnyTank">Any Tank Size</option>
+                        <option value="50L">50L Portable</option>
+                        <option value="200L">200L High-Pressure</option>
+                        <option value="500L">500L Tractor Mounted</option>
+                    </select>
+                </div>
+
+                <!-- TRACTOR HORSEPOWER FILTER -->
+                <div class="md:col-span-2">
+                    <label for="hpFilter" class="sr-only">Tractor Power</label>
+                    <select id="hpFilter" class="w-full py-2.5 px-3 bg-sage-50 border border-gray-200 rounded-xl text-xs sm:text-sm font-semibold text-gray-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        <option value="all" data-txt="optAnyHp">Any Horsepower</option>
+                        <option value="under30">&lt; 30 HP Mini</option>
+                        <option value="30to50">30 - 50 HP Utility</option>
+                        <option value="above50">50+ HP 4WD Hill</option>
+                    </select>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- VIEW CONTAINER 1: MACHINERY CARDS GRID (DEFAULT) -->
+        <section id="gridContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            <!-- DYNAMIC CARDS POPULATED BY VANILLA JAVASCRIPT -->
+        </section>
+
+        <!-- VIEW CONTAINER 2: INTERACTIVE RADAR / MAP VIEW (LEAFLET.JS) -->
+        <section id="mapContainer" class="hidden bg-white rounded-2xl border border-gray-200 shadow-card p-4 flex flex-col gap-4">
+            <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 border-b border-gray-100 pb-3">
+                <div>
+                    <h3 class="text-base font-bold text-forest-900 flex items-center gap-2">
+                        <span>🗺️</span>
+                        <span data-txt="mapTitle">Interactive Equipment Radar (Sullia / Bellare Cluster)</span>
+                    </h3>
+                    <p class="text-xs text-gray-500" data-txt="mapSub">
+                        Real-time verified equipment locations near Mani-Mysuru Highway & rural panchayat roads.
+                    </p>
+                </div>
+                <div class="flex items-center gap-2 text-xs font-semibold">
+                    <span class="inline-flex items-center gap-1 text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full border border-emerald-200">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-ping"></span>
+                        <span data-txt="lblWithin25kmCircle">25 km Service Area Ring</span>
+                    </span>
+                </div>
+            </div>
+
+            <!-- LEAFLET MAP CANVAS -->
+            <div id="radarMap" class="w-full h-[520px] rounded-xl overflow-hidden border border-gray-200 shadow-inner z-0"></div>
+            
+            <div class="text-[11px] text-gray-500 flex items-center justify-between">
+                <span>Map data © OpenStreetMap contributors. Localized pins in Dakshina Kannada.</span>
+                <span class="font-semibold text-emerald-700">Tip: Click any marker to view machine details & book.</span>
+            </div>
+        </section>
+
+        <!-- EMPTY STATE (WHEN FILTERS RETURN ZERO ITEMS) -->
+        <section id="emptyState" class="hidden bg-white rounded-3xl border border-dashed border-gray-300 p-12 text-center flex flex-col items-center justify-center max-w-lg mx-auto my-8">
+            <div class="w-16 h-16 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center text-2xl mb-4 border border-amber-200">
+                🚜
+            </div>
+            <h3 class="text-lg font-bold text-gray-900 mb-1" data-txt="emptyTitle">No Machinery Found</h3>
+            <p class="text-sm text-gray-500 mb-6" data-txt="emptyDesc">
+                No equipment matched your active category, radius, or search filters around Bellare. Try increasing the search radius to 25 km or clearing filters.
+            </p>
+            <button id="resetAllFiltersBtn" class="bg-forest-900 hover:bg-forest-800 text-white font-bold text-xs sm:text-sm px-6 py-2.5 rounded-full shadow transition-all" data-txt="btnResetFilters">
+                Reset All Filters
+            </button>
+        </section>
+
+    </main>
+
+    <!-- ========================================================================= -->
+    <!-- 4. "YOUR BOOKING REQUESTS" SLIDE-OVER DRAWER                              -->
+    <!-- ========================================================================= -->
+    <div id="bookingDrawerOverlay" class="fixed inset-0 bg-forest-900/60 backdrop-blur-sm z-50 hidden transition-opacity duration-300"></div>
+    <aside id="bookingDrawer" class="fixed inset-y-0 right-0 w-full sm:w-[480px] bg-white z-50 shadow-2xl transform translate-x-full transition-transform duration-300 ease-in-out flex flex-col" aria-label="Booking Requests Drawer">
+        
+        <!-- DRAWER HEADER -->
+        <div class="p-5 bg-[#061D12] text-white flex items-center justify-between border-b border-emerald-900/50">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                </div>
+                <div>
+                    <h2 class="text-base font-extrabold tracking-tight" data-txt="drawerTitle">Your Booking Requests</h2>
+                    <p class="text-xs text-emerald-300/80" data-txt="drawerSub">Live reservations for Bellare farm</p>
+                </div>
+            </div>
+            <button id="closeDrawerBtn" class="w-8 h-8 rounded-full bg-forest-800 hover:bg-forest-700 flex items-center justify-center text-emerald-200 transition-colors" aria-label="Close Drawer">
+                <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+
+        <!-- DRAWER TABS FILTER -->
+        <div class="px-5 py-3 bg-sage-50 border-b border-gray-200 flex items-center justify-between text-xs font-semibold">
+            <div class="flex gap-2">
+                <button class="booking-tab active px-3 py-1 rounded-full bg-forest-900 text-white" data-bfilter="all">All (<span id="allBookingCount">3</span>)</button>
+                <button class="booking-tab px-3 py-1 rounded-full text-gray-600 hover:bg-gray-200" data-bfilter="accepted">Accepted (1)</button>
+                <button class="booking-tab px-3 py-1 rounded-full text-gray-600 hover:bg-gray-200" data-bfilter="pending">Pending (1)</button>
+            </div>
+            <span class="text-emerald-700 text-[11px] font-bold">● Live Sync</span>
+        </div>
+
+        <!-- DRAWER CONTENT LIST -->
+        <div class="flex-1 overflow-y-auto p-5 space-y-4" id="drawerBookingsList">
+            
+            <!-- CARD 1 (ACCEPTED) -->
+            <div class="booking-item border border-emerald-200 bg-emerald-50/40 rounded-2xl p-4 shadow-sm hover:shadow transition-shadow relative overflow-hidden" data-status="accepted">
+                <div class="absolute top-0 right-0 bg-emerald-500 text-white text-[10px] font-extrabold px-3 py-1 rounded-bl-xl uppercase tracking-wider flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+                    <span>Accepted</span>
+                </div>
+                <div class="flex items-start gap-3">
+                    <div class="w-12 h-12 rounded-xl bg-white border border-emerald-200 flex items-center justify-center text-xl shrink-0">
+                        🚁
+                    </div>
+                    <div class="flex-1 pr-14">
+                        <h4 class="font-bold text-forest-900 text-sm leading-snug">DJI Agras T40 Agro Spray Drone</h4>
+                        <p class="text-xs text-gray-500">Arecanut canopy treatment (Bordeaux mixture)</p>
+                        <div class="mt-2 flex items-center gap-2 text-xs text-emerald-800 font-medium">
+                            <span>📅 20 Nov 2026</span>
+                            <span>•</span>
+                            <span>⏰ 09:00 - 15:00</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3 pt-3 border-t border-emerald-200/60 flex items-center justify-between text-xs">
+                    <div>
+                        <span class="text-gray-500">Total Rate:</span>
+                        <span class="font-bold text-forest-900 ml-1">₹2,000 / day</span>
+                    </div>
+                    <span class="text-xs text-amber-700 bg-amber-100/70 px-2 py-0.5 rounded font-medium">Free cancellation until 18 Nov</span>
+                </div>
+
+                <!-- DIRECT OWNER ACTIONS (CALL + WHATSAPP) -->
+                <div class="mt-3.5 grid grid-cols-2 gap-2">
+                    <a href="tel:+918732554389" class="flex items-center justify-center gap-1.5 bg-forest-900 hover:bg-forest-800 text-white font-bold py-2 px-3 rounded-xl text-xs transition-colors shadow-sm">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+                        <span>Call Owner</span>
+                    </a>
+                    <a href="https://wa.me/918732554389?text=Hello%20Owner,%20regarding%20my%20AgriMachConnect%20booking%20for%20the%20DJI%20Agras%20T40" target="_blank" rel="noreferrer" class="flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-xl text-xs transition-colors shadow-sm">
+                        <span>💬 WhatsApp</span>
+                    </a>
+                </div>
+            </div>
+
+            <!-- CARD 2 (PENDING CONFIRMATION) -->
+            <div class="booking-item border border-amber-200 bg-amber-50/40 rounded-2xl p-4 shadow-sm hover:shadow transition-shadow relative overflow-hidden" data-status="pending">
+                <div class="absolute top-0 right-0 bg-amber-500 text-white text-[10px] font-extrabold px-3 py-1 rounded-bl-xl uppercase tracking-wider flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-white"></span>
+                    <span>Pending</span>
+                </div>
+                <div class="flex items-start gap-3">
+                    <div class="w-12 h-12 rounded-xl bg-white border border-amber-200 flex items-center justify-center text-xl shrink-0">
+                        🚜
+                    </div>
+                    <div class="flex-1 pr-14">
+                        <h4 class="font-bold text-forest-900 text-sm leading-snug">Mahindra 575 DI 4WD + Rotavator</h4>
+                        <p class="text-xs text-gray-500">Paddy field plowing • Owner: Naveen Bellare</p>
+                        <div class="mt-2 flex items-center gap-2 text-xs text-amber-800 font-medium">
+                            <span>📅 22 Nov 2026</span>
+                            <span>•</span>
+                            <span>⏰ Full Day Shift</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="mt-3 pt-3 border-t border-amber-200/60 flex items-center justify-between text-xs">
+                    <div>
+                        <span class="text-gray-500">Total Rate:</span>
+                        <span class="font-bold text-forest-900 ml-1">₹3,500 / day</span>
+                    </div>
+                    <button class="cancel-request-btn text-xs text-rose-600 hover:text-rose-800 font-bold underline" onclick="cancelPendingBooking(this)">
+                        Cancel Request
+                    </button>
+                </div>
+            </div>
+
+            <!-- CARD 3 (CANCELLED) -->
+            <div class="booking-item border border-gray-200 bg-gray-50/70 rounded-2xl p-4 shadow-sm opacity-80" data-status="cancelled">
+                <div class="flex items-start justify-between">
+                    <div class="flex items-start gap-3">
+                        <div class="w-10 h-10 rounded-xl bg-white border border-gray-200 flex items-center justify-center text-lg shrink-0">
+                            💦
+                        </div>
+                        <div>
+                            <h4 class="font-bold text-gray-700 text-sm leading-snug">Adike 200L Power Sprayer</h4>
+                            <p class="text-xs text-gray-400">Scheduled: 10 Nov 2026</p>
+                        </div>
+                    </div>
+                    <span class="bg-gray-200 text-gray-600 text-[10px] font-bold px-2 py-0.5 rounded">Cancelled</span>
+                </div>
+                <p class="text-[11px] text-gray-400 mt-2 italic">Cancelled by farmer on 08 Nov</p>
+            </div>
+
+        </div>
+
+        <!-- DRAWER FOOTER -->
+        <div class="p-4 bg-gray-50 border-t border-gray-200 text-center">
+            <button id="bookAnotherBtn" class="w-full bg-forest-900 hover:bg-forest-800 text-white font-bold py-3 rounded-xl text-xs sm:text-sm shadow transition-colors">
+                Browse More Machinery
+            </button>
+        </div>
+    </aside>
+
+    <!-- ========================================================================= -->
+    <!-- 5. INTERACTIVE "BOOK NOW" MODAL (DYNAMIC CALCULATOR)                      -->
+    <!-- ========================================================================= -->
+    <div id="bookingModalOverlay" class="fixed inset-0 bg-forest-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-200 flex flex-col transform transition-transform animate-in fade-in zoom-in-95 duration-200">
+            
+            <!-- MODAL HEADER -->
+            <div class="p-5 bg-[#061D12] text-white flex items-center justify-between border-b border-emerald-900/40 sticky top-0 z-10">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-xl">📅</span>
+                    <div>
+                        <h3 class="text-base font-extrabold tracking-tight" id="modalMachineTitle">Book Machinery</h3>
+                        <p class="text-xs text-emerald-300/80" id="modalMachineLoc">Sullia / Bellare Cluster</p>
+                    </div>
+                </div>
+                <button id="closeModalBtn" class="w-8 h-8 rounded-full bg-forest-800 hover:bg-forest-700 flex items-center justify-center text-emerald-200">
+                    ✕
+                </button>
+            </div>
+
+            <!-- MODAL BODY -->
+            <div class="p-5 space-y-4 text-sm">
+                
+                <!-- SUMMARY CARD -->
+                <div class="flex items-center gap-3 p-3 bg-sage-50 rounded-2xl border border-gray-200">
+                    <div id="modalMachineIcon" class="w-12 h-12 rounded-xl bg-white border border-gray-200 flex items-center justify-center text-2xl shrink-0">
+                        🚜
+                    </div>
+                    <div class="flex-1">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs font-bold uppercase tracking-wider text-emerald-700" id="modalMachineCategory">Tractor</span>
+                            <span class="text-xs font-bold text-forest-900" id="modalMachineBaseRate">₹2,000 / day</span>
+                        </div>
+                        <h4 class="font-extrabold text-forest-900 text-sm mt-0.5" id="modalMachineName">Mahindra 575 DI</h4>
+                    </div>
+                </div>
+
+                <!-- DATES & SHIFTS -->
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label for="bookStartDate" class="block text-xs font-bold text-gray-700 mb-1">Start Date</label>
+                        <input type="date" id="bookStartDate" class="w-full px-3 py-2 bg-sage-50 border border-gray-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                    <div>
+                        <label for="bookEndDate" class="block text-xs font-bold text-gray-700 mb-1">End Date</label>
+                        <input type="date" id="bookEndDate" class="w-full px-3 py-2 bg-sage-50 border border-gray-200 rounded-xl text-xs font-semibold focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                    </div>
+                </div>
+
+                <!-- SHIFT SLOT SELECTOR -->
+                <div>
+                    <label class="block text-xs font-bold text-gray-700 mb-1.5">Shift Window</label>
+                    <div class="grid grid-cols-2 gap-2">
+                        <label class="flex items-center gap-2 p-2.5 bg-sage-50 border border-gray-200 rounded-xl cursor-pointer hover:border-emerald-500 transition-colors">
+                            <input type="radio" name="shiftSlot" value="full" checked class="text-emerald-600 focus:ring-emerald-500">
+                            <div>
+                                <span class="block text-xs font-bold text-gray-800">Full Day</span>
+                                <span class="block text-[10px] text-gray-500">08:00 - 18:00 (10 hrs)</span>
+                            </div>
+                        </label>
+                        <label class="flex items-center gap-2 p-2.5 bg-sage-50 border border-gray-200 rounded-xl cursor-pointer hover:border-emerald-500 transition-colors">
+                            <input type="radio" name="shiftSlot" value="morning" class="text-emerald-600 focus:ring-emerald-500">
+                            <div>
+                                <span class="block text-xs font-bold text-gray-800">Morning Shift</span>
+                                <span class="block text-[10px] text-gray-500">06:00 - 12:00 (6 hrs)</span>
+                            </div>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- ADD-ON CHECKBOXES -->
+                <div class="space-y-2 pt-2 border-t border-gray-100">
+                    <span class="block text-xs font-bold text-gray-700 mb-1">Optional Farm Add-ons:</span>
+                    
+                    <label class="flex items-center justify-between p-3 bg-sage-50 border border-gray-200 rounded-xl cursor-pointer hover:bg-emerald-50/50 transition-colors">
+                        <div class="flex items-center gap-2.5">
+                            <input type="checkbox" id="addOperator" class="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500">
+                            <div>
+                                <span class="block text-xs font-bold text-gray-800">Include Certified Operator</span>
+                                <span class="block text-[10px] text-gray-500">Experienced driver/technician</span>
+                            </div>
+                        </div>
+                        <span class="text-xs font-bold text-emerald-700">+₹400 / day</span>
+                    </label>
+
+                    <label class="flex items-center justify-between p-3 bg-sage-50 border border-gray-200 rounded-xl cursor-pointer hover:bg-emerald-50/50 transition-colors">
+                        <div class="flex items-center gap-2.5">
+                            <input type="checkbox" id="addDelivery" class="w-4 h-4 text-emerald-600 rounded focus:ring-emerald-500">
+                            <div>
+                                <span class="block text-xs font-bold text-gray-800">Field Delivery to Farm</span>
+                                <span class="block text-[10px] text-gray-500">Within 5 km radius of Bellare</span>
+                            </div>
+                        </div>
+                        <span class="text-xs font-bold text-emerald-700">+₹150 flat</span>
+                    </label>
+                </div>
+
+                <!-- DYNAMIC REAL-TIME COST BREAKDOWN -->
+                <div class="p-4 bg-forest-900 text-white rounded-2xl border border-emerald-900 space-y-2">
+                    <div class="flex items-center justify-between text-xs text-emerald-200">
+                        <span>Base Rental (<span id="calcDaysCount">1</span> day):</span>
+                        <span id="calcBaseSubtotal" class="font-semibold text-white">₹2,000</span>
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-emerald-200">
+                        <span>Operator Fee:</span>
+                        <span id="calcOperatorFee" class="font-semibold text-white">₹0</span>
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-emerald-200">
+                        <span>Field Delivery:</span>
+                        <span id="calcDeliveryFee" class="font-semibold text-white">₹0</span>
+                    </div>
+                    <div class="pt-2 border-t border-emerald-800/80 flex items-center justify-between">
+                        <div>
+                            <span class="text-xs text-emerald-300 font-bold uppercase tracking-wider block">Estimated Total</span>
+                            <span class="text-[10px] text-emerald-400">Pay directly to owner on arrival</span>
+                        </div>
+                        <span class="text-xl font-extrabold text-emerald-400" id="calcFinalTotal">₹2,000</span>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- MODAL ACTIONS -->
+            <div class="p-5 bg-gray-50 border-t border-gray-200 flex items-center justify-end gap-3 sticky bottom-0">
+                <button type="button" id="cancelBookingModalBtn" class="px-4 py-2.5 text-xs font-bold text-gray-600 hover:text-gray-900 rounded-xl">
+                    Cancel
+                </button>
+                <button type="button" id="confirmBookingRequestBtn" class="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs sm:text-sm px-6 py-2.5 rounded-full shadow-lg shadow-emerald-950/20 active:scale-95 transition-all flex items-center gap-2">
+                    <span>Confirm & Send Request</span>
+                    <span>→</span>
+                </button>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- 6. VIEW DETAILS MODAL                                                     -->
+    <!-- ========================================================================= -->
+    <div id="detailsModalOverlay" class="fixed inset-0 bg-forest-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-200 flex flex-col animate-in fade-in zoom-in-95 duration-200">
+            <div class="p-5 bg-[#061D12] text-white flex items-center justify-between border-b border-emerald-900/40 sticky top-0 z-10">
+                <h3 class="text-base font-extrabold" id="detailsHeading">Machinery Specifications</h3>
+                <button id="closeDetailsModalBtn" class="w-8 h-8 rounded-full bg-forest-800 hover:bg-forest-700 flex items-center justify-center text-emerald-200">✕</button>
+            </div>
+            <div class="p-6 space-y-5" id="detailsModalContent">
+                <!-- POPULATED DYNAMICALLY -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- 7. QUICK LIST MACHINERY MODAL                                             -->
+    <!-- ========================================================================= -->
+    <div id="listModalOverlay" class="fixed inset-0 bg-forest-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-gray-200 flex flex-col">
+            <div class="p-5 bg-[#061D12] text-white flex items-center justify-between border-b border-emerald-900/40 sticky top-0 z-10">
+                <div class="flex items-center gap-2">
+                    <span class="text-xl">🚜</span>
+                    <h3 class="text-base font-extrabold">List Machinery for Rent</h3>
+                </div>
+                <button id="closeListModalBtn" class="w-8 h-8 rounded-full bg-forest-800 hover:bg-forest-700 flex items-center justify-center text-emerald-200">✕</button>
+            </div>
+            <form id="quickListForm" class="p-5 space-y-4 text-xs sm:text-sm">
+                <div>
+                    <label class="block font-bold text-gray-700 mb-1">Equipment Name *</label>
+                    <input type="text" id="newListTitle" required placeholder="e.g. Mahindra 575 DI Tractor with Rotavator" class="w-full px-3.5 py-2.5 bg-sage-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 focus:outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block font-bold text-gray-700 mb-1">Category *</label>
+                        <select id="newListCategory" class="w-full px-3 py-2.5 bg-sage-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 font-semibold text-gray-700">
+                            <option value="tractor">4WD Tractor</option>
+                            <option value="adikeSprayer">Adike Sprayer</option>
+                            <option value="drone">Agricultural Drone</option>
+                            <option value="powerTiller">Power Tiller</option>
+                            <option value="rotavator">Tiller / Rotavator</option>
+                            <option value="harvester">Harvester / Thresher</option>
+                            <option value="trailer">Farm Trailer</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-gray-700 mb-1">Rental Rate (₹) *</label>
+                        <input type="number" id="newListPrice" required placeholder="2000" class="w-full px-3 py-2.5 bg-sage-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                </div>
+                <div>
+                    <label class="block font-bold text-gray-700 mb-1">Pickup Village / Area *</label>
+                    <input type="text" id="newListVillage" required value="Bellare Market, Sullia" class="w-full px-3 py-2.5 bg-sage-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label class="block font-bold text-gray-700 mb-1">Phone Number for Farmer Booking *</label>
+                    <input type="tel" id="newListPhone" required value="+91 94812 77412" class="w-full px-3 py-2.5 bg-sage-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 font-mono">
+                </div>
+                <div class="p-3 bg-emerald-50 rounded-xl border border-emerald-200 text-xs text-emerald-800">
+                    ✓ Verified listings within 25 km of Sullia receive instant booking notifications via SMS/WhatsApp.
+                </div>
+                <div class="pt-3 border-t border-gray-200 flex justify-end gap-2">
+                    <button type="button" id="cancelListBtn" class="px-4 py-2 font-bold text-gray-600">Cancel</button>
+                    <button type="submit" class="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold px-5 py-2.5 rounded-full shadow">Publish Listing</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- 8. MESSAGES QUICK DRAWER                                                  -->
+    <!-- ========================================================================= -->
+    <div id="messagesDrawerOverlay" class="fixed inset-0 bg-forest-900/60 backdrop-blur-sm z-50 hidden transition-opacity duration-300"></div>
+    <aside id="messagesDrawer" class="fixed inset-y-0 right-0 w-full sm:w-[420px] bg-white z-50 shadow-2xl transform translate-x-full transition-transform duration-300 flex flex-col">
+        <div class="p-4 bg-[#061D12] text-white flex items-center justify-between">
+            <div class="flex items-center gap-2">
+                <span>💬</span>
+                <h3 class="font-bold">Direct Farmer-Owner Chat</h3>
+            </div>
+            <button id="closeMessagesBtn" class="text-white hover:text-emerald-300">✕</button>
+        </div>
+        <div class="p-3 bg-sage-50 border-b border-gray-200 text-xs font-semibold text-gray-600">
+            Active chats with Sullia machinery owners:
+        </div>
+        <div class="flex-1 overflow-y-auto p-4 space-y-3">
+            <div class="p-3 bg-emerald-50/70 border border-emerald-200 rounded-2xl cursor-pointer hover:bg-emerald-100/50 transition-colors">
+                <div class="flex items-center justify-between">
+                    <strong class="text-xs text-forest-900">Anand Gowda (Drone Owner)</strong>
+                    <span class="text-[10px] text-emerald-700 font-bold">10:45 AM</span>
+                </div>
+                <p class="text-xs text-gray-600 mt-1">"Bordeaux mixture is ready. Our team will reach your Bellare farm at 09:00 sharp."</p>
+            </div>
+            <div class="p-3 bg-white border border-gray-200 rounded-2xl cursor-pointer hover:bg-gray-50 transition-colors">
+                <div class="flex items-center justify-between">
+                    <strong class="text-xs text-forest-900">Naveen Bellare (Tractor Owner)</strong>
+                    <span class="text-[10px] text-gray-400">Yesterday</span>
+                </div>
+                <p class="text-xs text-gray-600 mt-1">"Rotavator blade sharpened yesterday. Ready for paddy puddling."</p>
+            </div>
+        </div>
+        <div class="p-3 border-t border-gray-200 bg-gray-50 flex gap-2">
+            <input type="text" placeholder="Type a message to owner..." class="flex-1 px-3 py-2 bg-white border border-gray-200 rounded-xl text-xs focus:outline-none focus:ring-1 focus:ring-emerald-500">
+            <button class="bg-emerald-600 text-white font-bold px-3 py-2 rounded-xl text-xs">Send</button>
+        </div>
+    </aside>
+
+    <!-- ========================================================================= -->
+    <!-- 9. TOAST NOTIFICATION CONTAINER                                           -->
+    <!-- ========================================================================= -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================================================= -->
+    <!-- 10. ROBUST VANILLA JAVASCRIPT STATE ENGINE                                -->
+    <!-- ========================================================================= -->
+    <script>
+        (function () {
+            "use strict";
+
+            // SULLIA & BELLARE BASE COORDINATES (Dakshina Kannada)
+            const BELLARE_COORDS = { lat: 12.5852, lng: 75.3854 };
+            const SULLIA_COORDS = { lat: 12.5645, lng: 75.3888 };
+
+            // 1. REGIONAL EQUIPMENT DATASET (Real-world Sullia / Bellare listings)
+            const MACHINERY_DATABASE = [
+                {
+                    id: "mach-1",
+                    name: "DJI Agras T40 Agro Spray Drone",
+                    category: "drone",
+                    model: "Agras T40 Plantation Edition",
+                    ownerName: "Anand Gowda",
+                    ownerPhone: "+91 87325 54389",
+                    village: "Bellare",
+                    landmark: "Near Bellare Market Road",
+                    lat: 12.5870,
+                    lng: 75.3860,
+                    distanceKm: 2.1,
+                    price: 2000,
+                    priceUnit: "day",
+                    ratePerHour: 450,
+                    availability: "Available Today",
+                    isAvailableToday: true,
+                    specs: {
+                        tankCapacity: "40L Payload",
+                        power: "Dual Atomized Spray",
+                        fuelType: "Li-Po Battery (4 Packs)",
+                        operator: "Certified DGCA Pilot Included"
+                    },
+                    rating: 4.95,
+                    reviewsCount: 38,
+                    image: "images/Agricultural Drone Spraying Green Crops.png",
+                    fallbackIcon: "🚁",
+                    description: "High-throughput 40kg payload drone specifically tuned for steep arecanut canopy and rubber plantation spraying in Sullia taluk."
+                },
+                {
+                    id: "mach-2",
+                    name: "Kirloskar High-Pressure Arecanut Sprayer",
+                    category: "adikeSprayer",
+                    model: "HTP 200L High-Pressure Power Sprayer",
+                    ownerName: "Chandrashekar Sullia",
+                    ownerPhone: "+91 94812 77412",
+                    village: "Mani-Mysuru Road, Sullia",
+                    landmark: "4.8 km from Bellare",
+                    lat: 12.5670,
+                    lng: 75.3900,
+                    distanceKm: 4.8,
+                    price: 1200,
+                    priceUnit: "day",
+                    ratePerHour: 250,
+                    availability: "Available Today",
+                    isAvailableToday: true,
+                    specs: {
+                        tankCapacity: "200L High Pressure",
+                        power: "6.5 HP Honda Engine",
+                        fuelType: "Petrol",
+                        operator: "Telescopic Carbon Poles (120ft)"
+                    },
+                    rating: 4.88,
+                    reviewsCount: 52,
+                    image: "images/Areca Palm Orchard Sprayer in Mist.png",
+                    fallbackIcon: "💦",
+                    description: "Equipped with genuine triple-piston HTP pump and 200-meter reinforced high-pressure hose. Ideal for Bordeaux mixture application on tall arecanut palms."
+                },
+                {
+                    id: "mach-3",
+                    name: "Mahindra 575 DI 45HP 4WD Hill-Terrain Tractor",
+                    category: "tractor",
+                    model: "Mahindra 575 DI SP Plus 4WD",
+                    ownerName: "Naveen Bellare",
+                    ownerPhone: "+91 98450 33219",
+                    village: "Bellare Grama",
+                    landmark: "Opposite Primary Co-op Society",
+                    lat: 12.5840,
+                    lng: 75.3830,
+                    distanceKm: 1.2,
+                    price: 3000,
+                    priceUnit: "day",
+                    ratePerHour: 600,
+                    availability: "Next: Tomorrow 08:00",
+                    isAvailableToday: false,
+                    specs: {
+                        tankCapacity: "65L Fuel Tank",
+                        power: "45 HP Engine",
+                        fuelType: "Diesel",
+                        operator: "Experienced Driver Included"
+                    },
+                    rating: 4.92,
+                    reviewsCount: 64,
+                    image: "images/Mahindra Tractor in Sunny Fields.png",
+                    fallbackIcon: "🚜",
+                    description: "High-traction 4WD tractor designed for Dakshina Kannada slope farmlands and heavy haulage. Comes attached with heavy-duty rotavator."
+                },
+                {
+                    id: "mach-4",
+                    name: "VST Shakti 135 DI Power Tiller with Cage Wheels",
+                    category: "powerTiller",
+                    model: "Shakti 13 HP Rotary Tiller",
+                    ownerName: "Bhojaraja Panja",
+                    ownerPhone: "+91 97412 88914",
+                    village: "Panja Village",
+                    landmark: "8.5 km from Bellare",
+                    lat: 12.6200,
+                    lng: 75.4100,
+                    distanceKm: 8.5,
+                    price: 1500,
+                    priceUnit: "day",
+                    ratePerHour: 300,
+                    availability: "Available Today",
+                    isAvailableToday: true,
+                    specs: {
+                        tankCapacity: "11L Fuel Tank",
+                        power: "13.5 HP DI",
+                        fuelType: "Diesel",
+                        operator: "Cage Wheels & Puddler Included"
+                    },
+                    rating: 4.79,
+                    reviewsCount: 29,
+                    image: "images/Walk-Behind-Power-Tiller.jpg",
+                    fallbackIcon: "⚙️",
+                    description: "Specialized for wetland paddy preparation and inter-crop weeding in coconut and areca gardens."
+                },
+                {
+                    id: "mach-5",
+                    name: "Shaktiman 5ft Rotary Tiller / Rotavator",
+                    category: "rotavator",
+                    model: "Semi Champion 5ft Series",
+                    ownerName: "Harish Sullia",
+                    ownerPhone: "+91 94481 66201",
+                    village: "Sullia Town",
+                    landmark: "Gandhinagar, Sullia",
+                    lat: 12.5620,
+                    lng: 75.3920,
+                    distanceKm: 5.2,
+                    price: 1400,
+                    priceUnit: "day",
+                    ratePerHour: 350,
+                    availability: "Available Today",
+                    isAvailableToday: true,
+                    specs: {
+                        tankCapacity: "N/A (PTO Driven)",
+                        power: "Fits 35–50 HP Tractors",
+                        fuelType: "Tractor Driven",
+                        operator: "Multi-speed Gearbox (Boron Steel)"
+                    },
+                    rating: 4.85,
+                    reviewsCount: 41,
+                    image: "images/Tractor-Mounted-Rotavator.jpg",
+                    fallbackIcon: "🌾",
+                    description: "High-strength L-type Boron steel blades for fine seedbed preparation in both dry and wetland farm plots."
+                },
+                {
+                    id: "mach-6",
+                    name: "Kubota DC-68G Paddy Combine Harvester",
+                    category: "harvester",
+                    model: "DC-68G Rubber Crawler",
+                    ownerName: "Keshava Gowda",
+                    ownerPhone: "+91 89712 44502",
+                    village: "Guttigar",
+                    landmark: "14 km from Bellare",
+                    lat: 12.5100,
+                    lng: 75.4600,
+                    distanceKm: 14.2,
+                    price: 5500,
+                    priceUnit: "day",
+                    ratePerHour: 1100,
+                    availability: "Available Today",
+                    isAvailableToday: true,
+                    specs: {
+                        tankCapacity: "68 HP Turbo Diesel",
+                        power: "68 HP Crawler",
+                        fuelType: "Diesel",
+                        operator: "Full 2-Person Crew Included"
+                    },
+                    rating: 4.96,
+                    reviewsCount: 75,
+                    image: "images/All Machinery_ Modern Farm Lineup.png",
+                    fallbackIcon: "🌾",
+                    description: "Wide rubber track harvester that traverses soft, muddy paddy fields effortlessly without sinking."
+                },
+                {
+                    id: "mach-7",
+                    name: "Mahindra 5-Tonne Hydraulic Tipper Trailer",
+                    category: "trailer",
+                    model: "Heavy Duty Farm Tipper",
+                    ownerName: "Prashanth Bellare",
+                    ownerPhone: "+91 94801 22894",
+                    village: "Bellare",
+                    landmark: "Near Bellare Petrol Pump",
+                    lat: 12.5890,
+                    lng: 75.3840,
+                    distanceKm: 1.5,
+                    price: 800,
+                    priceUnit: "day",
+                    ratePerHour: 200,
+                    availability: "Available Today",
+                    isAvailableToday: true,
+                    specs: {
+                        tankCapacity: "5-Tonne Capacity",
+                        power: "Single-Ram Hydraulic Jack",
+                        fuelType: "Towable",
+                        operator: "Reinforced Side Drop Gates"
+                    },
+                    rating: 4.75,
+                    reviewsCount: 31,
+                    image: "images/trailer.jpg",
+                    fallbackIcon: "🚛",
+                    description: "Heavy-duty farm tipper ideal for transporting harvested areca nuts, coconut, fertilizer, and farm soil."
+                },
+                {
+                    id: "mach-8",
+                    name: "John Deere 5050D 4WD Heavy Tractor",
+                    category: "tractor",
+                    model: "5050D 50HP Power Steering",
+                    ownerName: "Devadas Sullia",
+                    ownerPhone: "+91 99014 55320",
+                    village: "Sullia",
+                    landmark: "Jalsoor Road, Sullia",
+                    lat: 12.5690,
+                    lng: 75.3780,
+                    distanceKm: 6.8,
+                    price: 3200,
+                    priceUnit: "day",
+                    ratePerHour: 650,
+                    availability: "Available Today",
+                    isAvailableToday: true,
+                    specs: {
+                        tankCapacity: "60L Diesel",
+                        power: "50 HP 4WD",
+                        fuelType: "Diesel",
+                        operator: "Available with Front Dozer"
+                    },
+                    rating: 4.91,
+                    reviewsCount: 49,
+                    image: "images/john-deere-d-series-tractor.avif",
+                    fallbackIcon: "🚜",
+                    description: "Power steering 4WD tractor with dual clutch and oil-immersed disc brakes for dependable plantation haulage."
+                }
+            ];
+
+            // 2. KANNADA & ENGLISH LOCALIZATION DICTIONARY
+            const I18N = {
+                en: {
+                    brandTagline: "Rent • Farm • Grow Together",
+                    navAvailable: "Available Machinery",
+                    navAdd: "Add Machinery",
+                    navBookings: "My Bookings",
+                    navMessages: "Messages",
+                    btnListMachinery: "+ List Machinery",
+                    lblConfirmedGps: "Confirmed Farm Location",
+                    btnChangeLocation: "Change",
+                    lblRadius: "Radius:",
+                    viewGrid: "Grid View",
+                    viewMap: "Map Radar",
+                    catHeading: "Farming Machinery Categories (Sullia Region)",
+                    btnShowAll: "Show All (8)",
+                    catAll: "All Equipment",
+                    catAdike: "Adike (Areca) Sprayer",
+                    catDrone: "Agricultural Drone",
+                    catTractor: "4WD Tractor",
+                    catPowerTiller: "Power Tiller",
+                    catRotavator: "Tiller / Rotavator",
+                    catHarvester: "Harvester / Thresher",
+                    catTrailer: "Farm Trailer / Tipper",
+                    lblMaxPrice: "Max Rental Rate:",
+                    optAnyTank: "Any Tank Size",
+                    optAnyHp: "Any Horsepower",
+                    mapTitle: "Interactive Equipment Radar (Sullia / Bellare Cluster)",
+                    mapSub: "Real-time verified equipment locations near Mani-Mysuru Highway & rural panchayat roads.",
+                    lblWithin25kmCircle: "25 km Service Area Ring",
+                    emptyTitle: "No Machinery Found",
+                    emptyDesc: "No equipment matched your active category, radius, or search filters around Bellare. Try increasing the search radius to 25 km or clearing filters.",
+                    btnResetFilters: "Reset All Filters",
+                    drawerTitle: "Your Booking Requests",
+                    drawerSub: "Live reservations for Bellare farm",
+                    btnBookNow: "Book Now",
+                    btnViewDetails: "Details",
+                    perDay: "day",
+                    perHour: "hour",
+                    availToday: "Available Today"
+                },
+                kn: {
+                    brandTagline: "ಬಾಡಿಗೆ • ಕೃಷಿ • ಒಟ್ಟಿಗೆ ಬೆಳವಣಿಗೆ",
+                    navAvailable: "ಲಭ್ಯವಿರುವ ಯಂತ್ರಗಳು",
+                    navAdd: "ಯಂತ್ರ ಸೇರಿಸಿ",
+                    navBookings: "ನನ್ನ ಬುಕಿಂಗ್‌ಗಳು",
+                    navMessages: "ಸಂದೇಶಗಳು",
+                    btnListMachinery: "+ ಯಂತ್ರ ಪಟ್ಟಿ ಮಾಡಿ",
+                    lblConfirmedGps: "ದೃಢಪಡಿಸಿದ ಕೃಷಿ ಸ್ಥಳ",
+                    btnChangeLocation: "ಬದಲಾಯಿಸಿ",
+                    lblRadius: "ವ್ಯಾಪ್ತಿ:",
+                    viewGrid: "ಗ್ರಿಡ್ ನೋಟ",
+                    viewMap: "ನಕ್ಷೆ ರೇಡಾರ್",
+                    catHeading: "ಕೃಷಿ ಯಂತ್ರೋಪಕರಣಗಳ ವಿಭಾಗ (ಸುಳ್ಯ ಪ್ರದೇಶ)",
+                    btnShowAll: "ಎಲ್ಲವನ್ನೂ ತೋರಿಸಿ (8)",
+                    catAll: "ಎಲ್ಲಾ ಉಪಕರಣಗಳು",
+                    catAdike: "ಅಡಿಕೆ ಸ್ಪ್ರೇಯರ್",
+                    catDrone: "ಕೃಷಿ ಡ್ರೋನ್",
+                    catTractor: "4WD ಟ್ರ್ಯಾಕ್ಟರ್",
+                    catPowerTiller: "ಪವರ್ ಟಿಲ್ಲರ್",
+                    catRotavator: "ರೋಟಾವೇಟರ್",
+                    catHarvester: "ಕೊಯ್ಲು ಯಂತ್ರ",
+                    catTrailer: "ಕೃಷಿ ಟ್ರೈಲರ್",
+                    lblMaxPrice: "ಗರಿಷ್ಠ ಬಾಡಿಗೆ ದರ:",
+                    optAnyTank: "ಎಲ್ಲಾ ಟ್ಯಾಂಕ್ ಅಳತೆ",
+                    optAnyHp: "ಎಲ್ಲಾ ಅಶ್ವಶಕ್ತಿ (HP)",
+                    mapTitle: "ಸಂವಾದಾತ್ಮಕ ಉಪಕರಣ ರೇಡಾರ್ (ಸುಳ್ಯ / ಬೆಳ್ಳಾರೆ)",
+                    mapSub: "ಮಣಿ-ಮೈಸೂರು ಹೆದ್ದಾರಿ ಮತ್ತು ಗ್ರಾಮೀಣ ರಸ್ತೆಗಳ ಸಮೀಪವಿರುವ ಯಂತ್ರಗಳು.",
+                    lblWithin25kmCircle: "25 ಕಿ.ಮೀ ಸೇವಾ ವೃತ್ತ",
+                    emptyTitle: "ಯಾವುದೇ ಯಂತ್ರಗಳು ಕಂಡುಬಂದಿಲ್ಲ",
+                    emptyDesc: "ನಿಮ್ಮ ಫಿಲ್ಟರ್‌ಗಳಿಗೆ ಹೊಂದಿಕೆಯಾಗುವ ಯಾವುದೇ ಯಂತ್ರಗಳು ಬೆಳ್ಳಾರೆ ಸುತ್ತಮುತ್ತ ಲಭ್ಯವಿಲ್ಲ. ದಯವಿಟ್ಟು ವ್ಯಾಪ್ತಿಯನ್ನು ಹೆಚ್ಚಿಸಿ.",
+                    btnResetFilters: "ಎಲ್ಲಾ ಫಿಲ್ಟರ್ ಮರುಹೊಂದಿಸಿ",
+                    drawerTitle: "ನಿಮ್ಮ ಬುಕಿಂಗ್ ವಿನಂತಿಗಳು",
+                    drawerSub: "ಬೆಳ್ಳಾರೆ ಕೃಷಿ ಭೂಮಿಯ ನೇರ ಬುಕಿಂಗ್‌ಗಳು",
+                    btnBookNow: "ಈಗಲೇ ಬುಕ್ ಮಾಡಿ",
+                    btnViewDetails: "ವಿವರಗಳು",
+                    perDay: "ದಿನಕ್ಕೆ",
+                    perHour: "ಗಂಟೆಗೆ",
+                    availToday: "ಇಂದೇ ಲಭ್ಯವಿದೆ"
+                }
+            };
+
+            // 3. APPLICATION STATE
+            let currentLang = "en";
+            let activeCategory = "all";
+            let activeRadius = 25;
+            let maxPrice = 5000;
+            let activeTankFilter = "all";
+            let activeHpFilter = "all";
+            let searchQuery = "";
+            let currentView = "grid"; // 'grid' or 'map'
+            let selectedMachineForBooking = null;
+
+            // LEAFLET MAP INSTANCE
+            let leafletMap = null;
+            let mapMarkersGroup = null;
+
+            // DOM REFERENCES
+            const gridContainer = document.getElementById("gridContainer");
+            const mapContainer = document.getElementById("mapContainer");
+            const emptyState = document.getElementById("emptyState");
+            const activeResultCount = document.getElementById("activeResultCount");
+            const priceRange = document.getElementById("priceRange");
+            const priceDisplay = document.getElementById("priceDisplay");
+            const searchInput = document.getElementById("searchInput");
+            const clearSearchBtn = document.getElementById("clearSearchBtn");
+            const tankFilter = document.getElementById("tankFilter");
+            const hpFilter = document.getElementById("hpFilter");
+            const viewGridBtn = document.getElementById("viewGridBtn");
+            const viewMapBtn = document.getElementById("viewMapBtn");
+            const bookingDrawer = document.getElementById("bookingDrawer");
+            const bookingDrawerOverlay = document.getElementById("bookingDrawerOverlay");
+            const bookingModalOverlay = document.getElementById("bookingModalOverlay");
+            const detailsModalOverlay = document.getElementById("detailsModalOverlay");
+            const listModalOverlay = document.getElementById("listModalOverlay");
+            const messagesDrawer = document.getElementById("messagesDrawer");
+            const messagesDrawerOverlay = document.getElementById("messagesDrawerOverlay");
+
+            // 4. RENDER MACHINERY LISTINGS CARDS
+            function renderMachineryGrid() {
+                const filtered = filterMachinery();
+                gridContainer.innerHTML = "";
+
+                if (filtered.length === 0) {
+                    gridContainer.classList.add("hidden");
+                    emptyState.classList.remove("hidden");
+                } else {
+                    gridContainer.classList.remove("hidden");
+                    emptyState.classList.add("hidden");
+
+                    filtered.forEach(item => {
+                        const card = createMachineryCard(item);
+                        gridContainer.appendChild(card);
+                    });
+                }
+
+                // Update counter
+                activeResultCount.textContent = `${filtered.length} ${currentLang === 'kn' ? 'ಲಭ್ಯವಿದೆ' : 'Available'}`;
+
+                // Update map markers if map is initialized
+                if (leafletMap && currentView === "map") {
+                    updateMapMarkers(filtered);
+                }
+            }
+
+            function filterMachinery() {
+                return MACHINERY_DATABASE.filter(item => {
+                    // Category
+                    if (activeCategory !== "all" && item.category !== activeCategory) return false;
+                    
+                    // Radius
+                    if (item.distanceKm > activeRadius) return false;
+
+                    // Price
+                    if (item.price > maxPrice) return false;
+
+                    // Tank Filter (for Adike sprayers)
+                    if (activeTankFilter !== "all") {
+                        if (!item.specs.tankCapacity || !item.specs.tankCapacity.includes(activeTankFilter)) return false;
+                    }
+
+                    // HP Filter (for Tractors)
+                    if (activeHpFilter !== "all") {
+                        const hp = parseInt(item.specs.power) || 0;
+                        if (activeHpFilter === "under30" && hp >= 30) return false;
+                        if (activeHpFilter === "30to50" && (hp < 30 || hp > 50)) return false;
+                        if (activeHpFilter === "above50" && hp <= 50) return false;
+                    }
+
+                    // Keyword Search
+                    if (searchQuery.trim() !== "") {
+                        const q = searchQuery.toLowerCase();
+                        const match = item.name.toLowerCase().includes(q) ||
+                                      item.ownerName.toLowerCase().includes(q) ||
+                                      item.village.toLowerCase().includes(q) ||
+                                      (item.description && item.description.toLowerCase().includes(q));
+                        if (!match) return false;
+                    }
+
+                    return true;
+                });
+            }
+
+            function createMachineryCard(item) {
+                const col = document.createElement("article");
+                col.className = "bg-white rounded-3xl border border-gray-200/80 shadow-card hover:shadow-card-hover hover:-translate-y-1 transition-all duration-300 flex flex-col overflow-hidden group";
+                col.setAttribute("data-id", item.id);
+
+                const tBook = currentLang === 'kn' ? I18N.kn.btnBookNow : I18N.en.btnBookNow;
+                const tDetails = currentLang === 'kn' ? I18N.kn.btnViewDetails : I18N.en.btnViewDetails;
+                const tUnit = currentLang === 'kn' ? I18N.kn.perDay : I18N.en.perDay;
+
+                col.innerHTML = `
+                    <!-- CARD HEADER / PHOTO BANNER -->
+                    <div class="relative h-48 bg-gradient-to-br from-forest-850 via-forest-800 to-forest-700 overflow-hidden flex items-center justify-center">
+                        <img src="${item.image}" alt="${item.name}" class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500 opacity-90" onerror="this.style.display='none'">
+                        
+                        <!-- Top Floating Badges -->
+                        <div class="absolute top-3 left-3 flex items-center gap-2">
+                            <span class="bg-forest-900/90 text-emerald-300 text-[11px] font-extrabold px-2.5 py-1 rounded-full backdrop-blur-md border border-emerald-500/30">
+                                ${getCategoryName(item.category)}
+                            </span>
+                        </div>
+
+                        <div class="absolute top-3 right-3">
+                            <span class="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm backdrop-blur-md ${
+                                item.isAvailableToday 
+                                ? 'bg-emerald-500/95 text-white border border-emerald-400' 
+                                : 'bg-amber-500/95 text-white border border-amber-400'
+                            }">
+                                <span class="w-2 h-2 rounded-full ${item.isAvailableToday ? 'bg-white animate-pulse' : 'bg-white'}"></span>
+                                <span>${item.availability}</span>
+                            </span>
+                        </div>
+
+                        <!-- Distance Pill on Bottom Left -->
+                        <div class="absolute bottom-3 left-3 bg-black/60 backdrop-blur-md text-white text-[11px] font-semibold px-2.5 py-1 rounded-lg flex items-center gap-1">
+                            <svg class="w-3.5 h-3.5 text-emerald-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                            <span>${item.distanceKm.toFixed(1)} km • ${item.village}</span>
+                        </div>
+                    </div>
+
+                    <!-- CARD BODY -->
+                    <div class="p-5 flex-1 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between text-xs text-gray-500 mb-1">
+                                <span>Owner: <strong class="text-gray-700">${item.ownerName}</strong></span>
+                                <span class="text-amber-500 font-bold flex items-center gap-0.5">
+                                    ★ ${item.rating} <span class="text-gray-400 font-normal">(${item.reviewsCount})</span>
+                                </span>
+                            </div>
+
+                            <h3 class="font-extrabold text-forest-900 text-base leading-snug line-clamp-1 group-hover:text-emerald-700 transition-colors">
+                                ${item.name}
+                            </h3>
+                            <p class="text-xs text-gray-500 mt-1 line-clamp-2 leading-relaxed">
+                                ${item.description}
+                            </p>
+
+                            <!-- SPECS CHIP ROW -->
+                            <div class="mt-3.5 flex flex-wrap gap-1.5">
+                                <span class="text-[11px] font-semibold bg-sage-100 text-gray-700 px-2.5 py-1 rounded-md border border-gray-200">
+                                    ⚡ ${item.specs.power}
+                                </span>
+                                <span class="text-[11px] font-semibold bg-sage-100 text-gray-700 px-2.5 py-1 rounded-md border border-gray-200">
+                                    🛢️ ${item.specs.tankCapacity}
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- PRICING & ACTION BUTTONS -->
+                        <div class="mt-5 pt-4 border-t border-gray-100 flex items-center justify-between gap-2">
+                            <div>
+                                <div class="text-[10px] uppercase font-bold text-gray-400 tracking-wider">Rental Price</div>
+                                <div class="text-lg font-black text-forest-900 leading-none mt-0.5">
+                                    ₹${item.price.toLocaleString("en-IN")}
+                                    <span class="text-xs font-semibold text-gray-500">/ ${tUnit}</span>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-2">
+                                <button class="btn-card-details text-xs font-bold text-gray-700 hover:text-emerald-700 px-3 py-2.5 rounded-xl border border-gray-200 hover:border-emerald-300 transition-all">
+                                    ${tDetails}
+                                </button>
+                                <button class="btn-card-book bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-md hover:shadow-lg transition-all active:scale-95 flex items-center gap-1.5">
+                                    <span>${tBook}</span>
+                                    <span>→</span>
+                                </button>
+                            </div>
+                        </div>
+
+                    </div>
+                `;
+
+                // Event Listeners for Details & Booking
+                col.querySelector(".btn-card-details").addEventListener("click", () => openDetailsModal(item));
+                col.querySelector(".btn-card-book").addEventListener("click", () => openBookingModal(item));
+
+                return col;
+            }
+
+            function getCategoryName(cat) {
+                const map = {
+                    drone: currentLang === 'kn' ? "ಕೃಷಿ ಡ್ರೋನ್" : "Agricultural Drone",
+                    adikeSprayer: currentLang === 'kn' ? "ಅಡಿಕೆ ಸ್ಪ್ರೇಯರ್" : "Adike Sprayer",
+                    tractor: currentLang === 'kn' ? "4WD ಟ್ರ್ಯಾಕ್ಟರ್" : "4WD Tractor",
+                    powerTiller: currentLang === 'kn' ? "ಪವರ್ ಟಿಲ್ಲರ್" : "Power Tiller",
+                    rotavator: currentLang === 'kn' ? "ರೋಟಾವೇಟರ್" : "Tiller / Rotavator",
+                    harvester: currentLang === 'kn' ? "ಕೊಯ್ಲು ಯಂತ್ರ" : "Harvester / Thresher",
+                    trailer: currentLang === 'kn' ? "ಕೃಷಿ ಟ್ರೈಲರ್" : "Farm Trailer"
+                };
+                return map[cat] || cat;
+            }
+
+            // 5. INTERACTIVE BOOKING MODAL & DYNAMIC COST CALCULATOR
+            function openBookingModal(machine) {
+                selectedMachineForBooking = machine;
+                
+                document.getElementById("modalMachineTitle").textContent = `Book ${machine.name}`;
+                document.getElementById("modalMachineLoc").textContent = `${machine.village} • ${machine.distanceKm} km away`;
+                document.getElementById("modalMachineName").textContent = machine.name;
+                document.getElementById("modalMachineCategory").textContent = getCategoryName(machine.category);
+                document.getElementById("modalMachineBaseRate").textContent = `₹${machine.price.toLocaleString("en-IN")} / day`;
+                document.getElementById("modalMachineIcon").textContent = machine.fallbackIcon || "🚜";
+
+                // Pre-fill tomorrow and day after
+                const today = new Date();
+                const tomorrow = new Date(today);
+                tomorrow.setDate(today.getDate() + 1);
+                const dayAfter = new Date(today);
+                dayAfter.setDate(today.getDate() + 2);
+
+                document.getElementById("bookStartDate").value = tomorrow.toISOString().split("T")[0];
+                document.getElementById("bookEndDate").value = dayAfter.toISOString().split("T")[0];
+
+                document.getElementById("addOperator").checked = false;
+                document.getElementById("addDelivery").checked = false;
+
+                recalculateBookingCost();
+                bookingModalOverlay.classList.remove("hidden");
+            }
+
+            function recalculateBookingCost() {
+                if (!selectedMachineForBooking) return;
+
+                const startVal = document.getElementById("bookStartDate").value;
+                const endVal = document.getElementById("bookEndDate").value;
+                
+                let days = 1;
+                if (startVal && endVal) {
+                    const d1 = new Date(startVal);
+                    const d2 = new Date(endVal);
+                    const diffTime = d2.getTime() - d1.getTime();
+                    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+                    days = diffDays > 0 ? diffDays : 1;
+                }
+
+                document.getElementById("calcDaysCount").textContent = days;
+
+                const baseRate = selectedMachineForBooking.price;
+                const baseSubtotal = baseRate * days;
+                document.getElementById("calcBaseSubtotal").textContent = `₹${baseSubtotal.toLocaleString("en-IN")}`;
+
+                // Operator Fee (+₹400 / day)
+                const hasOperator = document.getElementById("addOperator").checked;
+                const operatorFee = hasOperator ? (400 * days) : 0;
+                document.getElementById("calcOperatorFee").textContent = `₹${operatorFee.toLocaleString("en-IN")}`;
+
+                // Delivery Fee (+₹150 flat)
+                const hasDelivery = document.getElementById("addDelivery").checked;
+                const deliveryFee = hasDelivery ? 150 : 0;
+                document.getElementById("calcDeliveryFee").textContent = `₹${deliveryFee.toLocaleString("en-IN")}`;
+
+                // Final Total
+                const finalTotal = baseSubtotal + operatorFee + deliveryFee;
+                document.getElementById("calcFinalTotal").textContent = `₹${finalTotal.toLocaleString("en-IN")}`;
+            }
+
+            // Recalculate cost on any change
+            document.getElementById("bookStartDate").addEventListener("change", recalculateBookingCost);
+            document.getElementById("bookEndDate").addEventListener("change", recalculateBookingCost);
+            document.getElementById("addOperator").addEventListener("change", recalculateBookingCost);
+            document.getElementById("addDelivery").addEventListener("change", recalculateBookingCost);
+
+            document.getElementById("closeModalBtn").addEventListener("click", () => {
+                bookingModalOverlay.classList.add("hidden");
+            });
+            document.getElementById("cancelBookingModalBtn").addEventListener("click", () => {
+                bookingModalOverlay.classList.add("hidden");
+            });
+
+            // CONFIRM BOOKING REQUEST
+            document.getElementById("confirmBookingRequestBtn").addEventListener("click", () => {
+                if (!selectedMachineForBooking) return;
+
+                const machine = selectedMachineForBooking;
+                const startVal = document.getElementById("bookStartDate").value;
+                const endVal = document.getElementById("bookEndDate").value;
+                const finalTotal = document.getElementById("calcFinalTotal").textContent;
+
+                // Push new booking to Drawer
+                addBookingCardToDrawer({
+                    name: machine.name,
+                    icon: machine.fallbackIcon,
+                    startDate: startVal,
+                    endDate: endVal,
+                    total: finalTotal,
+                    ownerPhone: machine.ownerPhone,
+                    ownerName: machine.ownerName
+                });
+
+                bookingModalOverlay.classList.add("hidden");
+
+                // Show toast
+                showToast(`🎉 Booking request submitted to ${machine.ownerName}!`, "success");
+
+                // Open Bookings Drawer automatically
+                setTimeout(() => {
+                    openBookingDrawer();
+                }, 400);
+            });
+
+            function addBookingCardToDrawer(booking) {
+                const list = document.getElementById("drawerBookingsList");
+                const item = document.createElement("div");
+                item.className = "booking-item border border-amber-200 bg-amber-50/50 rounded-2xl p-4 shadow-sm relative overflow-hidden animate-in slide-in-from-top-4 duration-300";
+                item.setAttribute("data-status", "pending");
+
+                item.innerHTML = `
+                    <div class="absolute top-0 right-0 bg-amber-500 text-white text-[10px] font-extrabold px-3 py-1 rounded-bl-xl uppercase tracking-wider flex items-center gap-1">
+                        <span class="w-1.5 h-1.5 rounded-full bg-white animate-pulse"></span>
+                        <span>Pending Confirmation</span>
+                    </div>
+                    <div class="flex items-start gap-3">
+                        <div class="w-12 h-12 rounded-xl bg-white border border-amber-200 flex items-center justify-center text-xl shrink-0">
+                            ${booking.icon || '🚜'}
+                        </div>
+                        <div class="flex-1 pr-14">
+                            <h4 class="font-bold text-forest-900 text-sm leading-snug">${booking.name}</h4>
+                            <p class="text-xs text-gray-500">Field work • Owner: ${booking.ownerName}</p>
+                            <div class="mt-2 flex items-center gap-2 text-xs text-amber-800 font-medium">
+                                <span>📅 ${booking.startDate} to ${booking.endDate}</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="mt-3 pt-3 border-t border-amber-200/60 flex items-center justify-between text-xs">
+                        <div>
+                            <span class="text-gray-500">Estimate Total:</span>
+                            <span class="font-bold text-forest-900 ml-1">${booking.total}</span>
+                        </div>
+                        <button class="cancel-request-btn text-xs text-rose-600 hover:text-rose-800 font-bold underline" onclick="cancelPendingBooking(this)">
+                            Cancel Request
+                        </button>
+                    </div>
+                `;
+
+                list.insertBefore(item, list.firstChild);
+
+                // Update count badge
+                const badge = document.getElementById("bookingCountBadge");
+                const currentCount = parseInt(badge.textContent) || 0;
+                badge.textContent = currentCount + 1;
+                document.getElementById("allBookingCount").textContent = currentCount + 2;
+            }
+
+            window.cancelPendingBooking = function (btn) {
+                if (confirm("Are you sure you want to cancel this booking request?")) {
+                    const card = btn.closest(".booking-item");
+                    card.classList.add("opacity-50", "pointer-events-none");
+                    btn.textContent = "Cancelled";
+                    btn.classList.replace("text-rose-600", "text-gray-400");
+                    showToast("Booking request cancelled.", "info");
+                }
+            };
+
+            // 6. VIEW DETAILS MODAL
+            function openDetailsModal(machine) {
+                document.getElementById("detailsHeading").textContent = machine.name;
+                const content = document.getElementById("detailsModalContent");
+                
+                content.innerHTML = `
+                    <div class="relative h-60 rounded-2xl bg-forest-900 overflow-hidden flex items-center justify-center">
+                        <img src="${machine.image}" alt="${machine.name}" class="w-full h-full object-cover">
+                        <div class="absolute bottom-3 left-3 bg-black/60 backdrop-blur-md text-white text-xs font-bold px-3 py-1.5 rounded-lg">
+                            📍 ${machine.landmark}
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div class="flex items-center justify-between">
+                            <div>
+                                <span class="text-xs uppercase font-extrabold text-emerald-600 tracking-wider">${getCategoryName(machine.category)}</span>
+                                <h3 class="text-xl font-black text-forest-900">${machine.name}</h3>
+                            </div>
+                            <div class="text-right">
+                                <span class="text-xs text-gray-400 uppercase font-bold">Standard Rate</span>
+                                <div class="text-2xl font-black text-emerald-700">₹${machine.price.toLocaleString("en-IN")}<span class="text-xs font-normal text-gray-500">/day</span></div>
+                            </div>
+                        </div>
+
+                        <p class="text-sm text-gray-600 leading-relaxed">${machine.description}</p>
+                    </div>
+
+                    <div class="p-4 bg-sage-50 rounded-2xl border border-gray-200">
+                        <h4 class="text-xs font-extrabold uppercase tracking-wider text-forest-900 mb-2.5">Technical Attributes</h4>
+                        <div class="grid grid-cols-2 gap-3 text-xs">
+                            <div><strong class="text-gray-500">Power / Engine:</strong> <span class="text-gray-900 font-semibold block">${machine.specs.power}</span></div>
+                            <div><strong class="text-gray-500">Capacity / Tank:</strong> <span class="text-gray-900 font-semibold block">${machine.specs.tankCapacity}</span></div>
+                            <div><strong class="text-gray-500">Fuel Type:</strong> <span class="text-gray-900 font-semibold block">${machine.specs.fuelType}</span></div>
+                            <div><strong class="text-gray-500">Operator Option:</strong> <span class="text-gray-900 font-semibold block">${machine.specs.operator}</span></div>
+                        </div>
+                    </div>
+
+                    <div class="p-4 bg-emerald-50/60 rounded-2xl border border-emerald-200 flex items-center justify-between">
+                        <div class="flex items-center gap-3">
+                            <div class="w-10 h-10 rounded-full bg-emerald-600 text-white font-bold flex items-center justify-center text-sm shadow">
+                                ${machine.ownerName.charAt(0)}
+                            </div>
+                            <div>
+                                <h5 class="text-xs font-bold text-forest-900">${machine.ownerName} (Verified Owner)</h5>
+                                <p class="text-[11px] text-gray-500">Member since 2024 • 100% on-time dispatch</p>
+                            </div>
+                        </div>
+                        <a href="tel:${machine.ownerPhone}" class="text-xs font-bold text-emerald-700 bg-white px-3 py-1.5 rounded-lg border border-emerald-300 hover:bg-emerald-100 transition-colors">
+                            📞 Call
+                        </a>
+                    </div>
+
+                    <div class="pt-4 border-t border-gray-200 flex justify-end gap-3">
+                        <button class="px-4 py-2.5 text-xs font-bold text-gray-600" onclick="document.getElementById('detailsModalOverlay').classList.add('hidden')">Close</button>
+                        <button class="bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold text-xs px-6 py-2.5 rounded-full shadow-lg" onclick="document.getElementById('detailsModalOverlay').classList.add('hidden'); openBookingModal(selectedMachineForBooking);">
+                            Book This Machine Now →
+                        </button>
+                    </div>
+                `;
+
+                selectedMachineForBooking = machine;
+                detailsModalOverlay.classList.remove("hidden");
+            }
+
+            document.getElementById("closeDetailsModalBtn").addEventListener("click", () => {
+                detailsModalOverlay.classList.add("hidden");
+            });
+
+            // 7. LEAFLET RADAR MAP IMPLEMENTATION
+            function initLeafletRadarMap() {
+                if (leafletMap) return;
+
+                leafletMap = window.L.map("radarMap").setView([BELLARE_COORDS.lat, BELLARE_COORDS.lng], 12);
+                
+                window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                    maxZoom: 19,
+                    attribution: '&copy; OpenStreetMap contributors'
+                }).addTo(leafletMap);
+
+                // 25 km Service Circle
+                window.L.circle([BELLARE_COORDS.lat, BELLARE_COORDS.lng], {
+                    radius: 25000,
+                    color: "#10B981",
+                    weight: 2,
+                    fillColor: "#10B981",
+                    fillOpacity: 0.05
+                }).addTo(leafletMap);
+
+                // User Farm Pin (Bellare)
+                window.L.circleMarker([BELLARE_COORDS.lat, BELLARE_COORDS.lng], {
+                    radius: 9,
+                    color: "#ffffff",
+                    weight: 3,
+                    fillColor: "#061D12",
+                    fillOpacity: 1
+                }).bindPopup("<strong style='font-size:12px;color:#061D12;'>📍 Bellare Farm (Your Location)</strong>").addTo(leafletMap);
+
+                mapMarkersGroup = window.L.layerGroup().addTo(leafletMap);
+                updateMapMarkers(filterMachinery());
+            }
+
+            function updateMapMarkers(items) {
+                if (!leafletMap || !mapMarkersGroup) return;
+                mapMarkersGroup.clearLayers();
+
+                items.forEach(machine => {
+                    const marker = window.L.marker([machine.lat, machine.lng], {
+                        title: machine.name
+                    });
+
+                    const popupHtml = `
+                        <div style="min-width: 190px;">
+                            <div style="font-size:10px;font-weight:700;color:#059669;text-transform:uppercase;">${getCategoryName(machine.category)}</div>
+                            <strong style="font-size:13px;color:#061D12;display:block;margin-top:2px;">${machine.name}</strong>
+                            <div style="font-size:11px;color:#64748B;margin-top:2px;">📍 ${machine.village} (~${machine.distanceKm} km)</div>
+                            <div style="font-size:14px;font-weight:800;color:#061D12;margin-top:6px;">₹${machine.price.toLocaleString("en-IN")} <span style="font-size:10px;font-weight:500;color:#64748B;">/ day</span></div>
+                            <button onclick="window.triggerBookFromMap('${machine.id}')" style="margin-top:8px;width:100%;background:#059669;color:#fff;border:none;padding:6px 10px;border-radius:8px;font-size:11px;font-weight:700;cursor:pointer;">
+                                Book Machine →
+                            </button>
+                        </div>
+                    `;
+
+                    marker.bindPopup(popupHtml).addTo(mapMarkersGroup);
+                });
+            }
+
+            window.triggerBookFromMap = function (machineId) {
+                const found = MACHINERY_DATABASE.find(m => m.id === machineId);
+                if (found) {
+                    openBookingModal(found);
+                }
+            };
+
+            // 8. DUAL VIEW SWITCHER: GRID VS MAP
+            viewGridBtn.addEventListener("click", () => {
+                currentView = "grid";
+                viewGridBtn.className = "flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-forest-900 shadow-sm border border-gray-200/80 transition-all";
+                viewMapBtn.className = "flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-gray-600 hover:text-forest-900 transition-all";
+                mapContainer.classList.add("hidden");
+                gridContainer.classList.remove("hidden");
+            });
+
+            viewMapBtn.addEventListener("click", () => {
+                currentView = "map";
+                viewMapBtn.className = "flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-forest-900 shadow-sm border border-gray-200/80 transition-all";
+                viewGridBtn.className = "flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-bold text-gray-600 hover:text-forest-900 transition-all";
+                gridContainer.classList.add("hidden");
+                mapContainer.classList.remove("hidden");
+                initLeafletRadarMap();
+                setTimeout(() => { leafletMap.invalidateSize(); }, 200);
+            });
+
+            // 9. EVENT LISTENERS & FILTERS
+            // Category click
+            document.querySelectorAll(".cat-pill").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    document.querySelectorAll(".cat-pill").forEach(b => {
+                        b.classList.remove("active", "bg-forest-900", "text-white", "border-forest-800");
+                        b.classList.add("bg-white", "text-gray-700", "border-gray-200/90");
+                    });
+                    btn.classList.add("active", "bg-forest-900", "text-white", "border-forest-800");
+                    btn.classList.remove("bg-white", "text-gray-700", "border-gray-200/90");
+
+                    activeCategory = btn.getAttribute("data-category");
+                    renderMachineryGrid();
+                });
+            });
+
+            document.getElementById("resetCategoryBtn").addEventListener("click", () => {
+                document.querySelector(".cat-pill[data-category='all']").click();
+            });
+
+            // Radius pills click
+            document.querySelectorAll(".radius-pill").forEach(btn => {
+                btn.addEventListener("click", () => {
+                    document.querySelectorAll(".radius-pill").forEach(b => {
+                        b.classList.remove("active", "bg-forest-900", "text-white", "shadow-sm");
+                        b.classList.add("text-gray-600");
+                    });
+                    btn.classList.add("active", "bg-forest-900", "text-white", "shadow-sm");
+                    btn.classList.remove("text-gray-600");
+
+                    activeRadius = parseInt(btn.getAttribute("data-radius")) || 25;
+                    renderMachineryGrid();
+                    showToast(`Search radius updated to ${activeRadius} km`, "info");
+                });
+            });
+
+            // Price range slider
+            priceRange.addEventListener("input", (e) => {
+                maxPrice = parseInt(e.target.value);
+                priceDisplay.textContent = `₹${maxPrice.toLocaleString("en-IN")} / day`;
+                renderMachineryGrid();
+            });
+
+            // Tank filter
+            tankFilter.addEventListener("change", (e) => {
+                activeTankFilter = e.target.value;
+                renderMachineryGrid();
+            });
+
+            // HP filter
+            hpFilter.addEventListener("change", (e) => {
+                activeHpFilter = e.target.value;
+                renderMachineryGrid();
+            });
+
+            // Search input
+            searchInput.addEventListener("input", (e) => {
+                searchQuery = e.target.value;
+                clearSearchBtn.classList.toggle("hidden", searchQuery.length === 0);
+                renderMachineryGrid();
+            });
+
+            clearSearchBtn.addEventListener("click", () => {
+                searchInput.value = "";
+                searchQuery = "";
+                clearSearchBtn.classList.add("hidden");
+                renderMachineryGrid();
+            });
+
+            document.getElementById("resetAllFiltersBtn").addEventListener("click", () => {
+                activeCategory = "all";
+                activeRadius = 25;
+                maxPrice = 5000;
+                activeTankFilter = "all";
+                activeHpFilter = "all";
+                searchQuery = "";
+                searchInput.value = "";
+                priceRange.value = 5000;
+                priceDisplay.textContent = "₹5,000 / day";
+                tankFilter.value = "all";
+                hpFilter.value = "all";
+                document.querySelector(".cat-pill[data-category='all']").click();
+                document.querySelector(".radius-pill[data-radius='25']").click();
+            });
+
+            // 10. BOOKING DRAWER CONTROLS
+            function openBookingDrawer() {
+                bookingDrawer.classList.remove("translate-x-full");
+                bookingDrawerOverlay.classList.remove("hidden");
+            }
+            function closeBookingDrawer() {
+                bookingDrawer.classList.add("translate-x-full");
+                bookingDrawerOverlay.classList.add("hidden");
+            }
+
+            document.getElementById("navBookingsBtn").addEventListener("click", openBookingDrawer);
+            document.getElementById("closeDrawerBtn").addEventListener("click", closeBookingDrawer);
+            document.getElementById("bookingDrawerOverlay").addEventListener("click", closeBookingDrawer);
+            document.getElementById("bookAnotherBtn").addEventListener("click", closeBookingDrawer);
+
+            // Drawer filter tabs
+            document.querySelectorAll(".booking-tab").forEach(tab => {
+                tab.addEventListener("click", () => {
+                    document.querySelectorAll(".booking-tab").forEach(t => {
+                        t.classList.remove("active", "bg-forest-900", "text-white");
+                        t.classList.add("text-gray-600");
+                    });
+                    tab.classList.add("active", "bg-forest-900", "text-white");
+                    tab.classList.remove("text-gray-600");
+
+                    const filter = tab.getAttribute("data-bfilter");
+                    document.querySelectorAll("#drawerBookingsList .booking-item").forEach(card => {
+                        if (filter === "all" || card.getAttribute("data-status") === filter) {
+                            card.classList.remove("hidden");
+                        } else {
+                            card.classList.add("hidden");
+                        }
+                    });
+                });
+            });
+
+            // 11. QUICK LIST MACHINERY CONTROLS
+            const quickListBtn = document.getElementById("quickListBtn");
+            const navAddBtn = document.getElementById("navAddBtn");
+            const closeListModalBtn = document.getElementById("closeListModalBtn");
+            const cancelListBtn = document.getElementById("cancelListBtn");
+            const quickListForm = document.getElementById("quickListForm");
+
+            function openListModal() { listModalOverlay.classList.remove("hidden"); }
+            function closeListModal() { listModalOverlay.classList.add("hidden"); }
+
+            quickListBtn.addEventListener("click", openListModal);
+            navAddBtn.addEventListener("click", openListModal);
+            closeListModalBtn.addEventListener("click", closeListModal);
+            cancelListBtn.addEventListener("click", closeListModal);
+
+            quickListForm.addEventListener("submit", (e) => {
+                e.preventDefault();
+                const title = document.getElementById("newListTitle").value;
+                const category = document.getElementById("newListCategory").value;
+                const price = parseInt(document.getElementById("newListPrice").value) || 2000;
+                const village = document.getElementById("newListVillage").value;
+
+                // Add to database
+                MACHINERY_DATABASE.unshift({
+                    id: `mach-${Date.now()}`,
+                    name: title,
+                    category: category,
+                    model: "Farmer Direct Listing",
+                    ownerName: "Ramesh Gowda",
+                    ownerPhone: "+91 94812 77412",
+                    village: village,
+                    landmark: "Bellare Cluster",
+                    lat: BELLARE_COORDS.lat + 0.005,
+                    lng: BELLARE_COORDS.lng + 0.005,
+                    distanceKm: 0.8,
+                    price: price,
+                    priceUnit: "day",
+                    ratePerHour: Math.round(price / 5),
+                    availability: "Available Today",
+                    isAvailableToday: true,
+                    specs: {
+                        tankCapacity: "Standard Farm Spec",
+                        power: "45 HP Class",
+                        fuelType: "Diesel",
+                        operator: "Operator on Request"
+                    },
+                    rating: 5.0,
+                    reviewsCount: 1,
+                    image: "images/Mahindra Tractor in Sunny Fields.png",
+                    fallbackIcon: "🚜",
+                    description: `Newly listed equipment directly from farmer in ${village}. Ready for immediate field work.`
+                });
+
+                closeListModal();
+                quickListForm.reset();
+                renderMachineryGrid();
+                showToast("✅ Machinery successfully listed in Sullia Marketplace!", "success");
+            });
+
+            // 12. MESSAGES DRAWER CONTROLS
+            const navMessagesBtn = document.getElementById("navMessagesBtn");
+            const closeMessagesBtn = document.getElementById("closeMessagesBtn");
+
+            navMessagesBtn.addEventListener("click", () => {
+                messagesDrawer.classList.remove("translate-x-full");
+                messagesDrawerOverlay.classList.remove("hidden");
+            });
+            closeMessagesBtn.addEventListener("click", () => {
+                messagesDrawer.classList.add("translate-x-full");
+                messagesDrawerOverlay.classList.add("hidden");
+            });
+            messagesDrawerOverlay.addEventListener("click", () => {
+                messagesDrawer.classList.add("translate-x-full");
+                messagesDrawerOverlay.classList.add("hidden");
+            });
+
+            // 13. LOCATION PICKER QUICK CHANGER
+            document.getElementById("changeLocBtn").addEventListener("click", () => {
+                const villages = ["Bellare Grama Panchayat", "Sullia Town (Mani-Mysuru Rd)", "Panja Grama", "Guttigar", "Subramanya Road", "Jalsoor"];
+                const choice = prompt("Select or enter your Grama Panchayat / Village:\n\n1. Bellare\n2. Sullia Town\n3. Panja\n4. Guttigar\n5. Subramanya\n6. Jalsoor", "Bellare Grama Panchayat");
+                if (choice) {
+                    document.getElementById("currentLocationText").innerHTML = `<span>${choice}, Sullia Taluk, Dakshina Kannada</span> <span class="text-xs text-gray-500 font-normal">(574254)</span>`;
+                    showToast(`📍 Location updated to ${choice}`, "info");
+                }
+            });
+
+            // 14. LANGUAGE TOGGLE & TRANSLATION SYSTEM
+            const langToggleBtn = document.getElementById("langToggleBtn");
+            const langMenu = document.getElementById("langMenu");
+            const currentLangLabel = document.getElementById("currentLangLabel");
+
+            langToggleBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                langMenu.classList.toggle("hidden");
+            });
+
+            document.addEventListener("click", () => langMenu.classList.add("hidden"));
+
+            window.setAppLanguage = function (lang) {
+                currentLang = lang;
+                langMenu.classList.add("hidden");
+                currentLangLabel.textContent = lang === "kn" ? "ಕನ್ನಡ" : "English";
+
+                // Toggle font class
+                document.body.classList.toggle("lang-kn", lang === "kn");
+
+                // Translate static text targets
+                const dict = I18N[lang] || I18N.en;
+                document.querySelectorAll("[data-txt]").forEach(el => {
+                    const key = el.getAttribute("data-txt");
+                    if (dict[key]) {
+                        el.textContent = dict[key];
+                    }
+                });
+
+                // Re-render feed
+                renderMachineryGrid();
+                showToast(lang === "kn" ? "ಭಾಷೆಯನ್ನು ಕನ್ನಡಕ್ಕೆ ಬದಲಾಯಿಸಲಾಗಿದೆ" : "Language switched to English", "info");
+            };
+
+            // 15. TOAST NOTIFICATION UTILITY
+            function showToast(message, type = "info") {
+                const container = document.getElementById("toastContainer");
+                const toast = document.createElement("div");
+                
+                const bg = type === "success" 
+                    ? "bg-forest-900 border-emerald-500 text-white" 
+                    : "bg-forest-900 border-amber-400 text-white";
+
+                toast.className = `${bg} border px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-3 text-xs sm:text-sm font-semibold pointer-events-auto transform translate-y-2 opacity-0 transition-all duration-300`;
+                toast.innerHTML = `
+                    <span>${type === 'success' ? '🌱' : '📢'}</span>
+                    <span>${message}</span>
+                `;
+
+                container.appendChild(toast);
+                setTimeout(() => {
+                    toast.classList.remove("translate-y-2", "opacity-0");
+                }, 10);
+
+                setTimeout(() => {
+                    toast.classList.add("opacity-0", "translate-y-2");
+                    setTimeout(() => toast.remove(), 300);
+                }, 3500);
+            }
+
+            // 16. BOOTSTRAP
+            renderMachineryGrid();
+
+        })();
+    </script>
+</body>
+</html>
+

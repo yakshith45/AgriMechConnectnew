@@ -1,329 +1,674 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Find real agricultural machinery available to rent near your confirmed location.">
+    <meta name="description"
+        content="Discover and rent quality agricultural machinery near your location. Sullia, Bellare, Dakshina Kannada.">
     <title>Farmer Dashboard | AgriMachConnect</title>
     <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
     <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
     <link rel="apple-touch-icon" href="images/agrimach-icon.png">
-        <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/marketplace.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 </head>
+
 <body class="nearby-marketplace-page">
-<header>
-    <a href="index.html" class="logo-wrap site-brand site-brand--dark" aria-label="AgriMachConnect Home">
-        <picture class="brand-picture">
-            <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
-            <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg">
-        </picture>
-        <span class="site-brand-tagline" data-i18n="brand.tagline">Rent | Farm | Grow Together.</span>
-    </a>
-    <button class="mobile-toggle" id="mobileToggle" aria-label="Toggle navigation" type="button">☰</button>
-    <nav id="mainNav" aria-label="Main navigation">
-        <div class="nav-links">
-            <a href="farmer-dashboard.html" class="active" data-i18n="nav.availableMachinery">Available Machinery</a>
-            <a href="add-machinery.html" data-i18n="nav.addMachinery">+ Add Machinery</a>
-            <a href="my-bookings.html" data-i18n="nav.myBookings">My Bookings</a>
-            <a href="messages.html" data-i18n="nav.messages">Messages</a>
-            <a href="index.html" id="logoutLink" class="btn btn-sm btn-outline" data-i18n="nav.logout">Log out</a>
-        </div>
-    </nav>
-</header>
 
-<main class="dashboard nearby-marketplace">
-    <section class="nearby-hero">
-        <div>
-            <span class="nearby-eyebrow" data-i18n="farmerDashboard.eyebrow">YOUR LOCAL MACHINERY MARKETPLACE</span>
-            <h1 data-i18n="farmerDashboard.heading">Available Agricultural Machinery Near Sullia</h1>
-            <p data-i18n="farmerDashboard.subheading">Browse real owner listings, compare nearby options, and request a rental for your preferred time.</p>
+    <!-- Premium Navigation Bar -->
+    <header class="marketplace-navbar">
+        <div class="nav-brand-container">
+            <a href="index.html" class="logo-wrap site-brand site-brand--dark" aria-label="AgriMachConnect Home">
+                <picture class="brand-picture">
+                    <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
+                    <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg">
+                </picture>
+                <span class="site-brand-tagline" data-i18n="brand.tagline">Rent | Farm | Grow Together.</span>
+            </a>
         </div>
-        <div class="farmer-location-chip">
-            <svg class="market-icon market-icon-gold" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
-            <span><small data-i18n="farmerDashboard.confirmedLoc">YOUR CONFIRMED LOCATION</small><strong id="farmerLocationName">Loading saved location…</strong></span>
-            <a href="select-role-location.html" data-i18n="farmerDashboard.change">Change</a>
-        </div>
-    </section>
-
-    <section class="market-filter-toolbar" aria-label="Machinery search controls" style="display:none;">
-        <div>
-            <span class="market-toolbar-eyebrow">REFINE YOUR SEARCH</span>
-            <strong>Find the right machinery for your farm</strong>
-            <p id="activeFilterSummary">Showing all available machinery</p>
-        </div>
-        <div class="market-toolbar-actions">
-            <span id="resultsCountBadge" class="results-count-badge">Checking listings…</span>
-            <button type="button" id="openFiltersBtn" class="btn market-filter-toggle" aria-expanded="true" aria-controls="machineryFilters">
-                <svg class="market-btn-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M7 12h10M10 19h4"></path></svg>
-                Filter Machinery
-                <span id="activeFilterCount" class="filter-count-badge" hidden>0</span>
-            </button>
-        </div>
-    </section>
-    <div id="activeFilterChips" class="active-filter-chips" aria-live="polite" style="display:none;"></div>
-
-    <!-- Dedicated Professional Farmer Marketplace Filters (Exact Match with Image 1) -->
-    <section id="machineryFilters" class="farmer-marketplace-filter-card" aria-label="Machinery search and filters">
-        <!-- Step 1: Distance -->
-        <div class="filter-step-header">
-            <div class="step-badge-title">
-                <span class="step-num-badge">1</span>
-                <svg class="step-icon-svg" viewBox="0 0 24 24" style="width:18px;height:18px;stroke:#059669;fill:none;stroke-width:2.5;"><path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z"></path></svg>
-                <h3 class="step-title-text" data-i18n="farmerDashboard.step1">How far would you like to search?</h3>
+        <button class="mobile-toggle" id="mobileToggle" aria-label="Toggle navigation" type="button">☰</button>
+        <nav id="mainNav" class="marketplace-main-nav" aria-label="Main navigation">
+            <div class="nav-links">
+                <a href="farmer-dashboard.html" class="nav-item active" data-i18n="nav.availableMachinery">
+                    <span class="nav-indicator-dot"></span>
+                    <span>Available Machinery</span>
+                </a>
+                <a href="add-machinery.html" id="navAddMachinery" class="nav-item" data-i18n="nav.addMachinery"
+                    style="display:none;">+ Add Machinery</a>
+                <a href="my-bookings.html" id="navMyBookings" class="nav-item nav-bookings-link" data-i18n="nav.myBookings">
+                    <span>My Bookings</span>
+                    <span id="navBookingsBadge" class="nav-bookings-badge" hidden>0</span>
+                </a>
+                <a href="messages.html" id="navMessagesLink" class="nav-item nav-messages-link"
+                    data-i18n="nav.messages">
+                    <span>Messages</span>
+                    <span id="navUnreadBadge" class="nav-unread-badge" hidden>0</span>
+                </a>
+                <div id="langSelectorMount" class="lang-selector-container"></div>
+                <a href="index.html" id="logoutLink" class="btn btn-sm btn-outline nav-logout-btn"
+                    data-i18n="nav.logout">Log out</a>
             </div>
-            <span class="step-hint-text" data-i18n="farmerDashboard.step1Help">Distance is measured from your saved location</span>
-        </div>
-        <div class="radius-filter-pills" role="group" aria-label="Search distance radius">
-            <button type="button" class="radius-button" data-radius="5" data-i18n="farmerDashboard.within5">Within 5 km</button>
-            <button type="button" class="radius-button" data-radius="10" data-i18n="farmerDashboard.within10">Within 10 km</button>
-            <button type="button" class="radius-button active" data-radius="25" aria-pressed="true" data-i18n="farmerDashboard.within25">Within 25 km</button>
-        </div>
+        </nav>
+    </header>
 
-        <!-- Step 2: Machinery Categories -->
-        <div class="filter-step-header category-step-header">
-            <div class="step-badge-title">
-                <span class="step-num-badge">2</span>
-                <svg class="step-icon-svg" viewBox="0 0 24 24" style="width:18px;height:18px;stroke:#059669;fill:none;stroke-width:2;"><path d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"></path></svg>
-                <h3 class="step-title-text" data-i18n="farmerDashboard.step2">Choose a machinery category</h3>
+    <main class="dashboard nearby-marketplace">
+        <!-- Premium Hero Section -->
+        <section class="nearby-hero">
+            <div class="nearby-hero-content">
+                <span class="nearby-eyebrow" data-i18n="farmerDashboard.eyebrow">YOUR LOCAL MACHINERY MARKETPLACE</span>
+                <h1 data-i18n="farmerDashboard.heading">Find the Right Machinery for Your Farm</h1>
+                <p data-i18n="farmerDashboard.subheading">Discover and rent quality agricultural equipment near your
+                    location.</p>
             </div>
-            <span class="step-hint-text" data-i18n="farmerDashboard.step2Help">Select a category to narrow the listings</span>
-        </div>
-        <div class="category-reset-bar">
-            <button type="button" id="showAllCategories" class="show-all-seven-btn" aria-pressed="true" data-i18n="farmerDashboard.showAllSeven">
-                Show all seven categories
-            </button>
-        </div>
-        <div id="categoryCards" class="category-grid-7" role="group" aria-label="Machinery category selection">
-            <button type="button" class="market-category-card" data-category="tractor" aria-pressed="false">
-                <img class="market-category-image" src="images/Mahindra%20Tractor%20in%20Sunny%20Fields.png" alt="Tractor in a field" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                <span class="market-category-placeholder" data-category="tractor" hidden><span aria-hidden="true">🚜</span><small>Tractor sample</small></span>
-                <strong class="market-category-title" data-i18n="categories.tractor">Tractor</strong>
-            </button>
-            <button type="button" class="market-category-card" data-category="harvester" aria-pressed="false">
-                <img class="market-category-image" src="images/8.%20Combine%20Harvester%20Working%2C%20Uses%2C%20and%20Importance-min%20(1)_0.jpg.jpeg" alt="Combine harvester in a crop field" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                <span class="market-category-placeholder" data-category="harvester" hidden><span aria-hidden="true">🌾</span><small>Harvester sample</small></span>
-                <strong class="market-category-title" data-i18n="categories.harvester">Harvester</strong>
-            </button>
-            <button type="button" class="market-category-card" data-category="rotavator" aria-pressed="false">
-                <img class="market-category-image" src="images/Tractor-Mounted-Rotavator.jpg" alt="Tractor-mounted rotary tiller cultivating field soil" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                <span class="market-category-placeholder" data-category="rotavator" hidden><span aria-hidden="true">⚙️</span><small>Rotavator sample</small></span>
-                <strong class="market-category-title" data-i18n="categories.rotavator">Tiller / Rotavator</strong>
-            </button>
-            <button type="button" class="market-category-card" data-category="power-tiller" aria-pressed="false">
-                <img class="market-category-image" src="images/Walk-Behind-Power-Tiller.jpg" alt="Farmer operating a walk-behind power tiller in a field" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                <span class="market-category-placeholder" data-category="power-tiller" hidden><span aria-hidden="true">⚙️</span><small>Power tiller sample</small></span>
-                <strong class="market-category-title" data-i18n="categories.powerTiller">Power Tiller</strong>
-            </button>
-            <button type="button" class="market-category-card" data-category="adike-sprayer" aria-pressed="false">
-                <img class="market-category-image" src="images/Areca%20Palm%20Orchard%20Sprayer%20in%20Mist.png" alt="Sprayer working in an arecanut orchard" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                <span class="market-category-placeholder" data-category="adike-sprayer" hidden><span aria-hidden="true">🌴</span><small>Adike sprayer sample</small></span>
-                <strong class="market-category-title" data-i18n="categories.adikeSprayer">Adike (Arecanut) Sprayer</strong>
-            </button>
-            <button type="button" class="market-category-card" data-category="drone" aria-pressed="false">
-                <img class="market-category-image" src="images/Agricultural%20Drone%20Spraying%20Green%20Crops.png" alt="Agricultural drone spraying crops" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                <span class="market-category-placeholder" data-category="drone" hidden><span aria-hidden="true">🛸</span><small>Drone sample</small></span>
-                <strong class="market-category-title" data-i18n="categories.drone">Agricultural Drone</strong>
-            </button>
-            <button type="button" class="market-category-card" data-category="trailer" aria-pressed="false">
-                <img class="market-category-image" src="images/trailer.jpg" alt="Farm trailer" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                <span class="market-category-placeholder" data-category="trailer" hidden><span aria-hidden="true">🚛</span><small>Trailer sample</small></span>
-                <strong class="market-category-title" data-i18n="categories.trailer">Trailer</strong>
-            </button>
-        </div>
-
-        <!-- Search Inputs Grid (Row 1, Row 2, Row 3, Row 4) -->
-        <div class="filter-inputs-grid">
-            <!-- Row 1 -->
-            <label class="filter-field-item">
-                <span class="filter-field-label">
-                    <svg class="filter-field-icon" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
-                    <span data-i18n="farmerDashboard.searchLabel">Machinery, owner or specifications</span>
-                </span>
-                <input id="machinerySearchInput" type="search" placeholder="Search name, brand, model or specifications" data-i18n-placeholder="farmerDashboard.searchPlaceholder" autocomplete="off">
-            </label>
-            <label class="filter-field-item">
-                <span class="filter-field-label">
-                    <svg class="filter-field-icon" viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
-                    <span data-i18n="farmerDashboard.villageLabel">Pickup village / address</span>
-                </span>
-                <input id="villageFilter" type="search" placeholder="Filter by pickup village or address" data-i18n-placeholder="farmerDashboard.villagePlaceholder">
-            </label>
-            <label class="filter-field-item">
-                <span class="filter-field-label">
-                    <svg class="filter-field-icon" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"></path></svg>
-                    <span data-i18n="farmerDashboard.minPrice">Minimum price (&#8377;)</span>
-                </span>
-                <input id="minPrice" type="number" min="0" step="50" placeholder="Any" data-i18n-placeholder="farmerDashboard.anyPrice">
-            </label>
-
-            <!-- Row 2 -->
-            <label class="filter-field-item">
-                <span class="filter-field-label">
-                    <svg class="filter-field-icon" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"></path></svg>
-                    <span data-i18n="farmerDashboard.maxPrice">Maximum price (&#8377;)</span>
-                </span>
-                <input id="maxPrice" type="number" min="0" step="50" placeholder="Any" data-i18n-placeholder="farmerDashboard.anyPrice">
-            </label>
-            <label class="filter-field-item">
-                <span class="filter-field-label">
-                    <svg class="filter-field-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                    <span data-i18n="farmerDashboard.availability">Availability</span>
-                </span>
-                <select id="availabilityFilter">
-                    <option value="any" data-i18n="farmerDashboard.availSelectedTime">Available for selected time</option>
-                    <option value="no_restrictions" data-i18n="farmerDashboard.noLimits">No owner-set limits</option>
-                </select>
-            </label>
-            <label class="filter-field-item">
-                <span class="filter-field-label">
-                    <svg class="filter-field-icon" viewBox="0 0 24 24"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon></svg>
-                    <span data-i18n="farmerDashboard.tractorPower">Tractor power</span>
-                </span>
-                <select id="tractorHorsepowerRange">
-                    <option value="" data-i18n="farmerDashboard.anyHp">Any horsepower</option>
-                    <option value="20-30">20–30 HP</option>
-                    <option value="31-40">31–40 HP</option>
-                    <option value="41-50">41–50 HP</option>
-                    <option value="above-50">Above 50 HP</option>
-                </select>
-            </label>
-
-            <!-- Row 3 -->
-            <label class="filter-field-item">
-                <span class="filter-field-label">
-                    <svg class="filter-field-icon" viewBox="0 0 24 24"><path d="M7 3h10M7 21h10M9 3c0 4 6 5 6 9s-6 5-6 9"></path></svg>
-                    <span data-i18n="farmerDashboard.sprayerCapacity">Adike sprayer tank capacity</span>
-                </span>
-                <select id="sprayerTankCapacity">
-                    <option value="" data-i18n="farmerDashboard.anyCapacity">Any capacity</option>
-                    <option value="25">25 litres</option>
-                </select>
-            </label>
-            <label class="filter-field-item">
-                <span class="filter-field-label">
-                    <svg class="filter-field-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
-                    <span data-i18n="farmerDashboard.bookingDate">Booking date</span>
-                </span>
-                <input id="availabilityDate" type="date">
-            </label>
-            <label class="filter-field-item">
-                <span class="filter-field-label">
-                    <svg class="filter-field-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                    <span data-i18n="farmerDashboard.startTime">Start time</span>
-                </span>
-                <input id="availabilityStart" type="time">
-            </label>
-
-            <!-- Row 4 -->
-            <label class="filter-field-item filter-field-end-time">
-                <span class="filter-field-label">
-                    <svg class="filter-field-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                    <span data-i18n="farmerDashboard.endTime">End time</span>
-                </span>
-                <input id="availabilityEnd" type="time">
-            </label>
-        </div>
-
-        <!-- Hidden Compatibility Inputs -->
-        <input id="brandFilter" type="hidden" value="">
-        <input id="conditionFilter" type="hidden" value="">
-        <p id="filterMessage" class="market-filter-message" role="alert" aria-live="polite" style="display:none;"></p>
-        <div id="filterSavedToast" class="filter-saved-toast" hidden role="status">✓ Search preferences saved!</div>
-    </section>
-
-    <section class="market-results-section" aria-labelledby="resultsTitle">
-        <div class="market-results-heading">
-            <div>
-                <h2 id="resultsTitle"><svg class="market-heading-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"></path><path d="M17 8h3l2 3"></path></svg><span data-i18n="farmerDashboard.nearbyMachinery">Nearby machinery</span></h2>
-                <p id="resultsSummary" data-i18n="farmerDashboard.checkingListings">Checking real owner listings and availability…</p>
+            <div class="farmer-location-chip">
+                <svg class="market-icon market-icon-gold" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                    <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path>
+                    <circle cx="12" cy="10" r="2.5"></circle>
+                </svg>
+                <div class="farmer-location-details">
+                    <small data-i18n="farmerDashboard.confirmedLoc">YOUR CONFIRMED LOCATION</small>
+                    <strong id="farmerLocationName">Loading saved location…</strong>
+                </div>
+                <a href="select-role-location.html" class="change-location-btn"
+                    data-i18n="farmerDashboard.change">Change</a>
             </div>
-            <div class="market-view-toggle" role="group" aria-label="Results view">
-                <button type="button" id="showListView" class="active" aria-pressed="true"><svg class="market-button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16M4 12h16M4 19h16"></path></svg><span data-i18n="farmerDashboard.viewList">List</span></button>
-                <button type="button" id="showMapView" aria-pressed="false"><svg class="market-button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6 9 3l6 3 6-3v15l-6 3-6-3-6 3V6Z"></path><path d="M9 3v15M15 6v15"></path></svg><span data-i18n="farmerDashboard.viewMap">Map</span></button>
-            </div>
-        </div>
-        <div id="machineryLoading" class="machinery-loading" hidden role="status">
-            <div class="machinery-loading-spinner" aria-hidden="true"></div>
-            <span>Searching nearby machinery...</span>
-        </div>
-        <div id="machineryError" class="market-error" role="alert" hidden></div>
-        <div id="machineryList" class="market-machinery-grid" aria-live="polite"></div>
-        <div id="machineryMapSection" class="market-map-section" hidden>
-            <div id="machineryMap" class="market-map" role="application" aria-label="Farmer and nearby machinery map"></div>
-            <p class="market-map-attribution">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Tiles by <a href="https://www.openstreetmap.de/" target="_blank" rel="noreferrer">OpenStreetMap.de</a>.</p>
-        </div>
-    </section>
-
-    <section class="farmer-bookings-section" aria-labelledby="farmerBookingsTitle">
-        <div class="market-results-heading">
-            <div>
-                <h2 id="farmerBookingsTitle"><svg class="market-heading-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18m5 2-3 3-2-2"></path></svg><span data-i18n="farmerDashboard.yourRequests">Your booking requests</span></h2>
-                <p data-i18n="farmerDashboard.yourRequestsSub">Pending, accepted, and past requests from this account.</p>
-            </div>
-            <div class="farmer-bookings-heading-actions">
-                <button type="button" id="refreshFarmerBookingsBtn" class="btn btn-sm btn-outline refresh-bookings-btn" aria-label="Refresh booking requests">
-                    <svg class="market-button-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2"></path></svg>
-                    <span data-i18n="farmerDashboard.refresh">Refresh</span>
-                </button>
-                <a href="my-bookings.html" class="market-text-link" data-i18n="farmerDashboard.viewAllBookings">View all bookings →</a>
-            </div>
-        </div>
-        <div id="farmerBookingList" class="farmer-booking-list"></div>
-    </section>
-</main>
-
-<!-- View Details Modal -->
-<dialog id="machineryDetailsModal" class="machinery-dialog machinery-details-modal" aria-labelledby="detailsTitle">
-    <div class="machinery-details-card">
-        <button type="button" id="closeMachineryDetailsModal" class="dialog-close" aria-label="Close">×</button>
-        <div id="machineryDetailsBody" class="machinery-details-body"></div>
-        <div class="machinery-details-actions">
-            <button type="button" id="closeDetailsButton" class="btn btn-outline" data-i18n="common.close">Close</button>
-            <button type="button" id="detailsBookNowButton" class="btn btn-accent" data-i18n="machinery.bookNow">Book Now</button>
-        </div>
-    </div>
-</dialog>
-
-<dialog id="machineryDialog" class="machinery-dialog">
-    <form id="bookingForm" class="machinery-dialog-card">
-        <button type="button" id="closeMachineryDialog" class="dialog-close" aria-label="Close">×</button>
-        <div id="dialogMachineDetails"></div>
-        <div id="bookingAvailabilityNotice" class="booking-dialog-notice" role="status" hidden></div>
-        <div id="dialogAvailabilitySchedule" class="dialog-availability-schedule"></div>
-        <div class="booking-dialog-fields">
-            <label>Start date<input type="date" id="bookingDate" name="booking_date" required></label>
-            <label>End date<input type="date" id="bookingEndDate" name="booking_end_date" required></label>
-            <label>Start time<input type="time" id="bookingStartTime" name="start_time" required></label>
-            <label>End time<input type="time" id="bookingEndTime" name="end_time" required></label>
-        </div>
-        <section class="booking-review" aria-labelledby="bookingReviewTitle">
-            <h3 id="bookingReviewTitle" data-i18n="farmerDashboard.reviewSummary">Review booking summary</h3>
-            <p id="bookingSummary" data-i18n="farmerDashboard.chooseDateTimePrompt">Choose a booking date and time to review this request.</p>
         </section>
-        <div class="booking-estimate"><span data-i18n="farmerDashboard.estRentalTotal">Estimated rental total</span><strong id="bookingEstimate">—</strong><small data-i18n="farmerDashboard.estRentalNote">Estimate only. Minimum rental periods, transport, and other fees are not configured.</small></div>
-        <label class="booking-cancellation-policy"><input type="checkbox" id="confirmBookingSummary" required><span data-i18n="farmerDashboard.policyConsent">I reviewed the booking summary. I may cancel within 6 hours of submitting this booking request; the server enforces this limit using the recorded booking time.</span></label>
-        <p id="bookingMessage" class="form-feedback" role="alert" aria-live="polite"></p>
-        <button type="submit" id="bookingSubmit" class="btn btn-accent booking-submit" data-i18n="farmerDashboard.confirmBooking">Confirm Booking</button>
-    </form>
-</dialog>
 
-<footer><div class="footer-bottom" style="margin: 0 auto; text-align: center;"><div>&copy; 2026 AgriMachConnect. Real listings from local machinery owners.</div></div></footer>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="translations.js"></script>
-<script src="i18n.js"></script>
-<script src="api.js"></script>
-<script src="farmer.js"></script>
-<script>
-    document.getElementById("mobileToggle").addEventListener("click", () => document.getElementById("mainNav").classList.toggle("show"));
-    document.getElementById("logoutLink").addEventListener("click", () => {
-        localStorage.removeItem("token");
-        localStorage.removeItem("user");
-    });
-</script>
+        <!-- Professional Farmer Marketplace Filter Card -->
+        <section class="farmer-marketplace-filter-card" aria-label="Machinery search and filters">
+            <!-- Step 1: Distance -->
+            <div class="filter-step-header">
+                <div class="step-badge-title">
+                    <span class="step-num-badge">1</span>
+                    <svg class="step-icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                            d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3L12 3Z">
+                        </path>
+                    </svg>
+                    <h3 class="step-title-text" data-i18n="farmerDashboard.step1">How far would you like to search?</h3>
+                </div>
+                <span class="step-hint-text" data-i18n="farmerDashboard.step1Help">Distance is measured from your saved
+                    location</span>
+            </div>
+            <div class="distance-selection-block">
+                <div class="radius-filter-pills" role="group" aria-label="Search distance radius presets">
+                    <button type="button" class="radius-button" data-radius="5" data-i18n="farmerDashboard.within5">Within 5 km</button>
+                    <button type="button" class="radius-button" data-radius="10" data-i18n="farmerDashboard.within10">Within 10 km</button>
+                    <button type="button" class="radius-button" data-radius="15" data-i18n="farmerDashboard.within15">Within 15 km</button>
+                    <button type="button" class="radius-button" data-radius="20" data-i18n="farmerDashboard.within20">Within 20 km</button>
+                    <button type="button" class="radius-button active" data-radius="25" aria-pressed="true"
+                        data-i18n="farmerDashboard.within25">Within 25 km</button>
+                    <div class="custom-radius-box" title="Custom distance in kilometers (up to 25 km)">
+                        <input type="number" id="customRadiusInput" min="1" max="25" placeholder="Custom km (max 25)"
+                            aria-label="Custom distance in km">
+                        <button type="button" id="applyCustomRadiusBtn" class="btn btn-sm btn-outline">Set</button>
+                    </div>
+                </div>
+
+                <!-- 3D Distance Range Slider Component -->
+                <div class="distance-slider-control-panel" aria-label="Fine-tune search distance">
+                    <div class="distance-slider-header-info">
+                        <span class="distance-control-label">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="m12 6 3 6-6 3 3-9"></path>
+                            </svg>
+                            <span>Interactive Distance Slider</span>
+                        </span>
+                        <span class="distance-readout-pill">Selected: <strong id="distanceCurrentDisplay">25</strong> km</span>
+                    </div>
+                    <div class="distance-slider-track-container">
+                        <div class="distance-bubble-wrapper">
+                            <output id="distanceValueBubble" class="distance-value-bubble" for="distanceRangeSlider">25 km</output>
+                        </div>
+                        <input type="range" id="distanceRangeSlider" min="1" max="25" step="1" value="25" class="range-slider-3d distance-3d-slider" aria-label="Search radius slider">
+                        <div class="distance-scale-ticks">
+                            <span class="scale-point" data-val="1">1 km</span>
+                            <span class="scale-point" data-val="5">5 km</span>
+                            <span class="scale-point" data-val="10">10 km</span>
+                            <span class="scale-point" data-val="15">15 km</span>
+                            <span class="scale-point" data-val="20">20 km</span>
+                            <span class="scale-point scale-point-max" data-val="25">25 km (Max)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Step 2: Machinery Categories -->
+            <div class="filter-step-header category-step-header">
+                <div class="step-badge-title">
+                    <span class="step-num-badge">2</span>
+                    <svg class="step-icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                            d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z">
+                        </path>
+                    </svg>
+                    <h3 class="step-title-text" data-i18n="farmerDashboard.step2">Choose a machinery category</h3>
+                </div>
+                <span class="step-hint-text" data-i18n="farmerDashboard.step2Help">Select a category to narrow the
+                    listings</span>
+            </div>
+            <div class="category-reset-bar">
+                <button type="button" id="showAllCategories" class="show-all-seven-btn" aria-pressed="true"
+                    data-i18n="farmerDashboard.showAllSeven">
+                    Show all categories
+                </button>
+                <button type="button" id="openCategoryModalBtn" class="show-all-seven-btn browse-category-modal-pill">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                        aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="3" width="7" height="7"></rect>
+                        <rect x="14" y="14" width="7" height="7"></rect>
+                        <rect x="3" y="14" width="7" height="7"></rect>
+                    </svg>
+                    <span>Browse Categories</span>
+                </button>
+            </div>
+            <div id="categoryCards" class="category-grid-9" role="group" aria-label="Machinery category selection">
+                <button type="button" class="market-category-card active" data-category="all" aria-pressed="true">
+                    <img class="market-category-image" src="images/All Machinery_ Modern Farm Lineup.png"
+                        alt="All agricultural machinery lineup" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+                    <span class="market-category-placeholder" data-category="all" hidden><span
+                            aria-hidden="true">✨</span><small>All machinery</small></span>
+                    <strong class="market-category-title" data-i18n="categories.all">All Machinery</strong>
+                    <span class="category-check-badge" aria-hidden="true">✓</span>
+                </button>
+                <button type="button" class="market-category-card" data-category="tractor" aria-pressed="false">
+                    <img class="market-category-image" src="images/Mahindra Tractor in Sunny Fields.png"
+                        alt="Tractor in a field" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+                    <span class="market-category-placeholder" data-category="tractor" hidden><span
+                            aria-hidden="true">🚜</span><small>Tractor sample</small></span>
+                    <strong class="market-category-title" data-i18n="categories.tractor">Tractor</strong>
+                    <span class="category-check-badge" aria-hidden="true">✓</span>
+                </button>
+                <button type="button" class="market-category-card" data-category="harvester" aria-pressed="false">
+                    <img class="market-category-image"
+                        src="images/8. Combine Harvester Working, Uses, and Importance-min (1)_0.jpg.jpeg"
+                        alt="Combine harvester in a crop field"
+                        onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+                    <span class="market-category-placeholder" data-category="harvester" hidden><span
+                            aria-hidden="true">🌾</span><small>Harvester sample</small></span>
+                    <strong class="market-category-title" data-i18n="categories.harvester">Harvester</strong>
+                    <span class="category-check-badge" aria-hidden="true">✓</span>
+                </button>
+                <button type="button" class="market-category-card" data-category="rotavator" aria-pressed="false">
+                    <img class="market-category-image" src="images/Tractor-Mounted-Rotavator.jpg"
+                        alt="Tractor-mounted rotary tiller cultivating field soil"
+                        onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+                    <span class="market-category-placeholder" data-category="rotavator" hidden><span
+                            aria-hidden="true">⚙️</span><small>Rotavator sample</small></span>
+                    <strong class="market-category-title" data-i18n="categories.rotavator">Tiller / Rotavator</strong>
+                    <span class="category-check-badge" aria-hidden="true">✓</span>
+                </button>
+                <button type="button" class="market-category-card" data-category="power-tiller" aria-pressed="false">
+                    <img class="market-category-image" src="images/Walk-Behind-Power-Tiller.jpg"
+                        alt="Farmer operating a walk-behind power tiller in a field"
+                        onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+                    <span class="market-category-placeholder" data-category="power-tiller" hidden><span
+                            aria-hidden="true">⚙️</span><small>Power tiller sample</small></span>
+                    <strong class="market-category-title" data-i18n="categories.powerTiller">Power Tiller</strong>
+                    <span class="category-check-badge" aria-hidden="true">✓</span>
+                </button>
+                <button type="button" class="market-category-card" data-category="adike-sprayer" aria-pressed="false">
+                    <img class="market-category-image" src="images/Areca Palm Orchard Sprayer in Mist.png"
+                        alt="Sprayer working in an arecanut orchard"
+                        onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+                    <span class="market-category-placeholder" data-category="adike-sprayer" hidden><span
+                            aria-hidden="true">🌴</span><small>Adike sprayer sample</small></span>
+                    <strong class="market-category-title" data-i18n="categories.adikeSprayer">Adike (Arecanut)
+                        Sprayer</strong>
+                    <span class="category-check-badge" aria-hidden="true">✓</span>
+                </button>
+                <button type="button" class="market-category-card" data-category="drone" aria-pressed="false">
+                    <img class="market-category-image" src="images/Agricultural Drone Spraying Green Crops.png"
+                        alt="Agricultural drone spraying crops"
+                        onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+                    <span class="market-category-placeholder" data-category="drone" hidden><span
+                            aria-hidden="true">🛸</span><small>Drone sample</small></span>
+                    <strong class="market-category-title" data-i18n="categories.drone">Agricultural Drone</strong>
+                    <span class="category-check-badge" aria-hidden="true">✓</span>
+                </button>
+                <button type="button" class="market-category-card" data-category="trailer" aria-pressed="false">
+                    <img class="market-category-image" src="images/trailer.jpg" alt="Farm trailer"
+                        onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+                    <span class="market-category-placeholder" data-category="trailer" hidden><span
+                            aria-hidden="true">🚛</span><small>Trailer sample</small></span>
+                    <strong class="market-category-title" data-i18n="categories.trailer">Trailer</strong>
+                    <span class="category-check-badge" aria-hidden="true">✓</span>
+                </button>
+                <button type="button" class="market-category-card" data-category="other" aria-pressed="false">
+                    <img class="market-category-image" src="images/All Machinery_ Modern Farm Lineup.png"
+                        alt="Other agricultural machinery"
+                        onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
+                    <span class="market-category-placeholder" data-category="other" hidden><span
+                            aria-hidden="true">🛠️</span><small>Other machinery sample</small></span>
+                    <strong class="market-category-title" data-i18n="categories.other">Other Machinery</strong>
+                    <span class="category-check-badge" aria-hidden="true">✓</span>
+                </button>
+            </div>
+
+            <!-- Step 3: Search Inputs & Advanced Filters -->
+            <div class="filter-step-header category-step-header">
+                <div class="step-badge-title">
+                    <span class="step-num-badge">3</span>
+                    <svg class="step-icon-svg" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path d="m20 20-4-4"></path>
+                    </svg>
+                    <div>
+                        <h3 class="step-title-text" data-i18n="farmerDashboard.refineSearch">Refine Your Search</h3>
+                        <span class="step-hint-text">Filter by make, model, specifications, or budget</span>
+                    </div>
+                </div>
+                <div class="step-actions">
+                    <button type="button" id="resetFiltersBtn" class="show-all-seven-btn reset-filters-pill"
+                        data-i18n="farmerDashboard.resetFilters">
+                        Reset all filters
+                    </button>
+                </div>
+            </div>
+
+            <div class="filter-primary-search-row">
+                <div class="filter-search-field-wrap">
+                    <svg class="filter-field-icon" viewBox="0 0 24 24">
+                        <circle cx="11" cy="11" r="7"></circle>
+                        <path d="m20 20-4-4"></path>
+                    </svg>
+                    <input id="machinerySearchInput" type="search"
+                        placeholder="Search name, brand, model or specifications (e.g. Mahindra, Rotavator, 55 HP)..."
+                        data-i18n-placeholder="farmerDashboard.searchPlaceholder" autocomplete="off">
+                    <button type="button" id="clearKeywordSearch" class="clear-search-btn" aria-label="Clear search"
+                        hidden>×</button>
+                </div>
+                <div class="filter-search-field-wrap">
+                    <svg class="filter-field-icon" viewBox="0 0 24 24">
+                        <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path>
+                        <circle cx="12" cy="10" r="2.5"></circle>
+                    </svg>
+                    <input id="villageFilter" type="search" placeholder="Filter by pickup village or address"
+                        data-i18n-placeholder="farmerDashboard.villagePlaceholder">
+                </div>
+                <button type="button" id="openFiltersBtn" class="btn btn-outline advanced-filters-toggle-btn"
+                    aria-expanded="false" aria-controls="machineryFilters">
+                    <svg class="market-button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 5h16M7 12h10M10 19h4"></path>
+                    </svg>
+                    <span>Advanced Filters</span>
+                    <span id="activeFilterCount" class="filter-count-badge" hidden>0</span>
+                </button>
+            </div>
+
+            <!-- 3D Price Refinement Panel -->
+            <div class="price-refinement-card" aria-label="Rental price budget controls">
+                <div class="price-refinement-header">
+                    <div class="price-header-left">
+                        <div class="price-icon-badge">
+                            <span class="currency-glyph">₹</span>
+                        </div>
+                        <div class="price-header-text">
+                            <strong class="price-refinement-title">Rental Budget Filter</strong>
+                            <span class="price-refinement-sub">Set maximum rental rate or pick a quick range</span>
+                        </div>
+                    </div>
+                    <div class="price-unit-toggle" role="group" aria-label="Rental price unit">
+                        <button type="button" id="priceUnitDayBtn" class="price-unit-btn active" data-unit="day" aria-pressed="true">Per Day</button>
+                        <button type="button" id="priceUnitHourBtn" class="price-unit-btn" data-unit="hour" aria-pressed="false">Per Hour</button>
+                    </div>
+                </div>
+                
+                <div class="price-slider-row">
+                    <div class="price-slider-track-wrap">
+                        <div class="price-bubble-wrap">
+                            <output id="priceValueBubble" class="price-value-bubble" for="priceRangeSlider">Up to ₹15,000 / day</output>
+                        </div>
+                        <input type="range" id="priceRangeSlider" min="500" max="15000" step="250" value="15000" class="range-slider-3d price-3d-slider" aria-label="Maximum rental rate">
+                        <div class="price-slider-limits">
+                            <span id="priceMinLimit">₹500</span>
+                            <span id="priceMaxLimit">₹15,000+ (Any)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="price-quick-presets" role="group" aria-label="Quick price presets">
+                    <span class="presets-label">Quick select:</span>
+                    <button type="button" class="price-preset-pill active" data-min="" data-max="">Any Price</button>
+                    <button type="button" class="price-preset-pill" data-min="0" data-max="1000">Under ₹1,000</button>
+                    <button type="button" class="price-preset-pill" data-min="1000" data-max="2000">₹1,000–₹2,000</button>
+                    <button type="button" class="price-preset-pill" data-min="2000" data-max="5000">₹2,000–₹5,000</button>
+                    <button type="button" class="price-preset-pill" data-min="5000" data-max="15000">₹5,000+</button>
+                </div>
+            </div>
+
+            <!-- Active Filter Chips -->
+            <div id="activeFilterChips" class="active-filter-chips" aria-live="polite"></div>
+
+            <!-- Collapsible Advanced Filters Drawer -->
+            <div id="machineryFilters" class="advanced-filters-drawer" hidden aria-hidden="true">
+                <div class="advanced-filters-grid">
+                    <label class="filter-field-item">
+                        <span class="filter-field-label">
+                            <svg class="filter-field-icon" viewBox="0 0 24 24">
+                                <path d="m7 15 5 5 5-5M7 9l5-5 5 5"></path>
+                            </svg>
+                            <span data-i18n="farmerDashboard.minPrice">Minimum price (₹)</span>
+                        </span>
+                        <input id="minPrice" type="number" min="0" step="50" placeholder="Any"
+                            data-i18n-placeholder="farmerDashboard.anyPrice">
+                    </label>
+                    <label class="filter-field-item">
+                        <span class="filter-field-label">
+                            <svg class="filter-field-icon" viewBox="0 0 24 24">
+                                <path d="m7 15 5 5 5-5M7 9l5-5 5 5"></path>
+                            </svg>
+                            <span data-i18n="farmerDashboard.maxPrice">Maximum price (₹)</span>
+                        </span>
+                        <input id="maxPrice" type="number" min="0" step="50" placeholder="Any"
+                            data-i18n-placeholder="farmerDashboard.anyPrice">
+                    </label>
+                    <label class="filter-field-item">
+                        <span class="filter-field-label">
+                            <svg class="filter-field-icon" viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <polyline points="12 6 12 12 16 14"></polyline>
+                            </svg>
+                            <span data-i18n="farmerDashboard.availability">Availability</span>
+                        </span>
+                        <select id="availabilityFilter">
+                            <option value="any" data-i18n="farmerDashboard.availSelectedTime">Available for selected
+                                time</option>
+                            <option value="no_restrictions" data-i18n="farmerDashboard.noLimits">No owner-set limits
+                            </option>
+                        </select>
+                    </label>
+                    <label class="filter-field-item">
+                        <span class="filter-field-label">
+                            <svg class="filter-field-icon" viewBox="0 0 24 24">
+                                <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                            </svg>
+                            <span data-i18n="farmerDashboard.tractorPower">Tractor power</span>
+                        </span>
+                        <select id="tractorHorsepowerRange">
+                            <option value="" data-i18n="farmerDashboard.anyHp">Any horsepower</option>
+                            <option value="20-30">20–30 HP</option>
+                            <option value="31-40">31–40 HP</option>
+                            <option value="41-50">41–50 HP</option>
+                            <option value="above-50">Above 50 HP</option>
+                        </select>
+                    </label>
+                    <label class="filter-field-item">
+                        <span class="filter-field-label">
+                            <svg class="filter-field-icon" viewBox="0 0 24 24">
+                                <path d="M7 3h10M7 21h10M9 3c0 4 6 5 6 9s-6 5-6 9"></path>
+                            </svg>
+                            <span data-i18n="farmerDashboard.sprayerCapacity">Adike sprayer tank capacity</span>
+                        </span>
+                        <select id="sprayerTankCapacity">
+                            <option value="" data-i18n="farmerDashboard.anyCapacity">Any capacity</option>
+                            <option value="25">25 litres</option>
+                        </select>
+                    </label>
+                    <label class="filter-field-item">
+                        <span class="filter-field-label">
+                            <svg class="filter-field-icon" viewBox="0 0 24 24">
+                                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+                                <line x1="16" y1="2" x2="16" y2="6"></line>
+                                <line x1="8" y1="2" x2="8" y2="6"></line>
+                                <line x1="3" y1="10" x2="21" y2="10"></line>
+                            </svg>
+                            <span data-i18n="farmerDashboard.bookingDate">Booking date</span>
+                        </span>
+                        <input id="availabilityDate" type="date">
+                    </label>
+                    <label class="filter-field-item">
+                        <span class="filter-field-label">
+                            <svg class="filter-field-icon" viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <polyline points="12 6 12 12 16 14"></polyline>
+                            </svg>
+                            <span data-i18n="farmerDashboard.startTime">Start time</span>
+                        </span>
+                        <input id="availabilityStart" type="time">
+                    </label>
+                    <label class="filter-field-item filter-field-end-time">
+                        <span class="filter-field-label">
+                            <svg class="filter-field-icon" viewBox="0 0 24 24">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <polyline points="12 6 12 12 16 14"></polyline>
+                            </svg>
+                            <span data-i18n="farmerDashboard.endTime">End time</span>
+                        </span>
+                        <input id="availabilityEnd" type="time">
+                    </label>
+                </div>
+                <div class="advanced-filters-actions">
+                    <button type="button" id="applyFiltersBtn" class="btn btn-accent"
+                        data-i18n="farmerDashboard.applyLiveFilters">Apply live filters</button>
+                    <button type="button" id="saveFilterPreferencesBtn" class="btn btn-outline">Save
+                        Preferences</button>
+                    <button type="button" id="closeFiltersBtn" class="btn btn-outline"
+                        data-i18n="common.close">Close</button>
+                </div>
+            </div>
+
+            <!-- Hidden Compatibility Inputs -->
+            <input id="brandFilter" type="hidden" value="">
+            <input id="conditionFilter" type="hidden" value="">
+            <p id="filterMessage" class="market-filter-message" role="alert" aria-live="polite" style="display:none;">
+            </p>
+            <div id="filterSavedToast" class="filter-saved-toast" hidden role="status">✓ Search preferences saved!</div>
+        </section>
+
+        <!-- Nearby Machinery Results Section -->
+        <section class="market-results-section" aria-labelledby="resultsTitle">
+            <div class="market-results-heading">
+                <div class="market-results-title-group">
+                    <h2 id="resultsTitle">
+                        <svg class="market-heading-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <path
+                                d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z">
+                            </path>
+                            <path d="M17 8h3l2 3"></path>
+                        </svg>
+                        <span data-i18n="farmerDashboard.nearbyMachinery">Nearby machinery</span>
+                    </h2>
+                    <div class="market-results-meta">
+                        <p id="resultsSummary" data-i18n="farmerDashboard.checkingListings">Checking real owner listings
+                            and availability…</p>
+                        <span id="resultsCountBadge" class="results-count-badge" hidden></span>
+                        <span id="activeFilterSummary" class="active-filter-summary" hidden></span>
+                    </div>
+                </div>
+                <div class="market-view-toggle" role="group" aria-label="Results view">
+                    <button type="button" id="showListView" class="view-toggle-btn active" aria-pressed="true">
+                        <svg class="market-button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M4 5h16M4 12h16M4 19h16"></path>
+                        </svg>
+                        <span data-i18n="farmerDashboard.viewList">List</span>
+                    </button>
+                    <button type="button" id="showMapView" class="view-toggle-btn" aria-pressed="false">
+                        <svg class="market-button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M3 6 9 3l6 3 6-3v15l-6 3-6-3-6 3V6Z"></path>
+                            <path d="M9 3v15M15 6v15"></path>
+                        </svg>
+                        <span data-i18n="farmerDashboard.viewMap">Map</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Shimmer Skeleton Loading State -->
+            <div id="machineryLoading" class="machinery-loading" hidden role="status">
+                <div class="machinery-loading-grid">
+                    <div class="skeleton-card">
+                        <div class="skeleton-img"></div>
+                        <div class="skeleton-body">
+                            <div class="skeleton-line line-lg"></div>
+                            <div class="skeleton-line line-md"></div>
+                            <div class="skeleton-line line-sm"></div>
+                        </div>
+                    </div>
+                    <div class="skeleton-card">
+                        <div class="skeleton-img"></div>
+                        <div class="skeleton-body">
+                            <div class="skeleton-line line-lg"></div>
+                            <div class="skeleton-line line-md"></div>
+                            <div class="skeleton-line line-sm"></div>
+                        </div>
+                    </div>
+                    <div class="skeleton-card">
+                        <div class="skeleton-img"></div>
+                        <div class="skeleton-body">
+                            <div class="skeleton-line line-lg"></div>
+                            <div class="skeleton-line line-md"></div>
+                            <div class="skeleton-line line-sm"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div id="machineryError" class="market-error" role="alert" hidden></div>
+            <div id="machineryList" class="market-machinery-grid" aria-live="polite"></div>
+            <div id="machineryMapSection" class="market-map-section" hidden>
+                <div id="machineryMap" class="market-map" role="application"
+                    aria-label="Farmer and nearby machinery map"></div>
+                <p class="market-map-attribution">Map data © <a href="https://www.openstreetmap.org/copyright"
+                        target="_blank" rel="noreferrer">OpenStreetMap contributors</a>. Tiles by <a
+                        href="https://www.openstreetmap.de/" target="_blank" rel="noreferrer">OpenStreetMap.de</a>.</p>
+            </div>
+        </section>
+
+        <!-- Booking Requests Section -->
+        <section class="farmer-bookings-section" aria-labelledby="farmerBookingsTitle">
+            <div class="market-results-heading">
+                <div>
+                    <h2 id="farmerBookingsTitle">
+                        <svg class="market-heading-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <rect x="3" y="4" width="18" height="17" rx="2"></rect>
+                            <path d="M16 2v4M8 2v4M3 10h18m5 2-3 3-2-2"></path>
+                        </svg>
+                        <span data-i18n="farmerDashboard.yourRequests">Your booking requests</span>
+                    </h2>
+                    <p data-i18n="farmerDashboard.yourRequestsSub">Pending, accepted, and past requests from this
+                        account.</p>
+                </div>
+                <div class="farmer-bookings-heading-actions">
+                    <button type="button" id="refreshFarmerBookingsBtn"
+                        class="btn btn-sm btn-outline refresh-bookings-btn" aria-label="Refresh booking requests">
+                        <svg class="market-button-icon" viewBox="0 0 24 24" aria-hidden="true">
+                            <path d="M21.5 2v6h-6M2.5 22v-6h6M2 11.5a10 10 0 0 1 18.8-4.3M22 12.5a10 10 0 0 1-18.8 4.2">
+                            </path>
+                        </svg>
+                        <span data-i18n="farmerDashboard.refresh">Refresh</span>
+                    </button>
+                    <a href="my-bookings.html" class="market-text-link" data-i18n="farmerDashboard.viewAllBookings">View
+                        all bookings →</a>
+                </div>
+            </div>
+            <div id="farmerBookingList" class="farmer-booking-list"></div>
+        </section>
+    </main>
+
+    <!-- Category Selection Modal with High-Quality Images -->
+    <dialog id="categorySelectModal" class="machinery-dialog category-modal" aria-labelledby="catModalTitle">
+        <div class="machinery-dialog-card category-modal-card">
+            <button type="button" id="closeCategoryModalBtn" class="dialog-close" aria-label="Close">×</button>
+            <div class="category-modal-header">
+                <h2 id="catModalTitle" class="category-modal-title">🌾 Machinery Categories</h2>
+                <p class="category-modal-sub">Browse real photographs and select equipment categories to filter
+                    available rentals.</p>
+            </div>
+            <div class="category-modal-controls">
+                <button type="button" id="catModalSelectAll" class="btn btn-sm btn-outline">Select All</button>
+                <button type="button" id="catModalClear" class="btn btn-sm btn-outline">Clear</button>
+                <span id="catModalSelectedCount" class="category-modal-count">0 selected</span>
+            </div>
+            <div id="categoryModalGrid" class="category-modal-grid">
+                <!-- 8 category cards dynamically bound -->
+            </div>
+            <div class="category-modal-actions">
+                <button type="button" id="cancelCategoryModalBtn" class="btn btn-outline"
+                    data-i18n="common.close">Close</button>
+                <button type="button" id="applyCategoryModalBtn" class="btn btn-accent">Apply Filters</button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- View Details Modal -->
+    <dialog id="machineryDetailsModal" class="machinery-dialog machinery-details-modal" aria-labelledby="detailsTitle">
+        <div class="machinery-details-card">
+            <button type="button" id="closeMachineryDetailsModal" class="dialog-close" aria-label="Close">×</button>
+            <div id="machineryDetailsBody" class="machinery-details-body"></div>
+            <div class="machinery-details-actions">
+                <button type="button" id="closeDetailsButton" class="btn btn-outline"
+                    data-i18n="common.close">Close</button>
+                <button type="button" id="detailsBookNowButton" class="btn btn-accent"
+                    data-i18n="machinery.bookNow">Book Now</button>
+            </div>
+        </div>
+    </dialog>
+
+    <!-- Book Now Dialog -->
+    <dialog id="machineryDialog" class="machinery-dialog">
+        <form id="bookingForm" class="machinery-dialog-card">
+            <button type="button" id="closeMachineryDialog" class="dialog-close" aria-label="Close">×</button>
+            <div id="dialogMachineDetails"></div>
+            <div id="bookingAvailabilityNotice" class="booking-dialog-notice" role="status" hidden></div>
+            <div id="dialogAvailabilitySchedule" class="dialog-availability-schedule"></div>
+            <div class="booking-dialog-fields">
+                <label>Start date<input type="date" id="bookingDate" name="booking_date" required></label>
+                <label>End date<input type="date" id="bookingEndDate" name="booking_end_date" required></label>
+                <label>Start time<input type="time" id="bookingStartTime" name="start_time" required></label>
+                <label>End time<input type="time" id="bookingEndTime" name="end_time" required></label>
+            </div>
+            <section class="booking-review" aria-labelledby="bookingReviewTitle">
+                <h3 id="bookingReviewTitle" data-i18n="farmerDashboard.reviewSummary">Review booking summary</h3>
+                <p id="bookingSummary" data-i18n="farmerDashboard.chooseDateTimePrompt">Choose a booking date and time
+                    to review this request.</p>
+            </section>
+            <div class="booking-estimate">
+                <span data-i18n="farmerDashboard.estRentalTotal">Estimated rental total</span>
+                <strong id="bookingEstimate">—</strong>
+                <small data-i18n="farmerDashboard.estRentalNote">Estimate only. Minimum rental periods, transport, and
+                    other fees are not configured.</small>
+            </div>
+            <label class="booking-cancellation-policy">
+                <input type="checkbox" id="confirmBookingSummary" required>
+                <span data-i18n="farmerDashboard.policyConsent">I reviewed the booking summary. I may cancel within 6
+                    hours of submitting this booking request; the server enforces this limit using the recorded booking
+                    time.</span>
+            </label>
+            <p id="bookingMessage" class="form-feedback" role="alert" aria-live="polite"></p>
+            <button type="submit" id="bookingSubmit" class="btn btn-accent booking-submit"
+                data-i18n="farmerDashboard.confirmBooking">Confirm Booking</button>
+        </form>
+    </dialog>
+
+    <footer class="marketplace-footer">
+        <div class="footer-bottom">
+            <div>&copy; 2026 AgriMachConnect. Real listings from local machinery owners.</div>
+        </div>
+    </footer>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="translations.js"></script>
+    <script src="i18n.js"></script>
+    <script src="api.js"></script>
+    <script src="farmer.js"></script>
+    <script>
+        document.getElementById("mobileToggle")?.addEventListener("click", () => {
+            document.getElementById("mainNav")?.classList.toggle("show");
+        });
+        document.getElementById("logoutLink")?.addEventListener("click", () => {
+            localStorage.removeItem("token");
+            localStorage.removeItem("user");
+        });
+    </script>
 </body>
+
 </html>

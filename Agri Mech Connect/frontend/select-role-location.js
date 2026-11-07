@@ -608,6 +608,27 @@
     function scheduleReverseGeocode(latitude, longitude) {
         clearTimeout(reverseTimer);
         reverseTimer = setTimeout(async () => {
+            const currentLang = window.AgriMachI18n ? AgriMachI18n.getLanguage() : "en";
+            if (window.AGRIMACHCONNECT_MAP_CONFIG?.reverseGeocodeLocalized) {
+                try {
+                    const geo = await window.AGRIMACHCONNECT_MAP_CONFIG.reverseGeocodeLocalized(latitude, longitude, currentLang);
+                    if (geo && geo.displayName) {
+                        selectedLocation = geo.displayName;
+                        locationParts = {
+                            village: geo.village || "",
+                            taluk: geo.taluk || "",
+                            district: geo.district || "",
+                            state: geo.state || "",
+                            country: geo.country || ""
+                        };
+                        renderSelection();
+                        return;
+                    }
+                } catch (e) {
+                    console.warn("Localized reverse geocode fallback:", e);
+                }
+            }
+
             const url = new URL(PHOTON_REVERSE_URL);
             url.searchParams.set("lat", String(latitude));
             url.searchParams.set("lon", String(longitude));
@@ -626,7 +647,7 @@
             } catch (error) {
                 console.warn("Could not look up the selected address:", error.message);
             }
-        }, 450);
+        }, 350);
     }
 
     async function loadLocationConfig() {
@@ -904,3 +925,35 @@
         void initializePage();
     }
 })();
+
+    // Refresh map strings and reverse geocoding on language change
+    window.addEventListener("languageChanged", async (e) => {
+        const newLang = e.detail?.language || "en";
+        if (villageSearchInput) {
+            villageSearchInput.placeholder = t("location.searchPlaceholder", "Search village or Gram Panchayat");
+        }
+        if (selectedCoordinates && Number.isFinite(selectedCoordinates.latitude) && Number.isFinite(selectedCoordinates.longitude)) {
+            if (window.AGRIMACHCONNECT_MAP_CONFIG?.reverseGeocodeLocalized) {
+                try {
+                    const geo = await window.AGRIMACHCONNECT_MAP_CONFIG.reverseGeocodeLocalized(
+                        selectedCoordinates.latitude,
+                        selectedCoordinates.longitude,
+                        newLang
+                    );
+                    if (geo && geo.displayName) {
+                        selectedLocation = geo.displayName;
+                        locationParts = {
+                            village: geo.village || "",
+                            taluk: geo.taluk || "",
+                            district: geo.district || "",
+                            state: geo.state || "",
+                            country: geo.country || ""
+                        };
+                        renderSelection();
+                    }
+                } catch (err) {
+                    console.warn("Language changed geocode refresh failed:", err);
+                }
+            }
+        }
+    });

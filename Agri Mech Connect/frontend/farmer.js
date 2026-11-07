@@ -45,17 +45,30 @@ const machineryDetailsBody = document.getElementById("machineryDetailsBody");
 const categoryCards = Array.from(document.querySelectorAll(".market-category-card"));
 const showAllCategoriesButton = document.getElementById("showAllCategories");
 const radiusButtons = Array.from(document.querySelectorAll(".radius-button"));
+const distanceRangeSlider = document.getElementById("distanceRangeSlider");
+const distanceValueBubble = document.getElementById("distanceValueBubble");
+const distanceCurrentDisplay = document.getElementById("distanceCurrentDisplay");
+const priceRangeSlider = document.getElementById("priceRangeSlider");
+const priceValueBubble = document.getElementById("priceValueBubble");
+const priceMinLimit = document.getElementById("priceMinLimit");
+const priceMaxLimit = document.getElementById("priceMaxLimit");
+const priceUnitDayBtn = document.getElementById("priceUnitDayBtn");
+const priceUnitHourBtn = document.getElementById("priceUnitHourBtn");
+const pricePresetButtons = Array.from(document.querySelectorAll(".price-preset-pill"));
+const navBookingsBadge = document.getElementById("navBookingsBadge");
+
 const DEFAULT_RADIUS_KM = 25;
 const DEFAULT_CENTER = { latitude: 12.561, longitude: 75.387 };
 const CATEGORIES = {
+    all: { title: "All Machinery", icon: "✨", image: "images/All%20Machinery_%20Modern%20Farm%20Lineup.png" },
     tractor: { title: "Tractor", icon: "🚜", image: "images/Mahindra%20Tractor%20in%20Sunny%20Fields.png" },
     harvester: { title: "Harvester", icon: "🌾", image: "images/8.%20Combine%20Harvester%20Working%2C%20Uses%2C%20and%20Importance-min%20(1)_0.jpg.jpeg" },
     rotavator: { title: "Tiller / Rotavator", icon: "⚙️", image: "images/Tractor-Mounted-Rotavator.jpg" },
-    "power-tiller": { title: "Power Tiller", icon: "⚙️", image: "images/Walk-Behind-Power-Tiller.jpg" },
+    "power-tiller": { title: "Power Tiller", icon: "🚜", image: "images/Walk-Behind-Power-Tiller.jpg" },
     "adike-sprayer": { title: "Adike (Arecanut) Sprayer", icon: "🌴", image: "images/Areca%20Palm%20Orchard%20Sprayer%20in%20Mist.png" },
     drone: { title: "Agricultural Drone", icon: "🛸", image: "images/Agricultural%20Drone%20Spraying%20Green%20Crops.png" },
     trailer: { title: "Trailer", icon: "🚛", image: "images/trailer.jpg" },
-    other: { title: "Other Machinery", icon: "🛠️", image: "images/plough.jpg" }
+    other: { title: "Other Machinery", icon: "🛠️", image: "images/All%20Machinery_%20Modern%20Farm%20Lineup.png" }
 };
 
 let signedInUser = null;
@@ -68,6 +81,117 @@ let selectedMachine = null;
 let map = null;
 let mapMarkers = null;
 let farmerMarker = null;
+let farmerRadiusCircle = null;
+
+// Timezone-Safe Date Utilities & Helpers
+function parseYMD(dateStr) {
+    if (!dateStr) return null;
+    const parts = String(dateStr).slice(0, 10).split("-").map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return null;
+    return new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
+}
+
+function calculateInclusiveDays(startDateStr, endDateStr) {
+    const start = parseYMD(startDateStr);
+    const end = parseYMD(endDateStr || startDateStr);
+    if (!start || !end) return 1;
+    const diffMs = end.getTime() - start.getTime();
+    if (diffMs < 0) return 1;
+    const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24));
+    return diffDays + 1;
+}
+
+const MONTHS_LONG = [
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December"
+];
+const MONTHS_MED = [
+    "Jan", "Feb", "Mar", "Apr", "May", "Jun",
+    "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+];
+
+function formatDateLong(dateStr) {
+    const d = parseYMD(dateStr);
+    if (!d) return String(dateStr || "");
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    const month = MONTHS_LONG[d.getUTCMonth()];
+    const year = d.getUTCFullYear();
+    return `${day} ${month} ${year}`;
+}
+
+function formatDateMedium(dateStr) {
+    const d = parseYMD(dateStr);
+    if (!d) return String(dateStr || "");
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    const month = MONTHS_MED[d.getUTCMonth()];
+    const year = d.getUTCFullYear();
+    return `${day} ${month} ${year}`;
+}
+
+function formatDateRangeCard(startDateStr, endDateStr) {
+    if (!startDateStr) return "";
+    const startYMD = String(startDateStr).slice(0, 10);
+    const endYMD = endDateStr ? String(endDateStr).slice(0, 10) : startYMD;
+    if (startYMD === endYMD) {
+        return formatDateMedium(startYMD);
+    }
+    return `${formatDateMedium(startYMD)} – ${formatDateMedium(endYMD)}`;
+}
+
+function formatTime12h(timeStr) {
+    if (!timeStr) return "";
+    const [hStr, mStr] = String(timeStr).split(":");
+    let h = parseInt(hStr, 10);
+    const m = mStr ? mStr.slice(0, 2) : "00";
+    if (isNaN(h)) return String(timeStr);
+    const ampm = h >= 12 ? "PM" : "AM";
+    h = h % 12;
+    if (h === 0) h = 12;
+    const hh = String(h).padStart(2, "0");
+    return `${hh}:${m} ${ampm}`;
+}
+
+function escapeHtml(str) {
+    if (str == null) return "";
+    return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+}
+
+function highlightCard(machineId) {
+    const card = document.querySelector(`.nearby-machinery-card[data-machine-id="${machineId}"]`);
+    if (card) {
+        card.scrollIntoView({ behavior: "smooth", block: "center" });
+        card.classList.add("card-map-highlight");
+        setTimeout(() => card.classList.remove("card-map-highlight"), 2200);
+    }
+}
+
+function focusOnMap(machine) {
+    if (!machine || !machine.latitude || !machine.longitude) return;
+    setResultView("map");
+    if (map) {
+        map.flyTo([Number(machine.latitude), Number(machine.longitude)], 14, { animate: true, duration: 0.8 });
+        if (mapMarkers) {
+            mapMarkers.eachLayer(layer => {
+                const latLng = layer.getLatLng();
+                if (Math.abs(latLng.lat - Number(machine.latitude)) < 0.0001 && Math.abs(latLng.lng - Number(machine.longitude)) < 0.0001) {
+                    layer.openPopup();
+                }
+            });
+        }
+    }
+}
+
+function updateMapRadiusCircle() {
+    if (!farmerRadiusCircle || !farmerCoordinates) return;
+    const center = [farmerCoordinates.latitude, farmerCoordinates.longitude];
+    farmerRadiusCircle.setLatLng(center);
+    farmerRadiusCircle.setRadius(radiusKm * 1000);
+}
 let searchTerm = "";
 let searchTimer = null;
 let resultView = "list";
@@ -123,20 +247,20 @@ function updateFilterSummary() {
 
 function removeFilter(key) {
     if (key === "radius") {
-        radiusKm = DEFAULT_RADIUS_KM;
-        radiusButtons.forEach(button => {
-            const active = Number(button.dataset.radius) === radiusKm;
-            button.classList.toggle("active", active);
-            button.setAttribute("aria-pressed", String(active));
-        });
+        syncDistanceUI(DEFAULT_RADIUS_KM, false);
     } else if (key === "category") {
         category = "all";
         categoryCards.forEach(button => {
-            button.classList.remove("active");
-            button.setAttribute("aria-pressed", "false");
+            const active = button.dataset.category === "all";
+            button.classList.toggle("active", active);
+            button.setAttribute("aria-pressed", String(active));
         });
         showAllCategoriesButton?.setAttribute("aria-pressed", "true");
         updateSpecificationFilterVisibility();
+    } else if (key === "minPrice" || key === "maxPrice") {
+        if (minPriceInput) minPriceInput.value = "";
+        if (maxPriceInput) maxPriceInput.value = "";
+        resetPriceFilterUI();
     } else {
         const controls = {
             keyword: searchInput,
@@ -423,7 +547,7 @@ function createMachineCard(machine) {
     }
 
     const availabilityBadge = document.createElement("span");
-    availabilityBadge.className = "nearby-availability-badge";
+    availabilityBadge.className = `nearby-availability-badge ${machine.availability ? "is-available" : "is-unavailable"}`;
     availabilityBadge.textContent = availabilityBadgeText;
     photo.append(categoryBadge, availabilityBadge);
 
@@ -434,11 +558,11 @@ function createMachineCard(machine) {
     const title = document.createElement("h3");
     title.textContent = machine.name;
 
-    // Rental price per day
+    // Rental price
     const price = document.createElement("div");
     price.className = "nearby-machinery-price";
     const priceAmount = document.createElement("strong");
-    priceAmount.textContent = money(machine.price);
+    priceAmount.innerHTML = `<span class="currency-symbol" style="color: #EAB308; margin-right: 2px;">₹</span>${Number(machine.price).toLocaleString("en-IN")}`;
     const priceUnit = document.createElement("span");
     priceUnit.textContent = ` / ${machine.price_unit || "day"}`;
     price.append(priceAmount, priceUnit);
@@ -587,41 +711,72 @@ function renderMachinery() {
 }
 
 function popupContent(machine) {
-    const content = document.createElement("div");
-    content.className = "machinery-map-popup";
-    const title = document.createElement("strong");
-    title.textContent = machine.name;
-    const type = document.createElement("span");
-    type.textContent = machine.type;
-    const price = document.createElement("span");
-    price.textContent = `${money(machine.price)} / ${machine.price_unit || "day"}`;
-    const distance = document.createElement("span");
-    distance.textContent = `${distanceFromFarmer(machine).toFixed(1)} km from you`;
-    const details = document.createElement("button");
-    details.type = "button";
-    details.className = "map-popup-details";
-    details.textContent = "View details";
-    details.addEventListener("click", () => openMachineDetailsModal(machine));
-    content.append(title, type, price, distance, details);
-    return content;
+    const categoryInfo = categoryInfoFor(machine.type) || { icon: "🚜", title: machine.type || "Machinery", image: "images/Mahindra Tractor in Sunny Fields.png" };
+    const imageSrc = machine.image_url || categoryInfo.image || "images/Mahindra Tractor in Sunny Fields.png";
+    const dist = distanceFromFarmer(machine);
+    const distText = Number.isFinite(dist) ? `${dist.toFixed(1)} km away` : "Nearby";
+
+    const card = document.createElement("div");
+    card.className = "market-map-popup-card";
+
+    card.innerHTML = `
+        <div class="map-popup-img-wrap">
+            <img src="${imageSrc}" alt="${escapeHtml(machine.name)}" class="map-popup-img" onerror="this.src='images/Mahindra Tractor in Sunny Fields.png';">
+            <span class="map-popup-cat-badge">${categoryInfo.icon} ${escapeHtml(categoryInfo.title)}</span>
+        </div>
+        <div class="map-popup-info">
+            <h4 class="map-popup-title">${escapeHtml(machine.name)}</h4>
+            <div class="map-popup-price"><strong>${money(machine.price)}</strong> / ${machine.price_unit || "day"}</div>
+            <div class="map-popup-meta">
+                <span class="map-popup-dist">📍 ${distText}</span>
+                <span class="map-popup-loc">🏡 ${escapeHtml(machine.location || "Sullia")}</span>
+            </div>
+            <div class="map-popup-avail ${machine.availability ? "is-available" : "is-unavailable"}">
+                ${machine.availability ? "● Available for booking" : "● Currently unavailable"}
+            </div>
+            <div class="map-popup-actions">
+                <button type="button" class="btn btn-sm btn-outline map-popup-btn-details">Details</button>
+                <button type="button" class="btn btn-sm btn-accent map-popup-btn-book">Book Now</button>
+            </div>
+        </div>
+    `;
+
+    const detailsBtn = card.querySelector(".map-popup-btn-details");
+    const bookBtn = card.querySelector(".map-popup-btn-book");
+
+    detailsBtn.addEventListener("click", () => {
+        openMachineDetailsModal(machine);
+    });
+
+    bookBtn.addEventListener("click", () => {
+        openBookingDialog(machine);
+    });
+
+    return card;
 }
 
 function renderMachineryMap(listings) {
     if (!map || !mapMarkers) return;
     mapMarkers.clearLayers();
+    updateMapRadiusCircle();
     listings.forEach(machine => {
         const latitude = Number(machine.latitude);
         const longitude = Number(machine.longitude);
         if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
-        window.L.marker([latitude, longitude], {
+        const catInfo = categoryInfoFor(machine.type) || { icon: "🚜" };
+        const marker = window.L.marker([latitude, longitude], {
             title: machine.name,
             icon: window.L.divIcon({
                 className: "machinery-map-marker-shell",
-                html: `<span class="machinery-map-marker" aria-hidden="true">${categoryInfoFor(machine.type).icon}</span>`,
-                iconSize: [34, 38],
-                iconAnchor: [17, 34]
+                html: `<span class="machinery-map-marker" aria-hidden="true">${catInfo.icon}</span>`,
+                iconSize: [36, 40],
+                iconAnchor: [18, 36]
             })
-        }).bindPopup(popupContent(machine)).addTo(mapMarkers);
+        }).bindPopup(popupContent(machine));
+        marker.on("click", () => {
+            highlightCard(machine.id);
+        });
+        marker.addTo(mapMarkers);
     });
 }
 
@@ -642,12 +797,12 @@ function initializeMap() {
     }).on("tileload", () => {
         if (errorElement.textContent.startsWith("Map tiles could not load")) setError("");
     });
-    window.L.circle(center, {
-        radius: 25000,
-        color: "#d97706",
+    farmerRadiusCircle = window.L.circle(center, {
+        radius: radiusKm * 1000,
+        color: "#059669",
         weight: 2,
-        fillColor: "#fbbf24",
-        fillOpacity: 0.08
+        fillColor: "#10B981",
+        fillOpacity: 0.12
     }).addTo(map);
     farmerMarker = window.L.circleMarker(center, {
         radius: 8,
@@ -723,10 +878,10 @@ function checkMachineAvailability(machine, startDate, endDateOrStartTime, startT
     const availEndTime = machine.availability_end_time ? String(machine.availability_end_time).slice(0, 5) : null;
 
     if (availStartDate && startDate && startDate < availStartDate) {
-        return { ok: false, message: `Booking date cannot be earlier than owner's start date (${availStartDate}).` };
+        return { ok: false, message: `Booking date cannot be earlier than owner's start date (${readableBookingDate(availStartDate)}).` };
     }
     if (availEndDate && endDate && endDate > availEndDate) {
-        return { ok: false, message: `Booking date cannot be later than owner's end date (${availEndDate}).` };
+        return { ok: false, message: `Booking date cannot be later than owner's end date (${readableBookingDate(availEndDate)}).` };
     }
     if (availStartTime && startTime && startTime < availStartTime) {
         return { ok: false, message: `Start time cannot be earlier than owner's listed start time (${availStartTime}).` };
@@ -735,27 +890,36 @@ function checkMachineAvailability(machine, startDate, endDateOrStartTime, startT
         return { ok: false, message: `End time cannot be later than owner's listed end time (${availEndTime}).` };
     }
 
-    // Check overlap with accepted bookings
+    // Requirement 5: Do not allow a booking range to overlap any confirmed booking
     const bookings = Array.isArray(machine.accepted_bookings) ? machine.accepted_bookings : [];
     for (const ab of bookings) {
         const abStart = String(ab.booking_date).slice(0, 10);
         const abEnd = String(ab.booking_end_date || ab.booking_date).slice(0, 10);
-        const abStartT = String(ab.start_time).slice(0, 5);
-        const abEndT = String(ab.end_time).slice(0, 5);
 
         // Date interval overlap: startDate <= abEnd && endDate >= abStart
         const dateOverlap = startDate <= abEnd && endDate >= abStart;
         if (dateOverlap) {
-            const timeOverlap = !startTime || !endTime || (startTime < abEndT && endTime > abStartT);
-            if (timeOverlap) {
-                const rangeLabel = abStart === abEnd ? abStart : `${abStart} to ${abEnd}`;
-                return {
-                    ok: false,
-                    message: `This machine is already BOOKED for ${rangeLabel} (${abStartT}–${abEndT}). Please choose other available dates.`
-                };
-            }
+            const rangeLabel = abStart === abEnd ? readableBookingDate(abStart) : `${readableBookingDate(abStart)} to ${readableBookingDate(abEnd)}`;
+            return {
+                ok: false,
+                message: `This machine is already BOOKED for ${rangeLabel}. Confirmed bookings cannot be double-booked. Please choose other available dates.`
+            };
         }
     }
+
+    const bookedRanges = Array.isArray(machine.booked_ranges) ? machine.booked_ranges : [];
+    for (const br of bookedRanges) {
+        const brStart = String(br.start).slice(0, 10);
+        const brEnd = String(br.end || br.start).slice(0, 10);
+        if (startDate <= brEnd && endDate >= brStart) {
+            const rangeLabel = brStart === brEnd ? readableBookingDate(brStart) : `${readableBookingDate(brStart)} to ${readableBookingDate(brEnd)}`;
+            return {
+                ok: false,
+                message: `This machine is already BOOKED for ${rangeLabel}. Please choose other available dates.`
+            };
+        }
+    }
+
     return { ok: true };
 }
 
@@ -869,15 +1033,54 @@ function openMachineDetailsModal(machine) {
     selectedMachine = machine;
     machineryDetailsBody.replaceChildren();
 
-    // Large machinery image
-    const photoWrap = createPhoto(machine, "details-machinery-photo");
-    photoWrap.className = "details-machinery-photo-wrap";
+    // Image Gallery with Thumbnails
+    const categoryInfo = categoryInfoFor(machine.type) || { icon: "🚜", title: machine.type || "Machinery", image: "images/Mahindra Tractor in Sunny Fields.png" };
+    const mainImgSrc = machine.image_url || categoryInfo.image || "images/Mahindra Tractor in Sunny Fields.png";
+
+    const galleryWrap = document.createElement("div");
+    galleryWrap.className = "details-gallery-wrap";
+
+    const heroWrap = document.createElement("div");
+    heroWrap.className = "details-hero-img-wrap";
+    const heroImg = document.createElement("img");
+    heroImg.className = "details-hero-img";
+    heroImg.src = mainImgSrc;
+    heroImg.alt = machine.name;
+    heroImg.onerror = () => { heroImg.src = categoryInfo.image || "images/Mahindra Tractor in Sunny Fields.png"; };
+    heroWrap.append(heroImg);
+    galleryWrap.append(heroWrap);
+
+    const imagesList = [];
+    if (machine.image_url) imagesList.push({ src: machine.image_url, label: "Equipment Photo" });
+    if (categoryInfo.image && categoryInfo.image !== machine.image_url) {
+        imagesList.push({ src: categoryInfo.image, label: "Category Sample" });
+    }
+    if (imagesList.length > 1) {
+        const thumbRow = document.createElement("div");
+        thumbRow.className = "details-thumbnails-row";
+        imagesList.forEach((imgObj, idx) => {
+            const thumbBtn = document.createElement("button");
+            thumbBtn.type = "button";
+            thumbBtn.className = `details-thumb-btn ${idx === 0 ? "active" : ""}`;
+            thumbBtn.title = imgObj.label;
+            const tImg = document.createElement("img");
+            tImg.src = imgObj.src;
+            tImg.alt = imgObj.label;
+            thumbBtn.append(tImg);
+            thumbBtn.addEventListener("click", () => {
+                heroImg.src = imgObj.src;
+                thumbRow.querySelectorAll(".details-thumb-btn").forEach(b => b.classList.remove("active"));
+                thumbBtn.classList.add("active");
+            });
+            thumbRow.append(thumbBtn);
+        });
+        galleryWrap.append(thumbRow);
+    }
 
     // Header: Category badge & Full machinery name
     const header = document.createElement("div");
     header.className = "details-header";
     
-    const categoryInfo = categoryInfoFor(machine.type) || { icon: "🚜", title: machine.type || "Machinery" };
     const categoryBadge = document.createElement("span");
     categoryBadge.className = "details-category-badge";
     categoryBadge.textContent = `${categoryInfo.icon} ${machine.type}`;
@@ -925,7 +1128,19 @@ function openMachineDetailsModal(machine) {
     keyInfoGrid.className = "details-specs-grid";
 
     if (machine.location) {
-        keyInfoGrid.append(createSpecItem("Pickup Location", machine.location));
+        const locItem = createSpecItem("Pickup Location", machine.location);
+        if (machine.latitude && machine.longitude) {
+            const mapLink = document.createElement("button");
+            mapLink.type = "button";
+            mapLink.className = "view-on-map-link";
+            mapLink.textContent = "📍 View on Map";
+            mapLink.addEventListener("click", () => {
+                detailsModal.close();
+                focusOnMap(machine);
+            });
+            locItem.querySelector("strong")?.append(mapLink);
+        }
+        keyInfoGrid.append(locItem);
     }
     const dist = distanceFromFarmer(machine);
     if (Number.isFinite(dist)) {
@@ -982,7 +1197,7 @@ function openMachineDetailsModal(machine) {
         specsSection.append(specsTitle, specsGrid);
     }
 
-    machineryDetailsBody.append(photoWrap, header);
+    machineryDetailsBody.append(galleryWrap, header);
     if (descSection) machineryDetailsBody.append(descSection);
     machineryDetailsBody.append(keyInfoSection);
     if (specsSection) machineryDetailsBody.append(specsSection);
@@ -990,9 +1205,300 @@ function openMachineDetailsModal(machine) {
     detailsModal.showModal();
 }
 
+// ==========================================================================
+// Interactive Calendar & Booking Availability Logic
+// ==========================================================================
+let calendarViewYear = 2026;
+let calendarViewMonth = 10; // 0-based: 10 = November
+let calendarSelectionStep = "start"; // "start" or "end"
+
+function isDateInAcceptedBookings(dateStr, machine) {
+    if (!machine) return false;
+    const bookings = Array.isArray(machine.accepted_bookings) ? machine.accepted_bookings : [];
+    for (const ab of bookings) {
+        const abStart = String(ab.booking_date).slice(0, 10);
+        const abEnd = String(ab.booking_end_date || ab.booking_date).slice(0, 10);
+        if (dateStr >= abStart && dateStr <= abEnd) return true;
+    }
+    const bookedRanges = Array.isArray(machine.booked_ranges) ? machine.booked_ranges : [];
+    for (const br of bookedRanges) {
+        const brStart = String(br.start).slice(0, 10);
+        const brEnd = String(br.end || br.start).slice(0, 10);
+        if (dateStr >= brStart && dateStr <= brEnd) return true;
+    }
+    return false;
+}
+
+function getConflictBookedDate(startDate, endDate, machine) {
+    if (!machine || !startDate || !endDate) return null;
+    const start = startDate <= endDate ? startDate : endDate;
+    const end = startDate <= endDate ? endDate : startDate;
+    const bookings = Array.isArray(machine.accepted_bookings) ? machine.accepted_bookings : [];
+    for (const ab of bookings) {
+        const abStart = String(ab.booking_date).slice(0, 10);
+        const abEnd = String(ab.booking_end_date || ab.booking_date).slice(0, 10);
+        if (start <= abEnd && end >= abStart) {
+            return abStart === abEnd ? readableBookingDate(abStart) : `${readableBookingDate(abStart)} to ${readableBookingDate(abEnd)}`;
+        }
+    }
+    const bookedRanges = Array.isArray(machine.booked_ranges) ? machine.booked_ranges : [];
+    for (const br of bookedRanges) {
+        const brStart = String(br.start).slice(0, 10);
+        const brEnd = String(br.end || br.start).slice(0, 10);
+        if (start <= brEnd && end >= brStart) {
+            return brStart === brEnd ? readableBookingDate(brStart) : `${readableBookingDate(brStart)} to ${readableBookingDate(brEnd)}`;
+        }
+    }
+    return null;
+}
+
+function renderBookingCalendar(machine) {
+    const scheduleBox = document.getElementById("dialogAvailabilitySchedule");
+    if (!scheduleBox || !machine) return;
+
+    const bookingDateInput = document.getElementById("bookingDate");
+    const bookingEndDateInput = document.getElementById("bookingEndDate");
+    const currentStartDate = bookingDateInput ? bookingDateInput.value : "";
+    const currentEndDate = (bookingEndDateInput && bookingEndDateInput.value) ? bookingEndDateInput.value : currentStartDate;
+
+    const availStartDate = machine.availability_start_date ? String(machine.availability_start_date).slice(0, 10) : null;
+    const availEndDate = machine.availability_end_date ? String(machine.availability_end_date).slice(0, 10) : null;
+    const today = localDateString(new Date());
+
+    scheduleBox.innerHTML = "";
+
+    const wrapper = document.createElement("div");
+    wrapper.className = "booking-calendar-wrapper";
+
+    // 1. Status Badges Bar (Confirmed bookings override green availability state)
+    const schedSummary = document.createElement("div");
+    schedSummary.className = "cal-sched-summary";
+
+    if (Array.isArray(machine.remaining_available_ranges) && machine.remaining_available_ranges.length > 0) {
+        for (const r of machine.remaining_available_ranges) {
+            const badge = document.createElement("span");
+            badge.className = "sched-badge is-available";
+            const text = r.start === r.end ? readableBookingDate(r.start) : `${readableBookingDate(r.start)} to ${readableBookingDate(r.end)}`;
+            badge.innerHTML = `🟢 <strong>AVAILABLE:</strong> ${text}`;
+            schedSummary.append(badge);
+        }
+    } else if (machine.is_fully_booked) {
+        const badge = document.createElement("span");
+        badge.className = "sched-badge is-booked";
+        badge.innerHTML = `🔴 <strong>FULLY BOOKED:</strong> No available dates remaining`;
+        schedSummary.append(badge);
+    } else if ((!machine.accepted_bookings || machine.accepted_bookings.length === 0) && availStartDate && availEndDate) {
+        const badge = document.createElement("span");
+        badge.className = "sched-badge is-available";
+        badge.innerHTML = `🟢 <strong>AVAILABLE:</strong> ${readableBookingDate(availStartDate)} to ${readableBookingDate(availEndDate)}`;
+        schedSummary.append(badge);
+    }
+
+    const accepted = Array.isArray(machine.accepted_bookings) ? machine.accepted_bookings : [];
+    for (const ab of accepted) {
+        const abStart = String(ab.booking_date).slice(0, 10);
+        const abEnd = String(ab.booking_end_date || ab.booking_date).slice(0, 10);
+        const badge = document.createElement("span");
+        badge.className = "sched-badge is-booked";
+        const dateText = abStart === abEnd ? readableBookingDate(abStart) : `${readableBookingDate(abStart)} to ${readableBookingDate(abEnd)}`;
+        badge.innerHTML = `🔴 <strong>BOOKED:</strong> ${dateText}`;
+        schedSummary.append(badge);
+    }
+    if (schedSummary.children.length > 0) {
+        wrapper.append(schedSummary);
+    }
+
+    // 2. Legend Bar
+    const legend = document.createElement("div");
+    legend.className = "cal-legend-bar";
+    legend.innerHTML = `
+        <span class="cal-legend-item"><span class="cal-dot dot-available"></span> Available</span>
+        <span class="cal-legend-item"><span class="cal-dot dot-booked"></span> Booked (Disabled)</span>
+        <span class="cal-legend-item"><span class="cal-dot dot-selected"></span> Selected</span>
+        <span class="cal-legend-item"><span class="cal-dot dot-disabled"></span> Unavailable</span>
+    `;
+    wrapper.append(legend);
+
+    // 3. Navigation Header
+    const monthNames = [
+        "January", "February", "March", "April", "May", "June",
+        "July", "August", "September", "October", "November", "December"
+    ];
+    const navHeader = document.createElement("div");
+    navHeader.className = "cal-nav-header";
+
+    const prevBtn = document.createElement("button");
+    prevBtn.type = "button";
+    prevBtn.className = "cal-nav-btn";
+    prevBtn.innerHTML = "‹";
+    prevBtn.title = "Previous Month";
+    prevBtn.addEventListener("click", () => {
+        calendarViewMonth--;
+        if (calendarViewMonth < 0) {
+            calendarViewMonth = 11;
+            calendarViewYear--;
+        }
+        renderBookingCalendar(machine);
+    });
+
+    const monthTitle = document.createElement("span");
+    monthTitle.className = "cal-month-title";
+    monthTitle.textContent = `${monthNames[calendarViewMonth]} ${calendarViewYear}`;
+
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button";
+    nextBtn.className = "cal-nav-btn";
+    nextBtn.innerHTML = "›";
+    nextBtn.title = "Next Month";
+    nextBtn.addEventListener("click", () => {
+        calendarViewMonth++;
+        if (calendarViewMonth > 11) {
+            calendarViewMonth = 0;
+            calendarViewYear++;
+        }
+        renderBookingCalendar(machine);
+    });
+
+    navHeader.append(prevBtn, monthTitle, nextBtn);
+    wrapper.append(navHeader);
+
+    // 4. Weekdays Row
+    const weekdaysRow = document.createElement("div");
+    weekdaysRow.className = "cal-weekdays-row";
+    ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"].forEach(dayName => {
+        const span = document.createElement("span");
+        span.textContent = dayName;
+        weekdaysRow.append(span);
+    });
+    wrapper.append(weekdaysRow);
+
+    // 5. Days Grid
+    const daysGrid = document.createElement("div");
+    daysGrid.className = "cal-days-grid";
+
+    const firstDayIndex = new Date(Date.UTC(calendarViewYear, calendarViewMonth, 1)).getUTCDay();
+    const daysInMonth = new Date(Date.UTC(calendarViewYear, calendarViewMonth + 1, 0)).getUTCDate();
+
+    // Pad blank days before 1st
+    for (let p = 0; p < firstDayIndex; p++) {
+        const padCell = document.createElement("div");
+        padCell.className = "cal-day-cell cal-day-disabled";
+        padCell.style.visibility = "hidden";
+        daysGrid.append(padCell);
+    }
+
+    for (let d = 1; d <= daysInMonth; d++) {
+        const dateStr = `${calendarViewYear}-${String(calendarViewMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        const dayCell = document.createElement("button");
+        dayCell.type = "button";
+        dayCell.className = "cal-day-cell";
+        dayCell.setAttribute("data-date", dateStr);
+
+        const isPast = dateStr < today;
+        const isOutsideListing = Boolean(
+            (availStartDate && dateStr < availStartDate) ||
+            (availEndDate && dateStr > availEndDate)
+        );
+        const isBooked = isDateInAcceptedBookings(dateStr, machine);
+        const isAvailable = !isPast && !isOutsideListing && !isBooked;
+
+        const isSelStart = Boolean(currentStartDate && currentStartDate === dateStr);
+        const isSelEnd = Boolean(currentEndDate && currentEndDate === dateStr);
+        const isInRange = Boolean(currentStartDate && currentEndDate && currentStartDate < dateStr && dateStr < currentEndDate);
+
+        if (isBooked) {
+            // Requirement 1 & 2: Show confirmed booked dates in RED and DISABLE them
+            dayCell.classList.add("cal-day-booked");
+            dayCell.disabled = true;
+            dayCell.title = `Booked (${readableBookingDate(dateStr)}) - Not available`;
+            dayCell.innerHTML = `<span class="cal-day-num">${d}</span><span class="cal-day-status">Booked</span>`;
+        } else if (isAvailable) {
+            // Requirement 3: Show genuinely available dates in GREEN
+            dayCell.classList.add("cal-day-available");
+            if (isSelStart) dayCell.classList.add("cal-day-selected-start");
+            if (isSelEnd) dayCell.classList.add("cal-day-selected-end");
+            if (isInRange) dayCell.classList.add("cal-day-in-range");
+
+            let label = "Available";
+            if (isSelStart && isSelEnd) label = "Selected";
+            else if (isSelStart) label = "Start";
+            else if (isSelEnd) label = "End";
+            else if (isInRange) label = "In Range";
+
+            dayCell.title = `Available: ${readableBookingDate(dateStr)} (Click to select)`;
+            dayCell.innerHTML = `<span class="cal-day-num">${d}</span><span class="cal-day-status">${label}</span>`;
+
+            // Click handling
+            dayCell.addEventListener("click", () => {
+                if (calendarSelectionStep === "start" || (bookingDateInput.value && bookingEndDateInput.value && bookingDateInput.value !== bookingEndDateInput.value)) {
+                    // Step 1: Pick start date
+                    bookingDateInput.value = dateStr;
+                    bookingEndDateInput.value = dateStr;
+                    calendarSelectionStep = "end";
+                    bookingMessage.textContent = "";
+                    bookingMessage.className = "form-feedback";
+                    renderBookingCalendar(machine);
+                    updateBookingEstimate();
+                } else {
+                    // Step 2: Pick end date
+                    if (dateStr < bookingDateInput.value) {
+                        // Clicked earlier date -> make it new start date
+                        bookingDateInput.value = dateStr;
+                        bookingEndDateInput.value = dateStr;
+                        calendarSelectionStep = "end";
+                        bookingMessage.textContent = "";
+                        bookingMessage.className = "form-feedback";
+                        renderBookingCalendar(machine);
+                        updateBookingEstimate();
+                    } else {
+                        // Requirement 5: Do not allow booking range to overlap any confirmed booking
+                        const conflict = getConflictBookedDate(bookingDateInput.value, dateStr, machine);
+                        if (conflict) {
+                            bookingMessage.textContent = `Cannot select a date range spanning across confirmed booking (${conflict}). Please select consecutive available dates.`;
+                            bookingMessage.className = "form-feedback error";
+                            bookingDateInput.value = dateStr;
+                            bookingEndDateInput.value = dateStr;
+                            calendarSelectionStep = "end";
+                            renderBookingCalendar(machine);
+                            updateBookingEstimate();
+                        } else {
+                            bookingEndDateInput.value = dateStr;
+                            calendarSelectionStep = "start";
+                            bookingMessage.textContent = "";
+                            bookingMessage.className = "form-feedback";
+                            renderBookingCalendar(machine);
+                            updateBookingEstimate();
+                        }
+                    }
+                }
+            });
+        } else {
+            // Requirement 4: Keep dates outside owner's availability disabled
+            dayCell.classList.add("cal-day-disabled");
+            dayCell.disabled = true;
+            dayCell.title = isPast ? "Past date" : "Outside owner's listed availability";
+            dayCell.innerHTML = `<span class="cal-day-num">${d}</span><span class="cal-day-status">—</span>`;
+        }
+
+        daysGrid.append(dayCell);
+    }
+
+    wrapper.append(daysGrid);
+
+    // 6. Helpful Quick Hints
+    const hints = document.createElement("div");
+    hints.className = "cal-quick-hints";
+    hints.textContent = "💡 Click an available (green) date to choose your Start Date, then click another to choose End Date. Confirmed bookings (red) are disabled.";
+    wrapper.append(hints);
+
+    scheduleBox.append(wrapper);
+}
+
 function openBookingDialog(machine) {
     selectedMachine = machine;
     dialogMachineDetails.replaceChildren();
+
+    const currentSchedule = typeof selectedSchedule === "function" ? selectedSchedule() : {};
 
     const summaryCard = document.createElement("div");
     summaryCard.className = "booking-dialog-summary";
@@ -1010,17 +1516,17 @@ function openBookingDialog(machine) {
     const bookingStartTimeInput = document.getElementById("bookingStartTime");
     const bookingEndTimeInput = document.getElementById("bookingEndTime");
     const notice = document.getElementById("bookingAvailabilityNotice");
-    const scheduleBox = document.getElementById("dialogAvailabilitySchedule");
 
     const availStartDate = machine.availability_start_date ? String(machine.availability_start_date).slice(0, 10) : null;
     const availEndDate = machine.availability_end_date ? String(machine.availability_end_date).slice(0, 10) : null;
     const availStartTime = machine.availability_start_time ? String(machine.availability_start_time).slice(0, 5) : null;
     const availEndTime = machine.availability_end_time ? String(machine.availability_end_time).slice(0, 5) : null;
 
-    // Constrain dates
     const today = localDateString(new Date());
     const isExpired = Boolean(availEndDate && availEndDate < today);
     const minAllowedDate = availStartDate && availStartDate > today ? availStartDate : today;
+
+    // Requirement 4 & 6: Constrain native date inputs
     if (isExpired) {
         bookingDateInput.disabled = true;
         if (bookingEndDateInput) bookingEndDateInput.disabled = true;
@@ -1032,6 +1538,7 @@ function openBookingDialog(machine) {
         bookingStartTimeInput.disabled = false;
         bookingEndTimeInput.disabled = false;
         bookingDateInput.min = minAllowedDate;
+        if (bookingEndDateInput) bookingEndDateInput.min = minAllowedDate;
         if (availEndDate) {
             bookingDateInput.max = availEndDate;
             if (bookingEndDateInput) bookingEndDateInput.max = availEndDate;
@@ -1057,46 +1564,7 @@ function openBookingDialog(machine) {
         bookingEndTimeInput.removeAttribute("max");
     }
 
-    // Visual Availability Schedule
-    if (scheduleBox) {
-        scheduleBox.innerHTML = "";
-        const schedTitle = document.createElement("div");
-        schedTitle.className = "dialog-sched-title";
-        schedTitle.innerHTML = `<strong>📅 Date Availability & Schedule:</strong>`;
-        scheduleBox.append(schedTitle);
-
-        const tagsContainer = document.createElement("div");
-        tagsContainer.className = "dialog-sched-tags";
-
-        if (Array.isArray(machine.remaining_available_ranges) && machine.remaining_available_ranges.length > 0) {
-            for (const r of machine.remaining_available_ranges) {
-                const badge = document.createElement("span");
-                badge.className = "sched-badge is-available";
-                const text = r.start === r.end ? r.start : `${r.start} to ${r.end}`;
-                badge.innerHTML = `🟢 <strong>AVAILABLE:</strong> ${text}`;
-                tagsContainer.append(badge);
-            }
-        } else if (machine.availability_start_date && machine.availability_end_date) {
-            const badge = document.createElement("span");
-            badge.className = "sched-badge is-available";
-            badge.innerHTML = `🟢 <strong>AVAILABLE:</strong> ${machine.availability_start_date} to ${machine.availability_end_date}`;
-            tagsContainer.append(badge);
-        }
-
-        const accepted = Array.isArray(machine.accepted_bookings) ? machine.accepted_bookings : [];
-        for (const ab of accepted) {
-            const abStart = String(ab.booking_date).slice(0, 10);
-            const abEnd = String(ab.booking_end_date || ab.booking_date).slice(0, 10);
-            const badge = document.createElement("span");
-            badge.className = "sched-badge is-booked";
-            const dateText = abStart === abEnd ? abStart : `${abStart} to ${abEnd}`;
-            badge.innerHTML = `🔴 <strong>BOOKED:</strong> ${dateText}`;
-            tagsContainer.append(badge);
-        }
-        scheduleBox.append(tagsContainer);
-    }
-
-    // Display availability notice
+    // Notice
     if (notice) {
         const hasLimits = Boolean(availStartTime || availEndTime || availStartDate || availEndDate);
         notice.hidden = !hasLimits;
@@ -1105,24 +1573,34 @@ function openBookingDialog(machine) {
                 ? `Daily hours: ${availStartTime} to ${availEndTime}`
                 : (availStartTime ? `Daily start: ${availStartTime}` : (availEndTime ? `Daily end: ${availEndTime}` : "No daily time limits"));
             const dateDesc = (availStartDate && availEndDate)
-                ? ` · Dates: ${availStartDate} to ${availEndDate}`
-                : (availStartDate ? ` · From date: ${availStartDate}` : (availEndDate ? ` · Until date: ${availEndDate}` : ""));
-            notice.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg> <span>Owner availability: <strong>${timeDesc}${dateDesc}</strong></span>`;
+                ? ` · Listed: ${readableBookingDate(availStartDate)} to ${readableBookingDate(availEndDate)}`
+                : (availStartDate ? ` · From date: ${readableBookingDate(availStartDate)}` : (availEndDate ? ` · Until date: ${readableBookingDate(availEndDate)}` : ""));
+            notice.innerHTML = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg> <span>Listing details: <strong>${timeDesc}${dateDesc}</strong></span>`;
         }
     }
 
-    // Default dates and times
-    const currentSchedule = selectedSchedule();
+    // Requirement 6: Choose first genuinely available date
     let initialDate = "";
     if (!isExpired) {
-        initialDate = currentSchedule.booking_date;
-        if (!initialDate || initialDate < minAllowedDate || (availEndDate && initialDate > availEndDate)) {
-            initialDate = minAllowedDate;
+        if (Array.isArray(machine.remaining_available_ranges) && machine.remaining_available_ranges.length > 0) {
+            for (const r of machine.remaining_available_ranges) {
+                const rStart = r.start < today ? today : r.start;
+                if (rStart <= r.end) {
+                    initialDate = rStart;
+                    break;
+                }
+            }
+        }
+        if (!initialDate) {
+            initialDate = currentSchedule.booking_date;
+            if (!initialDate || initialDate < minAllowedDate || (availEndDate && initialDate > availEndDate)) {
+                initialDate = minAllowedDate;
+            }
         }
     }
+
     bookingDateInput.value = initialDate;
     if (bookingEndDateInput) {
-        bookingEndDateInput.min = initialDate;
         bookingEndDateInput.value = initialDate;
     }
 
@@ -1138,21 +1616,46 @@ function openBookingDialog(machine) {
     }
     bookingEndTimeInput.value = initialEnd;
 
-    // Attach real-time update listeners
+    // Set calendar month view to initial date
+    if (initialDate) {
+        const [iy, im] = initialDate.split("-").map(Number);
+        calendarViewYear = iy;
+        calendarViewMonth = im - 1;
+    } else if (availStartDate) {
+        const [ay, am] = availStartDate.split("-").map(Number);
+        calendarViewYear = ay;
+        calendarViewMonth = am - 1;
+    } else {
+        const [ty, tm] = today.split("-").map(Number);
+        calendarViewYear = ty;
+        calendarViewMonth = tm - 1;
+    }
+    calendarSelectionStep = "end";
+
+    // Requirement 7: Attach real-time update listeners to native inputs
     bookingDateInput.oninput = () => {
-        if (bookingEndDateInput) {
-            bookingEndDateInput.min = bookingDateInput.value;
-            if (bookingEndDateInput.value < bookingDateInput.value) {
-                bookingEndDateInput.value = bookingDateInput.value;
-            }
+        if (bookingEndDateInput && bookingEndDateInput.value < bookingDateInput.value) {
+            bookingEndDateInput.value = bookingDateInput.value;
         }
+        if (bookingDateInput.value) {
+            const [y, m] = bookingDateInput.value.split("-").map(Number);
+            calendarViewYear = y;
+            calendarViewMonth = m - 1;
+        }
+        renderBookingCalendar(machine);
         updateBookingEstimate();
     };
     if (bookingEndDateInput) {
-        bookingEndDateInput.oninput = updateBookingEstimate;
+        bookingEndDateInput.oninput = () => {
+            renderBookingCalendar(machine);
+            updateBookingEstimate();
+        };
     }
     bookingStartTimeInput.oninput = updateBookingEstimate;
     bookingEndTimeInput.oninput = updateBookingEstimate;
+
+    // Render the interactive calendar
+    renderBookingCalendar(machine);
 
     bookingMessage.textContent = "";
     bookingMessage.className = "form-feedback";
@@ -1163,8 +1666,13 @@ function openBookingDialog(machine) {
     document.querySelector(".booking-cancellation-policy").hidden = false;
     bookingSubmit.hidden = false;
     bookingSubmit.textContent = "Confirm Booking";
+
     if (isExpired) {
-        bookingMessage.textContent = `This machinery's availability ended on ${availEndDate} and is no longer available for booking.`;
+        bookingMessage.textContent = `This machinery's availability ended on ${readableBookingDate(availEndDate)} and is no longer available for booking.`;
+        bookingMessage.className = "form-feedback error";
+        bookingSubmit.disabled = true;
+    } else if (machine.is_fully_booked) {
+        bookingMessage.textContent = "This machinery is fully booked for all available dates.";
         bookingMessage.className = "form-feedback error";
         bookingSubmit.disabled = true;
     } else {
@@ -1185,6 +1693,7 @@ function updateBookingEstimate() {
     if (!startDate || !endDate || !start || !end || end <= start || endDate < startDate) {
         bookingEstimate.textContent = "Choose valid dates & times";
         bookingSummary.textContent = "Choose booking start/end dates and daily times.";
+        bookingSubmit.disabled = true;
         return;
     }
 
@@ -1210,8 +1719,8 @@ function updateBookingEstimate() {
         : days;
     const total = Number(selectedMachine.price) * units;
 
-    const daysText = days > 1 ? ` (${days} days)` : "";
-    const rangeText = startDate === endDate ? startDate : `${startDate} to ${endDate}`;
+    const daysText = days > 1 ? ` (${days} days)` : " (1 day)";
+    const rangeText = startDate === endDate ? readableBookingDate(startDate) : `${readableBookingDate(startDate)} to ${readableBookingDate(endDate)}`;
     bookingEstimate.textContent = `${money(total)} (estimate: ${units} ${selectedMachine.price_unit || "day"}${units === 1 ? "" : "s"}${daysText})`;
     bookingSummary.textContent = `${selectedMachine.name} · ${rangeText} · ${start}–${end} · ${money(selectedMachine.price)} per ${selectedMachine.price_unit || "day"}`;
 }
@@ -1292,20 +1801,17 @@ async function resetFilters() {
     if (villageFilterInput) villageFilterInput.value = "";
     if (minPriceInput) minPriceInput.value = "";
     if (maxPriceInput) maxPriceInput.value = "";
+    resetPriceFilterUI();
     if (tankCapacityInput) tankCapacityInput.value = "";
     if (horsepowerRangeInput) horsepowerRangeInput.value = "";
     if (brandFilterInput) brandFilterInput.value = "";
     if (conditionFilterInput) conditionFilterInput.value = "";
     if (availabilityFilterInput) availabilityFilterInput.value = "any";
-    radiusKm = DEFAULT_RADIUS_KM;
-    radiusButtons.forEach(button => {
-        const active = Number(button.dataset.radius) === radiusKm;
+    syncDistanceUI(DEFAULT_RADIUS_KM, false);
+    categoryCards.forEach(button => {
+        const active = button.dataset.category === "all";
         button.classList.toggle("active", active);
         button.setAttribute("aria-pressed", String(active));
-    });
-    categoryCards.forEach(button => {
-        button.classList.remove("active");
-        button.setAttribute("aria-pressed", "false");
     });
     if (showAllCategoriesButton) showAllCategoriesButton.setAttribute("aria-pressed", "true");
     updateSpecificationFilterVisibility();
@@ -1412,6 +1918,14 @@ function statusBadgeInfo(status) {
 async function loadFarmerBookings() {
     try {
         const data = await AgriMachApi.request("/bookings/farmer", { headers: apiHeaders() });
+        if (navBookingsBadge) {
+            if (Array.isArray(data) && data.length > 0) {
+                navBookingsBadge.textContent = data.length > 99 ? "99+" : String(data.length);
+                navBookingsBadge.hidden = false;
+            } else {
+                navBookingsBadge.hidden = true;
+            }
+        }
         bookingContainer.replaceChildren();
         if (!Array.isArray(data) || !data.length) {
             const empty = document.createElement("p");
@@ -1434,10 +1948,11 @@ async function loadFarmerBookings() {
 
             const time = document.createElement("span");
             time.className = "farmer-booking-time";
-            const dateStr = readableBookingDate(booking.booking_date);
-            const startStr = String(booking.start_time || "").slice(0, 5);
-            const endStr = String(booking.end_time || "").slice(0, 5);
-            time.textContent = `📅 ${dateStr} · 🕒 ${startStr}–${endStr}`;
+            const inclusiveDays = calculateInclusiveDays(booking.booking_date, booking.booking_end_date);
+            const dateRangeStr = formatDateRangeCard(booking.booking_date, booking.booking_end_date);
+            const timeStr = `${formatTime12h(booking.start_time)} – ${formatTime12h(booking.end_time)}`;
+            const durationLabel = `${inclusiveDays} ${inclusiveDays === 1 ? "day" : "days"}`;
+            time.textContent = `📅 ${dateRangeStr} · 🕒 ${timeStr} · ⏳ ${durationLabel}`;
 
             const rateInfo = document.createElement("span");
             rateInfo.className = "farmer-booking-rate";
@@ -1463,14 +1978,26 @@ async function loadFarmerBookings() {
 
             item.append(summary, statusBadge, amount);
 
-            // Display owner phone number ONLY after booking acceptance
-            if (booking.status === "accepted" && booking.owner_phone) {
+            // Display owner phone number and chat button ONLY after booking acceptance
+            if (booking.status === "accepted") {
                 const ownerContact = document.createElement("div");
                 ownerContact.className = "farmer-booking-contact-card";
+                let phoneHtml = "";
+                if (booking.owner_phone) {
+                    phoneHtml = `
+                        <div class="booking-contact-meta">
+                            <span class="booking-contact-label">Owner Contact:</span>
+                            <a href="tel:${String(booking.owner_phone).replace(/[^\d+]/g, '')}" class="booking-owner-phone-link">
+                                📞 <strong>${booking.owner_phone}</strong>
+                            </a>
+                        </div>
+                    `;
+                }
+                const chatUrl = `messages.html?machinery_id=${encodeURIComponent(booking.machinery_id || '')}&booking_id=${encodeURIComponent(booking.id || '')}`;
                 ownerContact.innerHTML = `
-                    <span class="booking-contact-label">Owner Contact:</span>
-                    <a href="tel:${String(booking.owner_phone).replace(/[^\d+]/g, '')}" class="booking-owner-phone-link">
-                        📞 <strong>${booking.owner_phone}</strong>
+                    ${phoneHtml}
+                    <a href="${chatUrl}" class="btn btn-sm chat-owner-btn">
+                        💬 <span>Chat with Owner</span>
                     </a>
                 `;
                 item.append(ownerContact);
@@ -1546,6 +2073,12 @@ function formatRemaining(milliseconds) {
 bookingForm.addEventListener("submit", async event => {
     event.preventDefault();
     if (!selectedMachine) return;
+    const confirmBox = document.getElementById("confirmBookingSummary");
+    if (confirmBox && !confirmBox.checked) {
+        bookingMessage.textContent = "Please check the box confirming you reviewed the booking summary and cancellation policy.";
+        bookingMessage.className = "form-feedback error";
+        return;
+    }
     const bookingDate = document.getElementById("bookingDate").value;
     const bookingEndDateInput = document.getElementById("bookingEndDate");
     const bookingEndDate = (bookingEndDateInput && bookingEndDateInput.value) ? bookingEndDateInput.value : bookingDate;
@@ -1631,7 +2164,7 @@ if (detailsModal) {
 dialog.addEventListener("click", event => {
     if (event.target === dialog) dialog.close();
 });
-["bookingDate", "bookingStartTime", "bookingEndTime"].forEach(id => {
+["bookingDate", "bookingEndDate", "bookingStartTime", "bookingEndTime"].forEach(id => {
     const el = document.getElementById(id);
     if (el) {
         el.addEventListener("input", updateBookingEstimate);
@@ -1639,18 +2172,80 @@ dialog.addEventListener("click", event => {
     }
 });
 
+// Distance Filter & 3D Interactive Slider Controls
+const customRadiusInput = document.getElementById("customRadiusInput");
+const applyCustomRadiusBtn = document.getElementById("applyCustomRadiusBtn");
+
+function syncDistanceUI(radius, shouldReload = true) {
+    const clamped = Math.max(1, Math.min(25, Number(radius) || DEFAULT_RADIUS_KM));
+    radiusKm = clamped;
+    
+    if (distanceRangeSlider) {
+        distanceRangeSlider.value = String(clamped);
+        const progress = ((clamped - 1) / (25 - 1)) * 100;
+        distanceRangeSlider.style.setProperty("--slider-progress", `${progress}%`);
+        if (distanceValueBubble) {
+            distanceValueBubble.style.setProperty("--bubble-left", `${progress}%`);
+            distanceValueBubble.textContent = `${clamped} km`;
+        }
+    }
+    if (distanceCurrentDisplay) {
+        distanceCurrentDisplay.textContent = String(clamped);
+    }
+    if (customRadiusInput) {
+        customRadiusInput.value = "";
+    }
+    radiusButtons.forEach(btn => {
+        const active = Number(btn.dataset.radius) === clamped;
+        btn.classList.toggle("active", active);
+        btn.setAttribute("aria-pressed", String(active));
+    });
+
+    updateMapRadiusCircle();
+    saveFarmerPreferences();
+    updateFilterSummary();
+    if (shouldReload) {
+        loadMachinery();
+    }
+}
+
+if (distanceRangeSlider) {
+    distanceRangeSlider.addEventListener("input", () => {
+        const val = Number(distanceRangeSlider.value);
+        syncDistanceUI(val, false);
+    });
+    distanceRangeSlider.addEventListener("change", () => {
+        const val = Number(distanceRangeSlider.value);
+        syncDistanceUI(val, true);
+    });
+}
+
 radiusButtons.forEach(button => {
     button.addEventListener("click", () => {
-        radiusKm = Number(button.dataset.radius);
-        radiusButtons.forEach(candidate => {
-            const active = candidate === button;
-            candidate.classList.toggle("active", active);
-            candidate.setAttribute("aria-pressed", String(active));
-        });
-        updateFilterSummary();
+        const rad = Number(button.dataset.radius);
+        syncDistanceUI(rad, true);
     });
 });
 
+if (applyCustomRadiusBtn && customRadiusInput) {
+    applyCustomRadiusBtn.addEventListener("click", () => {
+        const val = parseInt(customRadiusInput.value, 10);
+        if (isNaN(val) || val < 1 || val > 25) {
+            alert("Please enter a distance between 1 and 25 km (maximum service radius).");
+            return;
+        }
+        syncDistanceUI(val, true);
+    });
+
+    customRadiusInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            applyCustomRadiusBtn.click();
+        }
+    });
+}
+
+// 9 Machinery Category Selection Controls
 categoryCards.forEach(button => {
     button.addEventListener("click", () => {
         category = button.dataset.category;
@@ -1659,22 +2254,278 @@ categoryCards.forEach(button => {
             candidate.classList.toggle("active", selected);
             candidate.setAttribute("aria-pressed", String(selected));
         });
-        showAllCategoriesButton.setAttribute("aria-pressed", "false");
+        const isAll = category === "all";
+        if (showAllCategoriesButton) {
+            showAllCategoriesButton.setAttribute("aria-pressed", String(isAll));
+        }
         updateSpecificationFilterVisibility();
         updateFilterSummary();
+        loadMachinery();
     });
 });
 
-showAllCategoriesButton.addEventListener("click", () => {
-    category = "all";
-    categoryCards.forEach(candidate => {
-        candidate.classList.remove("active");
-        candidate.setAttribute("aria-pressed", "false");
+if (showAllCategoriesButton) {
+    showAllCategoriesButton.addEventListener("click", () => {
+        category = "all";
+        categoryCards.forEach(candidate => {
+            const isAll = candidate.dataset.category === "all";
+            candidate.classList.toggle("active", isAll);
+            candidate.setAttribute("aria-pressed", String(isAll));
+        });
+        showAllCategoriesButton.setAttribute("aria-pressed", "true");
+        updateSpecificationFilterVisibility();
+        updateFilterSummary();
+        loadMachinery();
     });
-    showAllCategoriesButton.setAttribute("aria-pressed", "true");
-    updateSpecificationFilterVisibility();
-    updateFilterSummary();
-});
+}
+
+// 3D Rental Price Refinement Controls
+let selectedPriceUnit = "day";
+
+function updatePriceSliderRange() {
+    if (!priceRangeSlider) return;
+    const isDay = selectedPriceUnit === "day";
+    priceRangeSlider.min = isDay ? "500" : "50";
+    priceRangeSlider.max = isDay ? "15000" : "2500";
+    priceRangeSlider.step = isDay ? "250" : "25";
+    if (priceMinLimit) priceMinLimit.textContent = isDay ? "₹500" : "₹50";
+    if (priceMaxLimit) priceMaxLimit.textContent = isDay ? "₹15,000+ (Any)" : "₹2,500+ (Any)";
+    
+    // Check if current maxPrice input exists
+    const currentMax = Number(maxPriceInput?.value);
+    const maxLimit = isDay ? 15000 : 2500;
+    if (currentMax > 0 && currentMax < maxLimit) {
+        priceRangeSlider.value = String(currentMax);
+    } else {
+        priceRangeSlider.value = String(maxLimit);
+    }
+    syncPriceSliderDisplay();
+}
+
+function syncPriceSliderDisplay() {
+    if (!priceRangeSlider || !priceValueBubble) return;
+    const min = Number(priceRangeSlider.min);
+    const max = Number(priceRangeSlider.max);
+    const val = Number(priceRangeSlider.value);
+    const progress = Math.max(0, Math.min(100, ((val - min) / (max - min)) * 100));
+    
+    priceRangeSlider.style.setProperty("--slider-progress", `${progress}%`);
+    priceValueBubble.style.setProperty("--bubble-left", `${progress}%`);
+
+    if (val >= max) {
+        priceValueBubble.textContent = "Any Budget";
+    } else {
+        priceValueBubble.textContent = `Up to ₹${val.toLocaleString("en-IN")} / ${selectedPriceUnit}`;
+    }
+}
+
+function resetPriceFilterUI() {
+    if (!priceRangeSlider) return;
+    priceRangeSlider.value = priceRangeSlider.max;
+    syncPriceSliderDisplay();
+    pricePresetButtons.forEach(btn => {
+        const isAny = !btn.dataset.min && !btn.dataset.max;
+        btn.classList.toggle("active", isAny);
+    });
+}
+
+function initPriceFilter() {
+    updatePriceSliderRange();
+
+    if (priceUnitDayBtn) {
+        priceUnitDayBtn.addEventListener("click", () => {
+            selectedPriceUnit = "day";
+            priceUnitDayBtn.classList.add("active");
+            priceUnitDayBtn.setAttribute("aria-pressed", "true");
+            if (priceUnitHourBtn) {
+                priceUnitHourBtn.classList.remove("active");
+                priceUnitHourBtn.setAttribute("aria-pressed", "false");
+            }
+            updatePriceSliderRange();
+            updateFilterSummary();
+            loadMachinery();
+        });
+    }
+
+    if (priceUnitHourBtn) {
+        priceUnitHourBtn.addEventListener("click", () => {
+            selectedPriceUnit = "hour";
+            priceUnitHourBtn.classList.add("active");
+            priceUnitHourBtn.setAttribute("aria-pressed", "true");
+            if (priceUnitDayBtn) {
+                priceUnitDayBtn.classList.remove("active");
+                priceUnitDayBtn.setAttribute("aria-pressed", "false");
+            }
+            updatePriceSliderRange();
+            updateFilterSummary();
+            loadMachinery();
+        });
+    }
+
+    if (priceRangeSlider) {
+        priceRangeSlider.addEventListener("input", () => {
+            const max = Number(priceRangeSlider.max);
+            const val = Number(priceRangeSlider.value);
+            syncPriceSliderDisplay();
+            if (maxPriceInput) {
+                maxPriceInput.value = val >= max ? "" : String(val);
+            }
+            pricePresetButtons.forEach(btn => {
+                const isAny = !btn.dataset.min && !btn.dataset.max;
+                btn.classList.toggle("active", isAny && val >= max);
+            });
+            updateFilterSummary();
+        });
+
+        priceRangeSlider.addEventListener("change", () => {
+            loadMachinery();
+        });
+    }
+
+    pricePresetButtons.forEach(btn => {
+        btn.addEventListener("click", () => {
+            const minVal = btn.dataset.min;
+            const maxVal = btn.dataset.max;
+            
+            if (minPriceInput) minPriceInput.value = minVal || "";
+            if (maxPriceInput) maxPriceInput.value = maxVal || "";
+            
+            if (priceRangeSlider) {
+                priceRangeSlider.value = maxVal ? String(maxVal) : priceRangeSlider.max;
+                syncPriceSliderDisplay();
+            }
+
+            pricePresetButtons.forEach(candidate => {
+                candidate.classList.toggle("active", candidate === btn);
+            });
+
+            updateFilterSummary();
+            loadMachinery();
+        });
+    });
+}
+
+// Category Selection Gallery Modal
+const openCategoryModalBtn = document.getElementById("openCategoryModalBtn");
+const categorySelectModal = document.getElementById("categorySelectModal");
+const closeCategoryModalBtn = document.getElementById("closeCategoryModalBtn");
+const cancelCategoryModalBtn = document.getElementById("cancelCategoryModalBtn");
+const catModalSelectAll = document.getElementById("catModalSelectAll");
+const catModalClear = document.getElementById("catModalClear");
+const catModalSelectedCount = document.getElementById("catModalSelectedCount");
+const categoryModalGrid = document.getElementById("categoryModalGrid");
+const applyCategoryModalBtn = document.getElementById("applyCategoryModalBtn");
+
+let selectedModalCategories = new Set();
+
+function renderCategoryModalGrid() {
+    if (!categoryModalGrid) return;
+    categoryModalGrid.replaceChildren();
+    
+    const catKeys = ["tractor", "harvester", "rotavator", "power-tiller", "adike-sprayer", "drone", "trailer", "other"];
+    catKeys.forEach(catKey => {
+        const catData = CATEGORIES[catKey] || { title: catKey, icon: "🚜", image: "" };
+        const item = document.createElement("div");
+        item.className = `category-modal-item ${selectedModalCategories.has(catKey) ? "selected" : ""}`;
+        item.dataset.category = catKey;
+
+        const img = document.createElement("img");
+        img.src = catData.image;
+        img.alt = catData.title;
+        img.onerror = () => { img.src = "images/Mahindra Tractor in Sunny Fields.png"; };
+
+        const title = document.createElement("div");
+        title.className = "category-modal-item-title";
+        title.textContent = `${catData.icon} ${catData.title}`;
+
+        const badge = document.createElement("span");
+        badge.className = "category-modal-badge";
+        badge.textContent = "✓";
+
+        item.append(badge, img, title);
+
+        item.addEventListener("click", () => {
+            if (selectedModalCategories.has(catKey)) {
+                selectedModalCategories.delete(catKey);
+                item.classList.remove("selected");
+            } else {
+                selectedModalCategories.add(catKey);
+                item.classList.add("selected");
+            }
+            updateCategoryModalCount();
+        });
+
+        categoryModalGrid.append(item);
+    });
+    updateCategoryModalCount();
+}
+
+function updateCategoryModalCount() {
+    if (catModalSelectedCount) {
+        catModalSelectedCount.textContent = `${selectedModalCategories.size} selected`;
+    }
+}
+
+if (openCategoryModalBtn && categorySelectModal) {
+    openCategoryModalBtn.addEventListener("click", () => {
+        selectedModalCategories.clear();
+        if (category !== "all" && CATEGORIES[category]) {
+            selectedModalCategories.add(category);
+        }
+        renderCategoryModalGrid();
+        categorySelectModal.showModal();
+    });
+
+    if (closeCategoryModalBtn) {
+        closeCategoryModalBtn.addEventListener("click", () => categorySelectModal.close());
+    }
+    if (cancelCategoryModalBtn) {
+        cancelCategoryModalBtn.addEventListener("click", () => categorySelectModal.close());
+    }
+    categorySelectModal.addEventListener("click", event => {
+        if (event.target === categorySelectModal) categorySelectModal.close();
+    });
+
+    if (catModalSelectAll) {
+        catModalSelectAll.addEventListener("click", () => {
+            ["tractor", "harvester", "rotavator", "power-tiller", "adike-sprayer", "drone", "trailer", "other"].forEach(k => selectedModalCategories.add(k));
+            renderCategoryModalGrid();
+        });
+    }
+
+    if (catModalClear) {
+        catModalClear.addEventListener("click", () => {
+            selectedModalCategories.clear();
+            renderCategoryModalGrid();
+        });
+    }
+
+    if (applyCategoryModalBtn) {
+        applyCategoryModalBtn.addEventListener("click", () => {
+            categorySelectModal.close();
+            if (selectedModalCategories.size === 0 || selectedModalCategories.size === 8) {
+                category = "all";
+                categoryCards.forEach(c => {
+                    c.classList.remove("active");
+                    c.setAttribute("aria-pressed", "false");
+                });
+                showAllCategoriesButton.setAttribute("aria-pressed", "true");
+            } else {
+                const first = Array.from(selectedModalCategories)[0];
+                category = first;
+                categoryCards.forEach(c => {
+                    const active = c.dataset.category === first;
+                    c.classList.toggle("active", active);
+                    c.setAttribute("aria-pressed", String(active));
+                });
+                showAllCategoriesButton.setAttribute("aria-pressed", "false");
+            }
+            updateSpecificationFilterVisibility();
+            updateFilterSummary();
+            loadMachinery();
+        });
+    }
+}
 
 if (clearKeywordSearch && searchInput) {
     clearKeywordSearch.hidden = !searchInput.value;
@@ -1743,7 +2594,7 @@ function loadFarmerPreferences() {
         const saved = localStorage.getItem("farmer_search_preferences");
         if (!saved) return;
         const preferences = JSON.parse(saved);
-        if (preferences.radius && [5, 10, 25].includes(Number(preferences.radius))) {
+        if (preferences.radius && Number(preferences.radius) >= 1 && Number(preferences.radius) <= 25) {
             radiusKm = Number(preferences.radius);
             radiusButtons.forEach(button => {
                 const active = Number(button.dataset.radius) === radiusKm;
@@ -1776,7 +2627,10 @@ if (resetFiltersBtn) {
 }
 
 if (openFiltersBtn) {
-    openFiltersBtn.addEventListener("click", () => setFiltersOpen(true));
+    openFiltersBtn.addEventListener("click", () => {
+        const isOpen = machineryFilters?.classList.contains("is-open");
+        setFiltersOpen(!isOpen);
+    });
 }
 if (closeFiltersBtn) {
     closeFiltersBtn.addEventListener("click", () => setFiltersOpen(false));
@@ -1873,16 +2727,48 @@ async function initializeFarmerDashboard() {
     dateInput.min = localDateString(new Date());
     dateInput.value = "";
     document.getElementById("bookingDate").min = dateInput.min;
+    syncDistanceUI(radiusKm, false);
+    initPriceFilter();
     initializeMap();
     await loadMachinery();
     await loadFarmerBookings();
+    const navAddMachinery = document.getElementById("navAddMachinery");
+    if (navAddMachinery) {
+        const canAdd = signedInUser?.role === "owner" || signedInUser?.role === "both";
+        navAddMachinery.style.display = canAdd ? "" : "none";
+    }
+    updateNavUnreadCount();
     // Fast 4-second polling interval while dashboard is active
     refreshTimer = window.setInterval(() => {
         if (!document.hidden) {
             loadFarmerBookings();
             loadMachinery();
+            updateNavUnreadCount();
         }
     }, 4000);
+}
+
+async function updateNavUnreadCount() {
+    const badge = document.getElementById("navUnreadBadge");
+    const link = document.getElementById("navMessagesLink");
+    if (!badge) return;
+    try {
+        const authToken = localStorage.getItem("token");
+        if (!authToken) return;
+        const res = await AgriMachApi.request("/chat/unread-count", { headers: apiHeaders() });
+        const count = Number(res?.total_unread) || 0;
+        if (count > 0) {
+            badge.textContent = count > 99 ? "99+" : String(count);
+            badge.hidden = false;
+            if (link) link.classList.add("has-unread-pulse");
+        } else {
+            badge.hidden = true;
+            if (link) link.classList.remove("has-unread-pulse");
+        }
+    } catch {
+        badge.hidden = true;
+        if (link) link.classList.remove("has-unread-pulse");
+    }
 }
 
 window.addEventListener("beforeunload", () => clearInterval(refreshTimer));

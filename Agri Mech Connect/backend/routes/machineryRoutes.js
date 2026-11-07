@@ -5,7 +5,7 @@ const { authenticateToken, requireRole } = require("../middleware/authMiddleware
 const { calculateListingAvailability, getIndiaToday } = require("../utils/dateAvailability");
 
 const router = express.Router();
-const ALLOWED_RADII = [5, 10, 25];
+const ALLOWED_RADII = [5, 10, 15, 20, 25];
 const HORSEPOWER_RANGES = {
     "20-30": [20, 30],
     "31-40": [31, 40],
@@ -70,8 +70,8 @@ function categoryTypes(category) {
 router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
     try {
         const radius = Number(req.query.radius ?? 25);
-        if (!ALLOWED_RADII.includes(radius)) {
-            return res.status(400).json({ message: "Choose a search radius of 5, 10, or 25 km." });
+        if (!Number.isFinite(radius) || radius < 1 || radius > 25) {
+            return res.status(400).json({ message: "Choose a search radius between 1 and 25 km (e.g. 5, 10, 15, 20, or 25 km)." });
         }
 
         const accountResult = await pool.query(

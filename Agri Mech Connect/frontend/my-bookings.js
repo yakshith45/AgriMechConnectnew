@@ -44,6 +44,7 @@
     const countAccepted = document.getElementById("countAccepted");
     const countRejected = document.getElementById("countRejected");
     const countCancelled = document.getElementById("countCancelled");
+    const countCompleted = document.getElementById("countCompleted");
     const statusTabs = document.querySelectorAll(".status-tab");
 
     // Cancellation Modal Elements
@@ -57,6 +58,20 @@
     const detailsModalTitle = document.getElementById("bookingDetailsTitle");
     const detailsModalContent = document.getElementById("bookingDetailsContent");
     const detailsModalClose = document.getElementById("bookingDetailsClose");
+
+    // Route Map Modal Elements
+    const routeModal = document.getElementById("pickupRouteModal");
+    const routeModalCloseBtn = document.getElementById("routeModalCloseBtn");
+    const routeCloseFooterBtn = document.getElementById("routeCloseFooterBtn");
+    const useCurrentLocationBtn = document.getElementById("useCurrentLocationBtn");
+    const openGoogleMapsBtn = document.getElementById("openGoogleMapsBtn");
+    const routeStartLabel = document.getElementById("routeStartLabel");
+    const routeDestLabel = document.getElementById("routeDestLabel");
+    const routeDistanceVal = document.getElementById("routeDistanceVal");
+    const routeDurationVal = document.getElementById("routeDurationVal");
+    const routeStatusBadge = document.getElementById("routeStatusBadge");
+    const routeStatusText = document.getElementById("routeStatusText");
+    const routeMapLoading = document.getElementById("routeMapLoading");
 
 
     // Toast Elements
@@ -73,6 +88,9 @@
     const menuUserFullName = document.getElementById("menuUserFullName");
     const menuUserEmail = document.getElementById("menuUserEmail");
     const menuUserLocation = document.getElementById("menuUserLocation");
+    const menuUserAvatar = document.getElementById("menuUserAvatar");
+    const menuUnreadBadge = document.getElementById("menuUnreadBadge");
+    const navNotificationsBtn = document.getElementById("navNotificationsBtn");
     const logoutBtn = document.getElementById("logoutBtn");
     const unreadMessagesBadge = document.getElementById("unreadMessagesBadge");
     const navMessagesLink = document.getElementById("navMessagesLink");
@@ -119,6 +137,39 @@
     /**
      * Machinery category icons and readable labels
      */
+    
+    /**
+     * Parse multiple listing images from image_url or specifications
+     */
+    function getMachineryImages(booking) {
+        const images = [];
+        if (booking && booking.image_url) {
+            const raw = String(booking.image_url).trim();
+            if (raw.startsWith("[") && raw.endsWith("]")) {
+                try {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) images.push(...parsed);
+                } catch (e) {}
+            } else if (raw.includes(",") && !raw.startsWith("data:")) {
+                images.push(...raw.split(",").map(s => s.trim()).filter(Boolean));
+            } else {
+                images.push(raw);
+            }
+        }
+        if (booking && booking.specifications) {
+            let specs = booking.specifications;
+            if (typeof specs === "string") {
+                try { specs = JSON.parse(specs); } catch (e) { specs = {}; }
+            }
+            if (specs && Array.isArray(specs.images)) {
+                images.push(...specs.images);
+            } else if (specs && Array.isArray(specs.photos)) {
+                images.push(...specs.photos);
+            }
+        }
+        return [...new Set(images.filter(Boolean))];
+    }
+
     function getMachineryCategory(type) {
         const normalized = String(type || "").toLowerCase();
         const i18n = window.AgriMachI18n;
@@ -149,6 +200,69 @@
     /**
      * Format calendar date string to "20 Nov 2026"
      */
+    /**
+     * Parse "YYYY-MM-DD" safely into local Date object
+     */
+    function parseYMD(dateStr) {
+        if (!dateStr) return null;
+        const parts = String(dateStr).split("T")[0].split("-");
+        if (parts.length === 3) {
+            const year = parseInt(parts[0], 10);
+            const monthIndex = parseInt(parts[1], 10) - 1;
+            const day = parseInt(parts[2], 10);
+            return new Date(year, monthIndex, day);
+        }
+        return null;
+    }
+
+    /**
+     * Calculate inclusive duration in days between two YMD strings
+     */
+    function calculateInclusiveDays(startStr, endStr) {
+        const d1 = parseYMD(startStr);
+        const d2 = parseYMD(endStr || startStr);
+        if (!d1 || !d2) return 1;
+        const diffMs = d2.getTime() - d1.getTime();
+        const diffDays = Math.round(diffMs / (1000 * 60 * 60 * 24)) + 1;
+        return Math.max(1, diffDays);
+    }
+
+    /**
+     * Format booking date range with inclusive days duration
+     */
+    function formatDateRangeCard(startStr, endStr) {
+        const startFormatted = formatDateDisplay(startStr);
+        const endFormatted = formatDateDisplay(endStr || startStr);
+        const days = calculateInclusiveDays(startStr, endStr);
+        const daysLabel = days === 1 ? "1 day" : `${days} days`;
+        if (!endStr || String(startStr).split("T")[0] === String(endStr).split("T")[0]) {
+            return {
+                rangeText: startFormatted,
+                durationText: daysLabel,
+                days
+            };
+        }
+        return {
+            rangeText: `${startFormatted} – ${endFormatted}`,
+            durationText: daysLabel,
+            days
+        };
+    }
+
+    /**
+     * Haversine formula for straight-line distance fallback
+     */
+    function calculateHaversineKm(lat1, lon1, lat2, lon2) {
+        const R = 6371; // Earth's radius in km
+        const dLat = (lat2 - lat1) * Math.PI / 180;
+        const dLon = (lon2 - lon1) * Math.PI / 180;
+        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+                  Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                  Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return parseFloat((R * c).toFixed(1));
+    }
+
     function formatDateDisplay(dateStr) {
         if (!dateStr) return "N/A";
         const parts = String(dateStr).split("T")[0].split("-");
@@ -228,11 +342,12 @@
         const name = currentUser.name || "Farmer";
         if (navUserName) navUserName.textContent = name.split(" ")[0];
         if (navUserAvatar) navUserAvatar.textContent = name.charAt(0).toUpperCase();
+        if (menuUserAvatar) menuUserAvatar.textContent = name.charAt(0).toUpperCase();
         if (menuUserFullName) menuUserFullName.textContent = name;
         if (menuUserEmail) menuUserEmail.textContent = currentUser.email || "";
         if (menuUserLocation) {
-            const loc = currentUser.selected_location || currentUser.farm_location || "Sullia, Dakshina Kannada";
-            menuUserLocation.textContent = `📍 ${loc}`;
+            const loc = currentUser.selected_location || currentUser.farm_location || "Sullia, Dakshina Kannada, Karnataka";
+            menuUserLocation.textContent = loc;
         }
     }
 
@@ -245,13 +360,28 @@
             const data = await AgriMachApi.request("/chat/unread-count", {
                 headers: farmerHeaders()
             });
-            if (data && typeof data.total_unread === "number" && data.total_unread > 0) {
+            const unread = (data && typeof data.total_unread === "number") ? data.total_unread : 0;
+            const notifDot = document.querySelector(".nav-notification-dot");
+            if (unread > 0) {
                 if (unreadMessagesBadge) {
-                    unreadMessagesBadge.textContent = data.total_unread;
+                    unreadMessagesBadge.textContent = unread;
                     unreadMessagesBadge.style.display = "inline-flex";
                 }
-            } else if (unreadMessagesBadge) {
-                unreadMessagesBadge.style.display = "none";
+                if (menuUnreadBadge) {
+                    menuUnreadBadge.textContent = unread;
+                    menuUnreadBadge.style.display = "inline-flex";
+                }
+                if (notifDot) {
+                    notifDot.style.display = "block";
+                    notifDot.classList.add("pulse-active");
+                }
+            } else {
+                if (unreadMessagesBadge) unreadMessagesBadge.style.display = "none";
+                if (menuUnreadBadge) menuUnreadBadge.style.display = "none";
+                if (notifDot) {
+                    notifDot.style.display = "none";
+                    notifDot.classList.remove("pulse-active");
+                }
             }
         } catch (e) {
             // Non-blocking
@@ -267,12 +397,14 @@
         const accepted = allBookings.filter(b => b.status === "accepted").length;
         const rejected = allBookings.filter(b => b.status === "rejected").length;
         const cancelled = allBookings.filter(b => b.status === "cancelled").length;
+        const completed = allBookings.filter(b => b.status === "completed").length;
 
         if (countAll) countAll.textContent = total;
         if (countPending) countPending.textContent = pending;
         if (countAccepted) countAccepted.textContent = accepted;
         if (countRejected) countRejected.textContent = rejected;
         if (countCancelled) countCancelled.textContent = cancelled;
+        if (countCompleted) countCompleted.textContent = completed;
     }
 
     /**
@@ -472,6 +604,7 @@
 
         const { icon: catIcon, label: catLabel } = getMachineryCategory(booking.machinery_type);
         const formattedDate = formatDateDisplay(booking.booking_date);
+        const dateRangeInfo = formatDateRangeCard(booking.booking_date, booking.booking_end_date);
         const startTime12 = formatTime12Hour(booking.start_time);
         const endTime12 = formatTime12Hour(booking.end_time);
         const timeDisplay = `${startTime12} – ${endTime12}`;
@@ -484,11 +617,16 @@
         const pendingBadgeLabel = i18n ? i18n.t("status.pending", "Pending") : "Pending";
         const rejectedBadgeLabel = i18n ? i18n.t("status.rejected", "Rejected") : "Rejected";
         const cancelledBadgeLabel = i18n ? i18n.t("status.cancelled", "Cancelled") : "Cancelled";
+        const completedBadgeLabel = i18n ? i18n.t("status.completed", "Completed") : "Completed";
 
         const noticeAcceptedText = i18n ? i18n.t("myBookings.noticeAccepted", "Booking successfully accepted. You can contact the owner directly for further details.") : "Booking successfully accepted. You can contact the owner directly for further details.";
         const noticePendingText = i18n ? i18n.t("myBookings.noticePending", "Your booking request is awaiting owner approval.") : "Your booking request is awaiting owner approval.";
         const noticeRejectedText = i18n ? i18n.t("myBookings.noticeRejected", "This booking request was declined by the owner.") : "This booking request was declined by the owner.";
         const noticeCancelledText = i18n ? i18n.t("myBookings.noticeCancelled", "This booking was cancelled.") : "This booking was cancelled.";
+        const noticeCompletedText = i18n ? i18n.t("myBookings.noticeCompleted", "This booking was completed successfully.") : "This booking was completed successfully.";
+
+        const images = getMachineryImages(booking);
+        const mainImage = images[0] || booking.image_url || null;
 
         const ownerLabel = i18n ? i18n.t("myBookings.owner", "Owner") : "Owner";
         const ownerContactLabel = i18n ? i18n.t("myBookings.ownerContact", "Owner Contact") : "Owner Contact";
@@ -544,6 +682,19 @@
                 <div class="card-status-notice notice-rejected">
                     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
                     <span>${noticeRejectedText}</span>
+                </div>
+            `;
+        } else if (booking.status === "completed") {
+            statusBadgeHtml = `
+                <span class="card-status-badge status-completed">
+                    <svg viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"></path></svg>
+                    ${completedBadgeLabel}
+                </span>
+            `;
+            statusNoticeHtml = `
+                <div class="card-status-notice notice-completed">
+                    <svg viewBox="0 0 24 24"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>
+                    <span>${noticeCompletedText}</span>
                 </div>
             `;
         } else {
@@ -669,12 +820,21 @@
             </div>
 
             <div class="card-machine-banner-wrap">
-                ${booking.image_url ? `
-                    <img src="${booking.image_url}" alt="${booking.machinery_name || catLabel}" class="card-machine-banner-img" loading="lazy">
+                ${mainImage ? `
+                    <img src="${mainImage}" alt="${booking.machinery_name || catLabel}" class="card-machine-banner-img" loading="lazy">
                 ` : `
                     <div class="card-machine-banner-placeholder" aria-hidden="true">${catIcon}</div>
                 `}
             </div>
+            ${images.length > 1 ? `
+                <div class="card-thumbs-strip" aria-label="Machinery photo thumbnails">
+                    ${images.slice(0, 4).map((img, idx) => `
+                        <button type="button" class="card-thumb-btn ${idx === 0 ? "active" : ""}" data-thumb-src="${img}" title="Photo ${idx + 1}" aria-label="View photo ${idx + 1}">
+                            <img src="${img}" alt="Thumbnail ${idx + 1}" class="card-thumb-img" loading="lazy">
+                        </button>
+                    `).join("")}
+                </div>
+            ` : ""}
 
             <div class="card-machine-header">
                 <h2 class="card-machine-title">${booking.machinery_name || "sprn"} • ${catLabel}</h2>
@@ -683,9 +843,16 @@
                     <span>${catLabel}</span>
                 </div>
                 <div class="card-pickup-location">
-                    <div class="pickup-label">
-                        <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
-                        <span>${pickupLocationLabel}</span>
+                    <div class="pickup-header-row">
+                        <div class="pickup-label">
+                            <svg viewBox="0 0 24 24"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>
+                            <span>${pickupLocationLabel}</span>
+                        </div>
+                        <button type="button" class="btn-pickup-route" data-route-booking-id="${booking.id}" title="View Pickup Location & Route" aria-label="View Pickup Location & Route">
+                            <svg viewBox="0 0 24 24" class="route-btn-icon"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
+                            <span>Route Map</span>
+                            <span class="route-pulse-beacon" aria-hidden="true"></span>
+                        </button>
                     </div>
                     <div class="pickup-address">${booking.location || "Mani - Mysore Road, Sulya taluk, Karnataka, India"}</div>
                 </div>
@@ -707,7 +874,7 @@
                         <svg class="detail-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>
                         <span>${bookingDateLabel}</span>
                     </div>
-                    <div class="detail-value">${formattedDate}</div>
+                    <div class="detail-value">${dateRangeInfo.rangeText} <span class="card-duration-chip">(${dateRangeInfo.durationText})</span></div>
                 </div>
 
                 <div class="card-detail-item">
@@ -729,6 +896,20 @@
 
             ${statusNoticeHtml}
         `;
+
+        // Thumbnail click switcher
+        const thumbBtns = card.querySelectorAll(".card-thumb-btn");
+        const bannerImg = card.querySelector(".card-machine-banner-img");
+        thumbBtns.forEach(btn => {
+            btn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                thumbBtns.forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+                if (bannerImg && btn.dataset.thumbSrc) {
+                    bannerImg.src = btn.dataset.thumbSrc;
+                }
+            });
+        });
 
         // Image fallback handler
         const imgEl = card.querySelector(".card-machine-img");
@@ -785,6 +966,15 @@
         }
 
         // Cancel button handler -> Opens confirmation dialog
+        // Pickup Route Button handler -> Opens Interactive Leaflet Map Modal
+        const routeBtn = card.querySelector(`[data-route-booking-id="${booking.id}"]`);
+        if (routeBtn) {
+            routeBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                openPickupRouteModal(booking);
+            });
+        }
+
         const cancelBtn = card.querySelector("[data-cancel-id]");
         if (cancelBtn) {
             cancelBtn.addEventListener("click", (e) => {
@@ -804,6 +994,7 @@
 
         const { icon: catIcon, label: catLabel } = getMachineryCategory(booking.machinery_type);
         const formattedDate = formatDateDisplay(booking.booking_date);
+        const dateRangeInfo = formatDateRangeCard(booking.booking_date, booking.booking_end_date);
         const startTime12 = formatTime12Hour(booking.start_time);
         const endTime12 = formatTime12Hour(booking.end_time);
         const rentalEstimate = formatRupees(booking.estimated_total);
@@ -852,18 +1043,51 @@
         const closeLabel = window.AgriMachI18n ? AgriMachI18n.t("common.close", "Close Details") : "Close Details";
 
         detailsModalContent.innerHTML = `
-            <div style="display:flex;gap:18px;align-items:flex-start;margin-bottom:18px;">
-                <div style="width:140px;height:100px;border-radius:12px;overflow:hidden;background:#eef3ec;flex-shrink:0;">
-                    ${booking.image_url ? `
-                        <img src="${booking.image_url}" alt="${booking.machinery_name || catLabel}" style="width:100%;height:100%;object-fit:cover;">
-                    ` : `
-                        <div style="width:100%;height:100%;display:grid;place-items:center;font-size:2rem;">${catIcon}</div>
-                    `}
+            ${(() => {
+                const modalImages = getMachineryImages(booking);
+                const modalMainImg = modalImages[0] || booking.image_url || null;
+                return `
+                    <div style="display:flex;gap:18px;align-items:flex-start;margin-bottom:14px;flex-wrap:wrap;">
+                        <div style="width:180px;height:120px;border-radius:14px;overflow:hidden;background:radial-gradient(circle at 50% 45%, #0d422d 0%, #06281b 70%, #03170f 100%);border:1px solid rgba(5,150,105,0.3);flex-shrink:0;display:flex;align-items:center;justify-content:center;box-shadow:inset 0 2px 10px rgba(0,0,0,0.4);">
+                            ${modalMainImg ? `
+                                <img id="modalMainImage" src="${modalMainImg}" alt="${booking.machinery_name || catLabel}" style="width:100%;height:100%;object-fit:contain;padding:6px;transition:all 0.3s ease;">
+                            ` : `
+                                <div style="width:100%;height:100%;display:grid;place-items:center;font-size:2.4rem;">${catIcon}</div>
+                            `}
+                        </div>
+                        <div style="flex:1;min-width:200px;">
+                            <span class="card-category-pill">${catLabel}</span>
+                            <h3 style="margin:6px 0 4px;font-size:1.4rem;color:#0f172a;font-weight:800;">${booking.machinery_name || "Machinery"}</h3>
+                            <p style="margin:0 0 10px;color:#64748b;font-size:0.9rem;">${bIdLabel}: <strong>#BK${booking.id}</strong></p>
+                            ${modalImages.length > 1 ? `
+                                <div class="card-thumbs-strip" style="margin-top:4px;">
+                                    ${modalImages.map((img, idx) => `
+                                        <button type="button" class="card-thumb-btn ${idx === 0 ? "active" : ""}" data-modal-thumb="${img}" title="Photo ${idx + 1}" style="width:48px;height:36px;">
+                                            <img src="${img}" alt="Thumb ${idx + 1}" class="card-thumb-img">
+                                        </button>
+                                    `).join("")}
+                                </div>
+                            ` : ""}
+                        </div>
+                    </div>
+                `;
+            })()}
+
+            <!-- Booking Status Timeline -->
+            <div class="booking-status-timeline">
+                <div class="timeline-step is-completed">
+                    <div class="timeline-dot">✓</div>
+                    <span class="timeline-label">Requested</span>
                 </div>
-                <div>
-                    <span class="card-category-pill">${catLabel}</span>
-                    <h3 style="margin:6px 0 4px;font-size:1.3rem;color:#0f172a;">${booking.machinery_name || "Machinery"}</h3>
-                    <p style="margin:0;color:#64748b;font-size:0.88rem;">${bIdLabel}: <strong>#BK${booking.id}</strong></p>
+                <div class="timeline-line ${booking.status !== 'pending' ? 'is-completed' : ''}"></div>
+                <div class="timeline-step ${booking.status === 'accepted' || booking.status === 'completed' ? 'is-completed' : (booking.status === 'rejected' ? 'is-rejected' : (booking.status === 'cancelled' ? 'is-cancelled' : 'is-current'))}">
+                    <div class="timeline-dot">${booking.status === 'rejected' || booking.status === 'cancelled' ? '✕' : (booking.status === 'pending' ? '2' : '✓')}</div>
+                    <span class="timeline-label">${booking.status === 'rejected' ? 'Declined' : (booking.status === 'cancelled' ? 'Cancelled' : (booking.status === 'pending' ? 'Pending' : 'Accepted'))}</span>
+                </div>
+                <div class="timeline-line ${booking.status === 'completed' ? 'is-completed' : ''}"></div>
+                <div class="timeline-step ${booking.status === 'completed' ? 'is-completed' : ''}">
+                    <div class="timeline-dot">${booking.status === 'completed' ? '✓' : '3'}</div>
+                    <span class="timeline-label">Completed</span>
                 </div>
             </div>
 
@@ -874,15 +1098,23 @@
                 </div>
                 <div class="details-spec-item">
                     <strong>${bDateLabel}</strong>
-                    <span>${formattedDate}</span>
+                    <span>${dateRangeInfo.rangeText}</span>
+                </div>
+                <div class="details-spec-item">
+                    <strong>Duration</strong>
+                    <span>${dateRangeInfo.durationText} (${calculateInclusiveDays(booking.booking_date, booking.booking_end_date)} days)</span>
                 </div>
                 <div class="details-spec-item">
                     <strong>${timeLabel}</strong>
                     <span>${startTime12} – ${endTime12}</span>
                 </div>
                 <div class="details-spec-item">
+                    <strong>Daily Rental Rate</strong>
+                    <span>${formatRupees(booking.rental_rate || booking.price)} (${booking.rental_unit || booking.price_unit || "day"}-rate)</span>
+                </div>
+                <div class="details-spec-item">
                     <strong>${rentalLabel}</strong>
-                    <span>${rentalEstimate} (${booking.rental_unit || booking.price_unit || "day"}-rate)</span>
+                    <span>${rentalEstimate}</span>
                 </div>
                 <div class="details-spec-item">
                     <strong>${ownerLabel}</strong>
@@ -893,8 +1125,17 @@
                     <span>${phoneDisplay}</span>
                 </div>
                 <div class="details-spec-item" style="grid-column: 1 / -1;">
-                    <strong>${pickupLabel}</strong>
-                    <span>📍 ${booking.location || "Recorded with owner"}</span>
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+                        <div>
+                            <strong>${pickupLabel}</strong>
+                            <div>📍 ${booking.location || "Recorded with owner"}</div>
+                        </div>
+                        <button type="button" class="btn-pickup-route" id="modalRouteBtn" title="View Pickup Location & Route">
+                            <svg viewBox="0 0 24 24" class="route-btn-icon"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
+                            <span>View Route Map</span>
+                            <span class="route-pulse-beacon" aria-hidden="true"></span>
+                        </button>
+                    </div>
                 </div>
             </div>
 
@@ -917,6 +1158,24 @@
             </div>
         `;
 
+        // Modal thumbnail click switcher
+        const modalThumbBtns = detailsModalContent.querySelectorAll("[data-modal-thumb]");
+        const modalMainImgEl = detailsModalContent.querySelector("#modalMainImage");
+        modalThumbBtns.forEach(btn => {
+            btn.addEventListener("click", () => {
+                modalThumbBtns.forEach(b => b.classList.remove("active"));
+                btn.classList.add("active");
+                if (modalMainImgEl && btn.dataset.modalThumb) {
+                    modalMainImgEl.src = btn.dataset.modalThumb;
+                }
+            });
+        });
+
+        detailsModalContent.querySelector("#modalRouteBtn")?.addEventListener("click", () => {
+            detailsModal.close();
+            openPickupRouteModal(booking);
+        });
+
         detailsModalContent.querySelector("#modalCloseBtn")?.addEventListener("click", () => {
             detailsModal.close();
         });
@@ -936,6 +1195,267 @@
     /**
      * Open Farmer-Owner Messenger on the full messages.html page
      */
+    
+    // Leaflet Routing & Map State
+    let pickupMap = null;
+    let currentRouteLayer = null;
+    let currentRouteDecoLayer = null;
+    let currentFarmerMarker = null;
+    let currentPickupMarker = null;
+    let activeModalBooking = null;
+    let userCustomGPS = null;
+
+    /**
+     * Open interactive pickup route modal and compute real single road route via OSRM
+     */
+    async function openPickupRouteModal(booking) {
+        if (!routeModal) return;
+        activeModalBooking = booking;
+
+        // 1. Resolve Farmer Starting Coordinates
+        let startLat = 12.5615;
+        let startLng = 75.3872;
+        let startName = "Your Confirmed Location";
+
+        if (userCustomGPS) {
+            startLat = userCustomGPS.lat;
+            startLng = userCustomGPS.lng;
+            startName = userCustomGPS.name || "Current GPS Location";
+        } else if (currentUser) {
+            const rawLat = parseFloat(currentUser.selected_latitude ?? currentUser.farm_latitude);
+            const rawLng = parseFloat(currentUser.selected_longitude ?? currentUser.farm_longitude);
+            if (!isNaN(rawLat) && !isNaN(rawLng)) {
+                startLat = rawLat;
+                startLng = rawLng;
+            }
+            startName = currentUser.selected_location || currentUser.farm_location || "Confirmed Farm Location";
+        }
+
+        // 2. Resolve Machinery Destination Coordinates
+        let destLat = parseFloat(booking.pickup_latitude ?? booking.latitude);
+        let destLng = parseFloat(booking.pickup_longitude ?? booking.longitude);
+        const destName = booking.pickup_location || booking.location || (booking.machinery_name ? `${booking.machinery_name} Location` : "Machinery Pickup");
+
+        if (isNaN(destLat) || isNaN(destLng)) {
+            // Default offset near Sullia if not geocoded
+            destLat = 12.5682;
+            destLng = 75.3951;
+        }
+
+        // 3. Update summary text
+        if (routeStartLabel) routeStartLabel.textContent = startName.split(",")[0] || "Your Location";
+        if (routeDestLabel) routeDestLabel.textContent = (booking.machinery_name || "Equipment").slice(0, 18);
+        if (routeDistanceVal) routeDistanceVal.textContent = "-- km";
+        if (routeDurationVal) routeDurationVal.textContent = "-- mins";
+        if (routeStatusText) routeStatusText.textContent = "Calculating Optimal Road Route...";
+        if (routeStatusBadge) {
+            routeStatusBadge.style.background = "#dcfce7";
+            routeStatusBadge.style.color = "#065f46";
+        }
+
+        // 4. Update External Google Maps Link
+        if (openGoogleMapsBtn) {
+            openGoogleMapsBtn.href = `https://www.google.com/maps/dir/?api=1&origin=${startLat},${startLng}&destination=${destLat},${destLng}&travelmode=driving`;
+        }
+
+        // 5. Open Dialog
+        if (typeof routeModal.showModal === "function") {
+            routeModal.showModal();
+        } else {
+            routeModal.setAttribute("open", "");
+        }
+
+        // 6. Initialize / Render Leaflet Map
+        if (typeof window.L === "undefined") {
+            if (routeStatusText) routeStatusText.textContent = "Map library loading...";
+            return;
+        }
+
+        if (!pickupMap) {
+            pickupMap = L.map("pickupRouteMap", {
+                zoomControl: true,
+                attributionControl: true
+            }).setView([destLat, destLng], 13);
+
+            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+                maxZoom: 19,
+                attribution: '&copy; <a href="https://openstreetmap.org/copyright" target="_blank">OpenStreetMap</a>'
+            }).addTo(pickupMap);
+        }
+
+        // Clear previous layers
+        if (currentRouteLayer) {
+            pickupMap.removeLayer(currentRouteLayer);
+            currentRouteLayer = null;
+        }
+        if (currentRouteDecoLayer) {
+            pickupMap.removeLayer(currentRouteDecoLayer);
+            currentRouteDecoLayer = null;
+        }
+        if (currentFarmerMarker) {
+            pickupMap.removeLayer(currentFarmerMarker);
+            currentFarmerMarker = null;
+        }
+        if (currentPickupMarker) {
+            pickupMap.removeLayer(currentPickupMarker);
+            currentPickupMarker = null;
+        }
+
+        // Custom Farmer Marker
+        const farmerIcon = L.divIcon({
+            className: "farmer-pin-marker",
+            html: `<div class="farmer-marker-inner" title="${startName}">🏡</div>`,
+            iconSize: [28, 28],
+            iconAnchor: [14, 14]
+        });
+        currentFarmerMarker = L.marker([startLat, startLng], { icon: farmerIcon })
+            .addTo(pickupMap)
+            .bindPopup(`<strong>Your Starting Location</strong><br>${startName}`);
+
+        // Custom Machinery Pickup Marker
+        const { icon: catIcon } = getMachineryCategory(booking.machinery_type);
+        const pickupIcon = L.divIcon({
+            className: "pickup-pin-marker",
+            html: `<div class="pickup-marker-inner" title="${destName}">${catIcon || "🚜"}</div>`,
+            iconSize: [34, 34],
+            iconAnchor: [17, 17]
+        });
+        currentPickupMarker = L.marker([destLat, destLng], { icon: pickupIcon })
+            .addTo(pickupMap)
+            .bindPopup(`<strong>${booking.machinery_name || "Machinery"}</strong><br>${destName}`);
+
+        // Ensure Leaflet resizes properly inside modal
+        setTimeout(() => {
+            if (pickupMap) pickupMap.invalidateSize();
+        }, 150);
+
+        // 7. Fetch Single Recommended Route via OSRM
+        if (routeMapLoading) routeMapLoading.style.display = "flex";
+
+        try {
+            const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${startLng},${startLat};${destLng},${destLat}?overview=full&geometries=geojson`;
+            const response = await fetch(osrmUrl);
+            if (!response.ok) throw new Error("Routing service returned status " + response.status);
+            const data = await response.json();
+
+            if (!data.routes || !data.routes.length) {
+                throw new Error("No road route available between coordinates");
+            }
+
+            const route = data.routes[0];
+            const roadDistKm = (route.distance / 1000).toFixed(1);
+            const roadDurMins = Math.max(1, Math.round(route.duration / 60));
+
+            // Update stats
+            if (routeDistanceVal) routeDistanceVal.textContent = `${roadDistKm} km`;
+            if (routeDurationVal) routeDurationVal.textContent = `${roadDurMins} mins`;
+            if (routeStatusText) routeStatusText.textContent = "Optimal Road Route";
+
+            // Leaflet LatLngs
+            const routeLatLngs = route.geometry.coordinates.map(pt => [pt[1], pt[0]]);
+
+            // Draw single emerald road route
+            currentRouteLayer = L.polyline(routeLatLngs, {
+                color: "#059669",
+                weight: 6,
+                opacity: 0.92,
+                lineCap: "round",
+                lineJoin: "round"
+            }).addTo(pickupMap);
+
+            currentRouteDecoLayer = L.polyline(routeLatLngs, {
+                color: "#6ee7b7",
+                weight: 2,
+                opacity: 0.85,
+                dashArray: "6, 10",
+                lineCap: "round",
+                lineJoin: "round"
+            }).addTo(pickupMap);
+
+            // Fit bounds to road route
+            pickupMap.fitBounds(currentRouteLayer.getBounds(), { padding: [50, 50] });
+
+        } catch (routeErr) {
+            console.warn("OSRM routing unavailable, using direct fallback:", routeErr.message);
+            const directDistKm = calculateHaversineKm(startLat, startLng, destLat, destLng);
+            const estDriveMins = Math.max(1, Math.round(directDistKm * 2.2));
+
+            if (routeDistanceVal) routeDistanceVal.textContent = `~${directDistKm} km (Direct)`;
+            if (routeDurationVal) routeDurationVal.textContent = `~${estDriveMins} mins`;
+            if (routeStatusText) routeStatusText.textContent = "Direct path (Road router offline)";
+            if (routeStatusBadge) {
+                routeStatusBadge.style.background = "#fef3c7";
+                routeStatusBadge.style.color = "#92400e";
+            }
+
+            const fallbackBounds = L.latLngBounds([[startLat, startLng], [destLat, destLng]]);
+            pickupMap.fitBounds(fallbackBounds, { padding: [60, 60] });
+        } finally {
+            if (routeMapLoading) routeMapLoading.style.display = "none";
+            currentPickupMarker.openPopup();
+        }
+    }
+
+    function closePickupRouteModal() {
+        if (!routeModal) return;
+        activeModalBooking = null;
+        if (typeof routeModal.close === "function") {
+            routeModal.close();
+        } else {
+            routeModal.removeAttribute("open");
+        }
+    }
+
+    function handleUseCurrentGPS() {
+        if (!navigator.geolocation) {
+            showToast("Geolocation is not supported by your browser.");
+            return;
+        }
+
+        if (useCurrentLocationBtn) {
+            useCurrentLocationBtn.disabled = true;
+            useCurrentLocationBtn.innerHTML = `
+                <div class="route-spinner" style="width:14px;height:14px;border-width:2px;"></div>
+                <span>Detecting GPS...</span>
+            `;
+        }
+
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                userCustomGPS = {
+                    lat: pos.coords.latitude,
+                    lng: pos.coords.longitude,
+                    name: "Current GPS Location"
+                };
+
+                if (useCurrentLocationBtn) {
+                    useCurrentLocationBtn.disabled = false;
+                    useCurrentLocationBtn.innerHTML = `
+                        <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:#059669;fill:none;stroke-width:2.2;"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path></svg>
+                        <span>GPS Active ✓</span>
+                    `;
+                }
+
+                showToast("GPS location confirmed. Recalculating route...");
+                if (activeModalBooking) {
+                    openPickupRouteModal(activeModalBooking);
+                }
+            },
+            (err) => {
+                console.warn("GPS error:", err.message);
+                if (useCurrentLocationBtn) {
+                    useCurrentLocationBtn.disabled = false;
+                    useCurrentLocationBtn.innerHTML = `
+                        <svg viewBox="0 0 24 24" style="width:16px;height:16px;stroke:#059669;fill:none;stroke-width:2.2;"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path></svg>
+                        <span>Use My Current GPS</span>
+                    `;
+                }
+                showToast("GPS permission denied or unavailable. Using saved location.", 3500);
+            },
+            { timeout: 10000, enableHighAccuracy: true }
+        );
+    }
+
     function openFarmerConversation(booking) {
         if (!booking) {
             window.location.href = "messages.html";
@@ -1150,6 +1670,23 @@
             detailsModalClose.addEventListener("click", () => detailsModal.close());
         }
 
+        // Interactive Route Map Modal Actions
+        if (routeModalCloseBtn) {
+            routeModalCloseBtn.addEventListener("click", closePickupRouteModal);
+        }
+        if (routeCloseFooterBtn) {
+            routeCloseFooterBtn.addEventListener("click", closePickupRouteModal);
+        }
+        if (useCurrentLocationBtn) {
+            useCurrentLocationBtn.addEventListener("click", handleUseCurrentGPS);
+        }
+        if (routeModal) {
+            routeModal.addEventListener("cancel", (e) => {
+                e.preventDefault();
+                closePickupRouteModal();
+            });
+        }
+
         // Messages Nav Link
         if (navMessagesLink) {
             navMessagesLink.addEventListener("click", () => {
@@ -1180,6 +1717,28 @@
         }
 
         // Logout Button
+        // Notifications button click handler
+        if (navNotificationsBtn) {
+            navNotificationsBtn.addEventListener("click", () => {
+                const count = parseInt(unreadMessagesBadge?.textContent || "0", 10);
+                if (count > 0) {
+                    window.location.href = "messages.html";
+                } else {
+                    showToast("No unread messages or notifications.");
+                }
+            });
+        }
+
+        // Close dropdown on Escape key
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape") {
+                if (navUserMenu && !navUserMenu.hasAttribute("hidden")) {
+                    navUserMenu.setAttribute("hidden", "");
+                    navUserMenuBtn?.setAttribute("aria-expanded", "false");
+                }
+            }
+        });
+
         if (logoutBtn) {
             logoutBtn.addEventListener("click", () => {
                 localStorage.removeItem("token");

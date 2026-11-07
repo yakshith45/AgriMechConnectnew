@@ -22,8 +22,8 @@
         <section class="admin-login-card" aria-labelledby="adminLoginTitle">
             <div class="admin-login-mark" aria-hidden="true">✦</div>
             <p class="admin-eyebrow" data-i18n="admin.console">SECURE ADMIN PORTAL</p>
-            <h1 id="adminLoginTitle">Administrator sign in</h1>
-            <p class="admin-login-intro">This private page is for authorized administrators.</p>
+            <h1 id="adminLoginTitle" data-i18n="admin.signIn">Administrator sign in</h1>
+            <p class="admin-login-intro" data-i18n="admin.privateSubtitle">This private page is for authorized administrators.</p>
             <form id="adminLoginForm">
                 <label class="admin-field">
                     <span data-i18n="auth.email">Email address</span>
@@ -36,9 +36,9 @@
                 <p id="adminLoginMessage" class="admin-message" role="status" aria-live="polite"></p>
                 <button id="adminLoginSubmit" class="admin-button admin-button-primary admin-button-wide" type="submit"><span data-i18n="auth.loginBtn">Sign in securely</span></button>
             </form>
-            <a class="admin-back-link" href="index.html">← Back to AgriMachConnect</a>
+            <a class="admin-back-link" href="index.html" data-i18n="admin.backHome">← Back to AgriMachConnect</a>
         </section>
-        <p class="admin-login-footnote">Administrator actions are authenticated and audited.</p>
+        <p class="admin-login-footnote" data-i18n="admin.auditedNotice">Administrator actions are authenticated and audited.</p>
     </main>
     <script src="translations.js"></script>
     <script src="i18n.js"></script>

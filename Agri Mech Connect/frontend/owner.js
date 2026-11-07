@@ -1557,3 +1557,20 @@ window.addEventListener("beforeunload", () => window.clearInterval(ownerListings
 window.addEventListener("languageChanged", () => {
     if (typeof loadListings === "function") loadListings();
 });
+
+// Refresh pickup location address on language change
+window.addEventListener("languageChanged", async (e) => {
+    const newLang = e.detail?.language || "en";
+    const lat = parseFloat(pickupLatitudeInput?.value);
+    const lng = parseFloat(pickupLongitudeInput?.value);
+    if (Number.isFinite(lat) && Number.isFinite(lng) && window.AGRIMACHCONNECT_MAP_CONFIG?.reverseGeocodeLocalized) {
+        try {
+            const geo = await window.AGRIMACHCONNECT_MAP_CONFIG.reverseGeocodeLocalized(lat, lng, newLang);
+            if (geo && geo.displayName) {
+                setPickupCoordinates(lat, lng, { address: geo.displayName });
+            }
+        } catch (err) {
+            console.warn("Owner pickup location refresh error:", err);
+        }
+    }
+});

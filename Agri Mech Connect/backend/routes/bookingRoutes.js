@@ -162,23 +162,26 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
         }
 
         const overlap = await client.query(
-            `SELECT id
+            `SELECT id, status, booking_date::TEXT, COALESCE(booking_end_date, booking_date)::TEXT AS booking_end_date
              FROM bookings
              WHERE machinery_id = $1
                AND booking_date <= $3::DATE
                AND COALESCE(booking_end_date, booking_date) >= $2::DATE
-               AND status IN ('pending', 'accepted')
-               AND start_time < $5::TIME
-               AND end_time > $4::TIME
+               AND (
+                 status = 'accepted'
+                 OR (status = 'pending' AND start_time < $5::TIME AND end_time > $4::TIME)
+               )
              LIMIT 1`,
             [machineryId, bookingDate, bookingEndDate, startTime, endTime]
         );
         if (overlap.rows.length) {
             await client.query("ROLLBACK");
             transactionOpen = false;
-            return res.status(409).json({
-                message: "This machinery has a pending or accepted booking that overlaps this date range and time. Choose another date or time."
-            });
+            const conflict = overlap.rows[0];
+            const msg = conflict.status === 'accepted'
+                ? `This machinery is already confirmed booked from ${conflict.booking_date} to ${conflict.booking_end_date}. Confirmed bookings cannot be double-booked.`
+                : "This machinery has a pending booking that overlaps this date range and time. Choose another date or time.";
+            return res.status(409).json({ message: msg });
         }
 
         const calculatedTotal = rentalEstimate(startTime, endTime, listing.price, listing.price_unit || "day", bookingDate, bookingEndDate);
@@ -234,12 +237,17 @@ router.get("/farmer", authenticateToken, requireRole("farmer"), async (req, res)
                     COALESCE(b.booking_end_date, b.booking_date)::TEXT AS booking_end_date,
                     b.start_time::TEXT AS start_time,
                     b.end_time::TEXT AS end_time,
-                    b.rental_rate, b.rental_unit, b.estimated_total,
+                    COALESCE(b.rental_rate, m.price)::NUMERIC AS rental_rate,
+                    COALESCE(b.rental_unit, m.price_unit, 'day') AS rental_unit,
+                    COALESCE(b.estimated_total, m.price)::NUMERIC AS estimated_total,
                     b.status, b.created_at,
                     (b.created_at + INTERVAL '6 hours') AS cancellation_deadline,
                     (b.created_at > NOW() - INTERVAL '6 hours') AS cancellation_allowed,
                     m.name AS machinery_name, m.type AS machinery_type,
-                    m.location, m.price, m.price_unit, m.image_url, m.specifications,
+                    m.location, m.location AS pickup_location,
+                    m.latitude AS pickup_latitude, m.longitude AS pickup_longitude,
+                    m.latitude, m.longitude,
+                    m.price, m.price_unit, m.image_url, m.specifications,
                     u.name AS owner_name,
                     CASE WHEN b.status = 'accepted' THEN u.phone ELSE NULL END AS owner_phone,
                     (SELECT c.id FROM conversations c WHERE c.farmer_id = b.farmer_id AND c.machinery_id = b.machinery_id LIMIT 1) AS conversation_id
@@ -265,14 +273,20 @@ router.get("/owner", authenticateToken, requireRole("owner"), async (req, res) =
                     COALESCE(b.booking_end_date, b.booking_date)::TEXT AS booking_end_date,
                     b.start_time::TEXT AS start_time,
                     b.end_time::TEXT AS end_time,
-                    b.rental_rate, b.rental_unit, b.estimated_total,
+                    COALESCE(b.rental_rate, m.price)::NUMERIC AS rental_rate,
+                    COALESCE(b.rental_unit, m.price_unit, 'day') AS rental_unit,
+                    COALESCE(b.estimated_total, m.price)::NUMERIC AS estimated_total,
                     b.status, b.created_at,
                     m.name AS machinery_name, m.type AS machinery_type,
-                    m.location, m.price, m.price_unit, m.image_url, m.specifications,
+                    m.location, m.location AS pickup_location,
+                    m.latitude AS pickup_latitude, m.longitude AS pickup_longitude,
+                    m.latitude, m.longitude,
+                    m.price, m.price_unit, m.image_url, m.specifications,
                     u.name AS farmer_name, u.phone AS farmer_phone, u.email AS farmer_email,
                     COALESCE(u.selected_location, u.farm_location) AS farmer_location,
                     COALESCE(u.selected_latitude, u.farm_latitude) AS farmer_latitude,
-                    COALESCE(u.selected_longitude, u.farm_longitude) AS farmer_longitude
+                    COALESCE(u.selected_longitude, u.farm_longitude) AS farmer_longitude,
+                    (SELECT c.id FROM conversations c WHERE c.farmer_id = b.farmer_id AND c.machinery_id = b.machinery_id LIMIT 1) AS conversation_id
              FROM bookings b
              JOIN machinery m ON b.machinery_id = m.id
              JOIN users u ON b.farmer_id = u.id
@@ -398,23 +412,21 @@ router.put("/:id/status", authenticateToken, async (req, res) => {
 
         if (isOwner && status === "accepted") {
             const conflict = await client.query(
-                `SELECT id
+                `SELECT id, booking_date::TEXT, COALESCE(booking_end_date, booking_date)::TEXT AS booking_end_date
                  FROM bookings
                  WHERE machinery_id = $1
                    AND id <> $2
                    AND booking_date <= $4::DATE
                    AND COALESCE(booking_end_date, booking_date) >= $3::DATE
                    AND status = 'accepted'
-                   AND start_time < $6::TIME
-                   AND end_time > $5::TIME
                  LIMIT 1`,
-                [booking.machinery_id, booking.id, booking.booking_date, booking.booking_end_date, booking.start_time, booking.end_time]
+                [booking.machinery_id, booking.id, booking.booking_date, booking.booking_end_date]
             );
             if (conflict.rows.length) {
                 await client.query("ROLLBACK");
                 transactionOpen = false;
                 return res.status(409).json({
-                    message: "Another booking for this machinery has already been accepted for an overlapping date and time."
+                    message: "Another booking for this machinery has already been accepted for an overlapping date range."
                 });
             }
         }

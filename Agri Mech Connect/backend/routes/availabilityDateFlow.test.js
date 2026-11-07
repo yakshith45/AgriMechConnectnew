@@ -253,8 +253,8 @@ test("Availability Date Flow Suite", async t => {
                 latitude: 12.561,
                 longitude: 75.387,
                 availability: true,
-                availability_start_date: "2026-10-31",
-                availability_end_date: "2026-11-01",
+                availability_start_date: "2026-11-10",
+                availability_end_date: "2026-11-12",
                 availability_start_time: "08:00",
                 availability_end_time: "18:00"
             })
@@ -262,8 +262,8 @@ test("Availability Date Flow Suite", async t => {
         assert.equal(response.status, 201);
         const data = await response.json();
         machine1Id = data.machinery.id;
-        assert.equal(data.machinery.availability_start_date, "2026-10-31");
-        assert.equal(data.machinery.availability_end_date, "2026-11-01");
+        assert.equal(data.machinery.availability_start_date, "2026-11-10");
+        assert.equal(data.machinery.availability_end_date, "2026-11-12");
     });
 
     await t.test("Case 2: Owner publishes listing 2 (1 Nov - 5 Nov 2026)", async () => {
@@ -285,8 +285,8 @@ test("Availability Date Flow Suite", async t => {
                 latitude: 12.561,
                 longitude: 75.387,
                 availability: true,
-                availability_start_date: "2026-11-01",
-                availability_end_date: "2026-11-05",
+                availability_start_date: "2026-11-12",
+                availability_end_date: "2026-11-16",
                 availability_start_time: "07:00",
                 availability_end_time: "19:00"
             })
@@ -294,12 +294,12 @@ test("Availability Date Flow Suite", async t => {
         assert.equal(response.status, 201);
         const data = await response.json();
         machine2Id = data.machinery.id;
-        assert.equal(data.machinery.availability_start_date, "2026-11-01");
-        assert.equal(data.machinery.availability_end_date, "2026-11-05");
+        assert.equal(data.machinery.availability_start_date, "2026-11-12");
+        assert.equal(data.machinery.availability_end_date, "2026-11-16");
     });
 
     await t.test("Case 3: Farmer searches on 31 October 2026 - Listing 1 returned, Listing 2 NOT returned", async () => {
-        const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=2026-10-31`, {
+        const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=2026-11-10`, {
             headers: { Authorization: `Bearer ${farmerToken}` }
         });
         assert.equal(response.status, 200);
@@ -310,7 +310,7 @@ test("Availability Date Flow Suite", async t => {
     });
 
     await t.test("Case 4: Farmer searches on 1 November 2026 - Both listings returned", async () => {
-        const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=2026-11-01`, {
+        const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=2026-11-12`, {
             headers: { Authorization: `Bearer ${farmerToken}` }
         });
         assert.equal(response.status, 200);
@@ -321,7 +321,7 @@ test("Availability Date Flow Suite", async t => {
     });
 
     await t.test("Case 5: Farmer searches on 2 November 2026 - Listing 1 NOT returned, Listing 2 returned", async () => {
-        const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=2026-11-02`, {
+        const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=2026-11-13`, {
             headers: { Authorization: `Bearer ${farmerToken}` }
         });
         assert.equal(response.status, 200);
@@ -332,7 +332,7 @@ test("Availability Date Flow Suite", async t => {
     });
 
     await t.test("Case 6: Farmer searches on 5 November 2026 - Listing 2 returned", async () => {
-        const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=2026-11-05`, {
+        const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=2026-11-16`, {
             headers: { Authorization: `Bearer ${farmerToken}` }
         });
         assert.equal(response.status, 200);
@@ -342,7 +342,7 @@ test("Availability Date Flow Suite", async t => {
     });
 
     await t.test("Case 7: Farmer searches on 6 November 2026 - Neither listing returned", async () => {
-        const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=2026-11-06`, {
+        const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=2026-11-17`, {
             headers: { Authorization: `Bearer ${farmerToken}` }
         });
         assert.equal(response.status, 200);
@@ -361,7 +361,7 @@ test("Availability Date Flow Suite", async t => {
             },
             body: JSON.stringify({
                 machinery_id: machine1Id,
-                booking_date: "2026-11-02",
+                booking_date: "2026-11-13",
                 start_time: "09:00",
                 end_time: "17:00"
             })
@@ -380,7 +380,7 @@ test("Availability Date Flow Suite", async t => {
             },
             body: JSON.stringify({
                 machinery_id: machine1Id,
-                booking_date: "2026-11-01",
+                booking_date: "2026-11-12",
                 start_time: "09:00",
                 end_time: "17:00"
             })
@@ -388,6 +388,6 @@ test("Availability Date Flow Suite", async t => {
         assert.equal(response.status, 201);
         const body = await response.json();
         assert.equal(body.booking.status, "pending");
-        assert.equal(body.booking.booking_date, "2026-11-01");
+        assert.equal(body.booking.booking_date, "2026-11-12");
     });
 });

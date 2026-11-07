@@ -19,6 +19,17 @@
     /**
      * Dynamically ensure Noto Sans Kannada font stylesheet is loaded
      */
+    function ensureHindiFontLoaded() {
+        if (typeof document === "undefined" || !document.head) return;
+        if (!document.querySelector("link[data-font='noto-sans-devanagari']")) {
+            const link = document.createElement("link");
+            link.rel = "stylesheet";
+            link.dataset.font = "noto-sans-devanagari";
+            link.href = "https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&display=swap";
+            document.head.appendChild(link);
+        }
+    }
+
     function ensureKannadaFontLoaded() {
         if (typeof document === "undefined" || !document.head) return;
         if (!document.querySelector("link[data-font='noto-sans-kannada']")) {
@@ -52,6 +63,8 @@
         }
         if (lang === "kn") {
             ensureKannadaFontLoaded();
+        } else if (lang === "hi") {
+            ensureHindiFontLoaded();
         }
     }
 
@@ -107,7 +120,7 @@
      * Translate key or phrase into the current language
      */
     function t(key, fallback = "", params = {}) {
-        if (!key) return fallback || "";
+        if (!key || key === "status." || key === "categories." || key === "units.") return fallback || "";
 
         const dict = window.AgriMachTranslations?.[currentLang] || {};
         const enDict = window.AgriMachTranslations?.en || {};
@@ -245,6 +258,36 @@
                 el.value = t(key, el.value);
             }
         });
+
+        // 6. Automatic phrase translation for plain UI elements without data-i18n
+        if (currentLang !== "en" || root.querySelector("[data-i18n-orig]")) {
+            const candidateElements = root.querySelectorAll("p, h1, h2, h3, h4, h5, h6, span, label, button, a, option, strong, small");
+            candidateElements.forEach(el => {
+                if (el.hasAttribute("data-i18n") || el.hasAttribute("data-no-i18n")) return;
+                if (el.closest(".user-content, .message-bubble, .booking-id, .machinery-name-raw, input, textarea")) return;
+                if (el.children.length > 0) return;
+
+                const orig = el.getAttribute("data-i18n-orig");
+                const currentText = (orig || el.textContent || "").trim();
+                if (!currentText || currentText.length < 2) return;
+
+                if (currentLang === "en") {
+                    if (orig) {
+                        el.textContent = orig;
+                        el.removeAttribute("data-i18n-orig");
+                    }
+                } else {
+                    const phraseMap = window.AgriMachPhraseMaps?.[currentLang];
+                    if (phraseMap) {
+                        const translated = phraseMap.get(currentText) || phraseMap.get(currentText.toLowerCase());
+                        if (translated && translated !== currentText) {
+                            if (!orig) el.setAttribute("data-i18n-orig", currentText);
+                            el.textContent = translated;
+                        }
+                    }
+                }
+            });
+        }
     }
 
     function replaceFirstTextNode(el, newText) {
@@ -278,22 +321,19 @@
             <div class="lang-dropdown-menu" role="menu" aria-label="Select Language">
                 <button type="button" class="lang-option ${currentLang === "en" ? "is-active" : ""}" data-lang="en" role="menuitem">
                     <span class="lang-option-content">
-                        <span class="lang-opt-flag" aria-hidden="true">🇬🇧</span>
-                        <span class="lang-opt-name">English</span>
+                        <span class="lang-opt-flag lang-text-badge" aria-hidden="true">EN</span><span class="lang-opt-name">English</span>
                     </span>
                     <span class="lang-check" aria-hidden="true">✓</span>
                 </button>
                 <button type="button" class="lang-option ${currentLang === "kn" ? "is-active" : ""}" data-lang="kn" role="menuitem">
                     <span class="lang-option-content">
-                        <span class="lang-opt-flag lang-text-badge" aria-hidden="true">ಕನ್ನಡ</span>
-                        <span class="lang-opt-name">Kannada</span>
+                        <span class="lang-opt-flag lang-text-badge" aria-hidden="true">ಕ</span><span class="lang-opt-name">ಕನ್ನಡ</span>
                     </span>
                     <span class="lang-check" aria-hidden="true">✓</span>
                 </button>
                 <button type="button" class="lang-option ${currentLang === "hi" ? "is-active" : ""}" data-lang="hi" role="menuitem">
                     <span class="lang-option-content">
-                        <span class="lang-opt-flag lang-text-badge" aria-hidden="true">हिन्दी</span>
-                        <span class="lang-opt-name">Hindi</span>
+                        <span class="lang-opt-flag lang-text-badge" aria-hidden="true">हि</span><span class="lang-opt-name">हिन्दी</span>
                     </span>
                     <span class="lang-check" aria-hidden="true">✓</span>
                 </button>
@@ -390,10 +430,10 @@
         }
 
         // 2. Standard Nav Links (#mainNav .nav-links, .owner-header .nav-links, .landing-nav, .home-nav)
-        const standardNav = document.querySelector("#mainNav .nav-links, .owner-header .nav-links, .landing-nav, .home-nav");
+        const standardNav = document.querySelector("#mainNav .nav-links, .owner-header .nav-links, .landing-nav, .home-nav, header nav .flex, nav .flex, .landing-header nav");
         if (standardNav) {
             const selector = createLanguageSelector();
-            const logoutLink = standardNav.querySelector("#logoutLink, .nav-logout-btn, #logoutBtn, .home-register, .btn-outline");
+            const logoutLink = standardNav.querySelector("#logoutLink, .nav-logout-btn, #logoutBtn, .home-register, .btn-outline, .btn-accent, a[href*='register']");
             if (logoutLink) {
                 standardNav.insertBefore(selector, logoutLink);
             } else {
