@@ -38,6 +38,74 @@ function normalizeUserSession(user) {
     };
 }
 
+/**
+ * Highlights Machinery Owner or Farmer role card and updates state
+ */
+function highlightLoginRole(role, triggerPulse = false) {
+    const isOwner = role === "owner" || role === "machinery_owner";
+    const farmerCard = document.getElementById("roleCardFarmer");
+    const ownerCard = document.getElementById("roleCardOwner");
+
+    if (farmerCard && ownerCard) {
+        farmerCard.classList.toggle("is-active", !isOwner);
+        farmerCard.setAttribute("aria-checked", String(!isOwner));
+        ownerCard.classList.toggle("is-active", isOwner);
+        ownerCard.setAttribute("aria-checked", String(isOwner));
+
+        farmerCard.classList.remove("role-pulse");
+        ownerCard.classList.remove("role-pulse");
+
+        if (triggerPulse) {
+            const activeCard = isOwner ? ownerCard : farmerCard;
+            void activeCard.offsetWidth; // trigger reflow for animation restart
+            activeCard.classList.add("role-pulse");
+        }
+    }
+
+    try {
+        localStorage.setItem("preferred_role", isOwner ? "owner" : "farmer");
+    } catch {
+        // Safe in private browsing
+    }
+}
+
+// Wire interactive role cards click and keyboard navigation
+document.querySelectorAll(".login-role-card").forEach(card => {
+    card.addEventListener("click", () => {
+        const role = card.getAttribute("data-role");
+        if (role) {
+            highlightLoginRole(role, true);
+        }
+    });
+
+    card.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            const role = card.getAttribute("data-role");
+            if (role) {
+                highlightLoginRole(role, true);
+            }
+        }
+    });
+});
+
+// Auto-detect role on initial page load from URL or saved session
+(function initRoleSelection() {
+    const urlRole = new URLSearchParams(window.location.search).get("role");
+    if (urlRole === "owner" || urlRole === "machinery_owner") {
+        highlightLoginRole("owner");
+    } else if (urlRole === "farmer") {
+        highlightLoginRole("farmer");
+    } else {
+        const savedRole = localStorage.getItem("preferred_role");
+        if (savedRole === "owner") {
+            highlightLoginRole("owner");
+        } else {
+            highlightLoginRole("farmer");
+        }
+    }
+})();
+
 if (loginForm) {
     loginForm.addEventListener("submit", async (event) => {
         event.preventDefault();
@@ -82,7 +150,38 @@ if (loginForm) {
             localStorage.removeItem("rolePermissionsToken");
 
             loginRedirectStarted = true;
-            submitButton.textContent = "Redirecting to dashboard...";
+
+            // Highlight the exact authenticated role card!
+            const authenticatedRole = sessionUser.role; // "owner" or "farmer"
+            highlightLoginRole(authenticatedRole, true);
+
+            const i18n = window.AgriMachI18n;
+            const isOwner = authenticatedRole === "owner";
+            const roleLabel = isOwner
+                ? (i18n ? i18n.t("roles.owner", "Machinery Owner") : "Machinery Owner")
+                : (i18n ? i18n.t("roles.farmer", "Farmer") : "Farmer");
+
+            submitButton.textContent = `Logged in as ${roleLabel}! Redirecting...`;
+
+            // Update Login Success Dialog with highlighted role
+            const roleBadge = document.getElementById("loginSuccessRoleBadge");
+            const roleIcon = document.getElementById("loginSuccessRoleIcon");
+            const roleText = document.getElementById("loginSuccessRoleText");
+            const subtitle = document.getElementById("loginSuccessSubtitle");
+
+            if (roleBadge && roleIcon && roleText) {
+                roleBadge.className = `login-success-role-badge ${isOwner ? "role-owner" : "role-farmer"}`;
+                roleIcon.textContent = isOwner ? "🚜" : "🌾";
+                roleText.textContent = `${roleLabel} Account`;
+            }
+
+            if (subtitle) {
+                const nameDisplay = sessionUser.name ? `, ${sessionUser.name}` : "";
+                const targetDashboard = isOwner
+                    ? (i18n ? i18n.t("nav.ownerDashboard", "Machinery Owner Dashboard") : "Machinery Owner Dashboard")
+                    : (i18n ? i18n.t("nav.marketplace", "Farmer Marketplace") : "Farmer Marketplace");
+                subtitle.textContent = `Welcome back${nameDisplay}! Redirecting to ${targetDashboard}...`;
+            }
 
             if (loginSuccess) {
                 loginSuccess.hidden = false;

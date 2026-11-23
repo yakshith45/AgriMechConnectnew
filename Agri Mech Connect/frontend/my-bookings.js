@@ -335,6 +335,26 @@
     }
 
     /**
+     * Format exact cancellation deadline for clear farmer visibility (e.g., "07 Nov 2026, 07:26 PM")
+     */
+    function formatExactCancellationDeadline(deadlineStr) {
+        if (!deadlineStr) return "";
+        const d = new Date(deadlineStr);
+        if (isNaN(d.getTime())) return "";
+        const day = String(d.getDate()).padStart(2, "0");
+        const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+        const month = months[d.getMonth()];
+        const year = d.getFullYear();
+        let hours = d.getHours();
+        const minutes = String(d.getMinutes()).padStart(2, "0");
+        const ampm = hours >= 12 ? "PM" : "AM";
+        hours = hours % 12;
+        hours = hours ? hours : 12;
+        const formattedHours = String(hours).padStart(2, "0");
+        return `${day} ${month} ${year}, ${formattedHours}:${minutes} ${ampm}`;
+    }
+
+    /**
      * Initialize Farmer Profile in Top Navigation Bar
      */
     function initUserProfile() {
@@ -756,52 +776,59 @@
             `;
         }
 
-        // Action Buttons Row
+        // Action Buttons Row (Unified Cancellation 2-Hour Window for Pending and Accepted)
         let actionsRowHtml = "";
 
-        if (booking.status === "accepted") {
-            actionsRowHtml = `
-                <div class="card-actions-row">
-                    <button type="button" class="btn-message-owner" data-chat-machinery="${booking.machinery_id}">
-                        <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
-                        <span>${chatBtnText}</span>
-                    </button>
-                    <button type="button" class="btn-view-details" data-details-id="${booking.id}">
-                        <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line><polyline points="10 9 9 9 8 9"></polyline></svg>
-                        <span>${viewDetailsText}</span>
-                    </button>
-                </div>
-            `;
-        } else if (booking.status === "pending") {
+        if (booking.status === "accepted" || booking.status === "pending") {
             const remaining = getRemainingCancellationTime(booking);
             const isAllowed = booking.cancellation_allowed === true && remaining > 0;
             const deadlineMs = Date.parse(booking.cancellation_deadline) || 0;
+            const deadlineFormatted = formatExactCancellationDeadline(booking.cancellation_deadline);
+            const expiredNoticeText = i18n
+                ? i18n.t("myBookings.cancellationTimeExpired", "Cancellation time expired. You can no longer cancel this booking.")
+                : "Cancellation time expired. You can no longer cancel this booking.";
+            const deadlineLabel = i18n ? i18n.t("myBookings.cancellationDeadlinePrefix", "Cancellation Deadline") : "Cancellation Deadline";
 
             actionsRowHtml = `
                 <div class="card-actions-row">
-                    <div class="card-cancel-row">
-                        <p class="cancellation-countdown ${!isAllowed ? "text-muted" : ""}"
-                           data-booking-id="${booking.id}"
-                           data-deadline="${deadlineMs}"
-                           data-allowed="${isAllowed}">
-                            ${isAllowed ? `⏱ ${formatRemaining(remaining)} to cancel` : (i18n ? i18n.t("myBookings.cancellationExpired", "Cancellation expired") : "Cancellation expired")}
-                        </p>
-                        <div style="display:flex;gap:6px;">
-                            <button type="button" class="btn-view-details" data-details-id="${booking.id}" title="View listing details">
-                                <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline></svg>
-                                <span>${detailsText}</span>
+                    <div class="card-main-actions">
+                        ${booking.status === "accepted" ? `
+                            <button type="button" class="btn-message-owner" data-chat-machinery="${booking.machinery_id}">
+                                <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path></svg>
+                                <span>${chatBtnText}</span>
                             </button>
-                            <button type="button" class="cancel-booking-btn"
-                                    data-cancel-id="${booking.id}"
-                                    ${!isAllowed ? "disabled" : ""}>
-                                ${cancelRequestText}
-                            </button>
+                        ` : ""}
+                        <button type="button" class="btn-view-details" data-details-id="${booking.id}" title="View listing details">
+                            <svg viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                            <span>${viewDetailsText}</span>
+                        </button>
+                    </div>
+                    <div class="card-cancel-row ${isAllowed ? 'is-active-window' : 'is-expired-window'}">
+                        <div class="card-cancel-info">
+                            <p class="cancellation-countdown ${!isAllowed ? 'is-expired text-muted' : ''}"
+                               data-booking-id="${booking.id}"
+                               data-deadline="${deadlineMs}"
+                               data-allowed="${isAllowed}">
+                                ${isAllowed ? `⏱ ${formatRemaining(remaining)} remaining to cancel` : expiredNoticeText}
+                            </p>
+                            ${deadlineFormatted ? `
+                                <div class="cancellation-deadline-badge" title="Exact Cancellation Deadline">
+                                    <svg viewBox="0 0 24 24" width="12" height="12" stroke="currentColor" fill="none" stroke-width="2.2"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                    <span>${deadlineLabel}: <strong>${deadlineFormatted}</strong></span>
+                                </div>
+                            ` : ""}
                         </div>
+                        <button type="button" class="cancel-booking-btn"
+                                data-cancel-id="${booking.id}"
+                                ${!isAllowed ? "disabled" : ""}
+                                title="${!isAllowed ? 'Cancellation time expired' : 'Cancel this booking request'}">
+                            ${cancelRequestText}
+                        </button>
                     </div>
                 </div>
             `;
         } else {
-            // Rejected or Cancelled
+            // Rejected or Cancelled or Completed
             actionsRowHtml = `
                 <div class="card-actions-row" style="justify-content:flex-end;">
                     <button type="button" class="btn-view-details" data-details-id="${booking.id}">
@@ -925,16 +952,34 @@
         // Copy contact button handler
         const copyBtn = card.querySelector("[data-copy-phone]");
         if (copyBtn) {
-            copyBtn.addEventListener("click", (e) => {
+            copyBtn.addEventListener("click", async (e) => {
                 e.stopPropagation();
                 const phone = copyBtn.dataset.copyPhone;
-                if (phone) {
-                    navigator.clipboard.writeText(phone).then(() => {
-                        showToast(`Copied phone number ${phone} to clipboard!`);
-                    }).catch(() => {
-                        showToast(`Phone: ${phone}`);
-                    });
+                if (!phone) return;
+
+                let copied = false;
+                try {
+                    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                        await navigator.clipboard.writeText(phone);
+                        copied = true;
+                    }
+                } catch (_) {}
+
+                if (!copied) {
+                    try {
+                        const temp = document.createElement("textarea");
+                        temp.value = phone;
+                        temp.style.position = "fixed";
+                        temp.style.left = "-9999px";
+                        temp.style.top = "-9999px";
+                        document.body.appendChild(temp);
+                        temp.select();
+                        copied = document.execCommand("copy");
+                        document.body.removeChild(temp);
+                    } catch (_) {}
                 }
+
+                showToast(copied ? `Copied phone number ${phone} to clipboard!` : `Phone: ${phone}`);
             });
         }
 
@@ -1754,18 +1799,35 @@
                 const deadline = Number(el.dataset.deadline);
                 const allowed = el.dataset.allowed === "true";
                 const remaining = deadline - Date.now();
+                const card = el.closest(".booking-card");
+                const cancelRow = el.closest(".card-cancel-row");
+                const btn = card?.querySelector(".cancel-booking-btn");
 
                 if (allowed && remaining > 0) {
-                    el.textContent = `⏱ ${formatRemaining(remaining)} to cancel`;
-                    const card = el.closest(".booking-card");
-                    const btn = card?.querySelector(".cancel-booking-btn");
-                    if (btn) btn.disabled = false;
+                    el.textContent = `⏱ ${formatRemaining(remaining)} remaining to cancel`;
+                    el.classList.remove("is-expired", "text-muted");
+                    if (cancelRow) {
+                        cancelRow.classList.add("is-active-window");
+                        cancelRow.classList.remove("is-expired-window");
+                    }
+                    if (btn) {
+                        btn.disabled = false;
+                        btn.title = "Cancel this booking request";
+                    }
                 } else {
-                    el.textContent = "Cancellation expired";
-                    el.classList.add("text-muted");
-                    const card = el.closest(".booking-card");
-                    const btn = card?.querySelector(".cancel-booking-btn");
-                    if (btn) btn.disabled = true;
+                    const expiredNotice = window.AgriMachI18n
+                        ? AgriMachI18n.t("myBookings.cancellationTimeExpired", "Cancellation time expired. You can no longer cancel this booking.")
+                        : "Cancellation time expired. You can no longer cancel this booking.";
+                    el.textContent = expiredNotice;
+                    el.classList.add("is-expired", "text-muted");
+                    if (cancelRow) {
+                        cancelRow.classList.remove("is-active-window");
+                        cancelRow.classList.add("is-expired-window");
+                    }
+                    if (btn) {
+                        btn.disabled = true;
+                        btn.title = "Cancellation time expired";
+                    }
                 }
             });
         }, 1000);

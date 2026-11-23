@@ -3,527 +3,1847 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Rent tractors and agricultural machinery near you. Save money, share equipment, and grow more with AgriMachConnect.">
+    <meta name="description" content="Rent tractors and agricultural machinery near you in Sullia. Save money, share equipment, and grow more with AgriMachConnect 3D platform.">
     <title>AgriMachConnect — Smart Farming Starts Here</title>
+    
+    <!-- Favicon & Touch Icons -->
     <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
     <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
     <link rel="apple-touch-icon" href="images/agrimach-icon.png">
     <link rel="preload" as="image" href="images/Golden%20Hour%20Tractor%20in%20Farmland.png">
+    
+    <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- Base Stylesheet -->
     <link rel="stylesheet" href="css/style.css">
+
     <style>
-        .home-page {
-            --home-green: #0B3D25;
-            --home-green-bright: #159447;
-            --home-gold: #FFC857;
-            color: #ffffff;
-            background: #f7f8f4;
-            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+        :root {
+            --home-green: #063B2E;
+            --home-dark-forest: #022C22;
+            --home-deep: #04251c;
+            --home-emerald: #059669;
+            --home-emerald-bright: #10B981;
+            --home-mint: #34D399;
+            --home-gold: #EAB308;
+            --home-gold-light: #FFD768;
+            --home-light-green: #E9F8EF;
+            --home-bg: #F4F8F5;
+            --home-card-bg: #FFFFFF;
+            --home-text-main: #172B24;
+            --home-text-muted: #4B6358;
+            --home-border: rgba(6, 78, 59, 0.12);
         }
 
-        .home-hero {
-            position: relative;
-            isolation: isolate;
-            display: flex;
-            min-height: 100vh;
-            min-height: 100svh;
-            flex-direction: column;
-            overflow: hidden;
-            background-color: var(--home-green);
-            background-image:
-                linear-gradient(105deg, rgba(6, 42, 24, 0.96) 0%, rgba(8, 58, 34, 0.87) 48%, rgba(9, 73, 39, 0.56) 100%),
-                url("images/Golden%20Hour%20Tractor%20in%20Farmland.png");
-            background-position: center;
-            background-size: cover;
+        html {
+            scroll-behavior: smooth;
         }
 
-        .home-hero::after {
-            position: absolute;
-            z-index: -1;
-            background: linear-gradient(0deg, rgba(5, 35, 20, 0.35), transparent 34%);
-            content: "";
-            inset: 0;
-            pointer-events: none;
+        body.home-page {
+            margin: 0;
+            padding: 0;
+            background-color: var(--home-bg);
+            color: var(--home-text-main);
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.6;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
         }
 
+        h1, h2, h3, h4, .display-font {
+            font-family: 'Outfit', 'Inter', sans-serif;
+        }
+
+        /* =========================================================
+           1. TOP STICKY TRANSLUCENT NAVIGATION BAR - BEST LOOK SET
+           ========================================================= */
         .home-header {
-            position: absolute;
-            z-index: 1;
+            position: sticky;
             top: 0;
-            left: 0;
-            display: flex;
+            z-index: 100;
             width: 100%;
-            min-height: 96px;
+            min-height: 74px !important;
+            height: 74px !important;
+            background: rgba(6, 48, 37, 0.95);
+            backdrop-filter: blur(18px);
+            -webkit-backdrop-filter: blur(18px);
+            border-bottom: 1px solid rgba(52, 211, 153, 0.24);
+            padding: 0 clamp(16px, 3.5vw, 48px) !important;
+            box-shadow: 0 4px 28px rgba(0, 0, 0, 0.35);
+            transition: all 240ms ease;
+            box-sizing: border-box;
+            display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 20px;
-            flex-wrap: nowrap;
-            padding: 12px clamp(24px, 6vw, 88px);
-            border: 0;
-            background: transparent;
-            box-shadow: none;
-            backdrop-filter: none;
+            flex-wrap: nowrap !important;
+        }
+
+        .home-header-inner {
+            max-width: 1440px;
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 16px;
+            flex-wrap: nowrap !important;
+            min-width: 0;
         }
 
         .home-logo {
             display: inline-flex;
-            flex: 0 1 340px;
             flex-direction: column;
             align-items: flex-start;
             text-decoration: none;
+            flex-shrink: 0;
         }
 
         .home-logo img {
-            display: block;
-            width: min(100%, 210px);
-            height: 38px;
-            flex: 0 0 auto;
+            width: auto;
+            max-width: 200px;
+            height: 36px;
             object-fit: contain;
             object-position: left center;
-            transition: filter 220ms ease, transform 220ms ease;
+            transition: transform 220ms ease, filter 220ms ease;
         }
 
         .home-logo:hover img {
-            transform: translateY(-1px);
-            filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.55)) drop-shadow(0 0 13px rgba(255, 201, 40, 0.38));
+            transform: translateY(-1px) scale(1.02);
+            filter: drop-shadow(0 0 10px rgba(52, 211, 153, 0.65)) drop-shadow(0 0 16px rgba(255, 201, 40, 0.4));
         }
 
         .home-brand-tagline {
             margin-top: 2px;
-            color: #ffffff;
-            font-size: 0.74rem;
+            color: rgba(255, 255, 255, 0.88);
+            font-size: 0.70rem;
             font-weight: 600;
-            letter-spacing: 0.075em;
-            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.72);
+            letter-spacing: 0.07em;
+            text-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+            white-space: nowrap;
         }
 
+        /* Center Nav Links - Guaranteed Single Row */
         .home-nav {
             display: flex;
-            width: auto;
-            flex: 0 0 auto;
-            flex-direction: row;
-            flex-wrap: nowrap;
             align-items: center;
-            gap: 11px;
-            padding: 0;
-        }
-
-        .home-nav a,
-        .home-hero a.home-button {
-            display: inline-flex;
-            min-height: 50px;
-            align-items: center;
-            justify-content: center;
-            gap: 9px;
-            padding: 0 20px;
-            border: 1px solid rgba(255, 255, 255, 0.75);
-            border-radius: 999px;
-            background: rgba(8, 45, 27, 0.28);
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
-            color: #ffffff;
-            font-size: 1rem;
-            font-weight: 700;
-            text-decoration: none;
+            gap: 6px;
+            flex-wrap: nowrap !important;
             white-space: nowrap;
-            transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, color 180ms ease;
+            min-width: 0;
+            flex-shrink: 1;
         }
 
-        .home-nav a:focus-visible,
-        .home-hero a.home-button:focus-visible {
-            outline: 3px solid var(--home-gold);
-            outline-offset: 3px;
+        .home-nav a {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 13px;
+            border-radius: 999px;
+            color: rgba(255, 255, 255, 0.92);
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+            white-space: nowrap;
+            border: 1px solid transparent;
+            flex-shrink: 0;
         }
 
-        .home-nav .home-nav-icon,
-        .home-hero .home-button-icon {
-            width: 18px;
-            height: 18px;
-            flex: 0 0 auto;
+        .home-nav a:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.12);
+            border-color: rgba(52, 211, 153, 0.3);
+            transform: translateY(-1px);
         }
 
         .home-nav .home-nav-icon {
-            color: #9be7b4;
+            width: 16px;
+            height: 16px;
+            flex-shrink: 0;
+            color: var(--home-mint);
         }
 
-        .home-nav a:hover,
-        .home-hero a.home-button:hover {
-            transform: translateY(-2px) scale(1.02);
-            border-color: var(--home-gold);
-            background: rgba(255, 255, 255, 0.14);
-            color: #ffffff;
-            box-shadow: 0 0 16px rgba(21, 148, 71, 0.22), 0 10px 24px rgba(0, 0, 0, 0.2);
-        }
-
-        .home-nav a:active,
-        .home-hero a.home-button:active {
-            transform: translateY(0) scale(0.98);
-            box-shadow: 0 0 16px rgba(52, 211, 153, 0.28);
-        }
-
-        .home-nav a.home-register {
-            border-color: #FFC928;
-            background: #FFC928;
-            box-shadow: 0 0 15px rgba(255, 201, 40, 0.3), 0 7px 18px rgba(0, 0, 0, 0.16);
-            color: #10452D;
-            transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease, box-shadow 180ms ease, color 180ms ease;
-        }
-
-        .home-hero a.home-button.home-register {
-            border-color: #FFC928;
-            background: #FFC928;
-            box-shadow: 0 0 15px rgba(255, 201, 40, 0.3), 0 7px 18px rgba(0, 0, 0, 0.16);
-            color: #10452D;
-        }
-
-        .home-nav a.home-register:hover {
-            transform: translateY(-2px) scale(1.03);
-            border-color: #FFDA57;
-            background: #FFDA57;
-            box-shadow: 0 0 22px rgba(255, 201, 40, 0.48), 0 10px 24px rgba(0, 0, 0, 0.2);
-            color: #10452D;
-        }
-
-        .home-hero a.home-button.home-register:hover {
-            transform: translateY(-2px) scale(1.03);
-            border-color: #FFDA57;
-            background: #FFDA57;
-            box-shadow: 0 0 22px rgba(255, 201, 40, 0.48), 0 10px 24px rgba(0, 0, 0, 0.2);
-            color: #10452D;
-        }
-
-        .home-nav a.home-register:active {
-            transform: translateY(0) scale(0.98);
-            box-shadow: 0 0 22px rgba(255, 201, 40, 0.48), 0 5px 16px rgba(0, 0, 0, 0.2);
-        }
-
-        .home-nav a.home-register .home-nav-icon {
-            color: #10452D;
-        }
-
-        .home-hero-content {
+        /* Actions Cluster: Language Selector + Login + Register */
+        .home-nav-actions {
             display: flex;
-            width: min(100% - 48px, 1232px);
-            flex: 1;
+            align-items: center;
+            gap: 10px;
+            flex-shrink: 0 !important;
+            flex-wrap: nowrap !important;
+            white-space: nowrap;
+        }
+
+        /* Language Selector Pill */
+        #langSelectorMount {
+            display: inline-flex;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .home-header .lang-selector-btn {
+            background: #E9F8EF !important;
+            color: #064E3B !important;
+            border: 1.5px solid rgba(5, 150, 105, 0.38) !important;
+            border-radius: 999px !important;
+            padding: 6px 14px !important;
+            font-size: 0.86rem !important;
+            font-weight: 700 !important;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12) !important;
+            display: inline-flex !important;
+            align-items: center !important;
+            gap: 6px !important;
+            cursor: pointer !important;
+            transition: all 180ms ease !important;
+            flex-shrink: 0 !important;
+            white-space: nowrap !important;
+        }
+
+        .home-header .lang-selector-btn:hover {
+            background: #ffffff !important;
+            border-color: #059669 !important;
+            box-shadow: 0 4px 14px rgba(5, 150, 105, 0.25) !important;
+            transform: translateY(-1px) !important;
+        }
+
+        /* Login Button */
+        .home-login-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 7px 16px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.24);
+            color: #ffffff;
+            font-size: 0.88rem;
+            font-weight: 600;
+            text-decoration: none;
+            backdrop-filter: blur(8px);
+            transition: all 180ms ease;
+            white-space: nowrap;
+            flex-shrink: 0;
+        }
+
+        .home-login-btn:hover {
+            background: rgba(255, 255, 255, 0.18);
+            border-color: rgba(52, 211, 153, 0.5);
+            color: #ffffff;
+            transform: translateY(-1px);
+        }
+
+        .home-login-btn .home-nav-icon {
+            width: 16px;
+            height: 16px;
+            color: #86EFAC;
+            flex-shrink: 0;
+        }
+
+        /* Register Button - Golden Radiant Pill */
+        .home-register {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: linear-gradient(135deg, #FFD768 0%, #EAB308 100%);
+            color: #063B2E;
+            font-size: 0.88rem;
+            font-weight: 800;
+            padding: 8px 20px;
+            border-radius: 999px;
+            box-shadow: 0 4px 16px rgba(234, 179, 8, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.45);
+            text-decoration: none;
+            transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+            white-space: nowrap;
+            flex-shrink: 0 !important;
+        }
+
+        .home-register:hover {
+            background: linear-gradient(135deg, #FFE082 0%, #FACC15 100%);
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 6px 22px rgba(234, 179, 8, 0.58);
+            color: #022C22;
+        }
+
+        .home-register .home-nav-icon {
+            width: 17px;
+            height: 17px;
+            color: #063B2E;
+            flex-shrink: 0;
+        }
+
+        /* Mobile Hamburger Toggle */
+        .home-mobile-toggle {
+            display: none;
             flex-direction: column;
             justify-content: center;
+            align-items: center;
+            width: 40px;
+            height: 40px;
+            padding: 0;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            cursor: pointer;
+            gap: 5px;
+            transition: all 180ms ease;
+            flex-shrink: 0;
+        }
+
+        .home-mobile-toggle .toggle-bar {
+            width: 20px;
+            height: 2px;
+            background: #ffffff;
+            border-radius: 2px;
+            transition: all 220ms ease;
+        }
+
+        .home-mobile-toggle.is-active .toggle-bar:nth-child(1) {
+            transform: translateY(7px) rotate(45deg);
+        }
+
+        .home-mobile-toggle.is-active .toggle-bar:nth-child(2) {
+            opacity: 0;
+        }
+
+        .home-mobile-toggle.is-active .toggle-bar:nth-child(3) {
+            transform: translateY(-7px) rotate(-45deg);
+        }
+
+        /* Viewport scaling adjustments preventing any wrapping */
+        @media (max-width: 1380px) {
+            .home-nav a {
+                padding: 6px 9px;
+                font-size: 0.83rem;
+                gap: 5px;
+            }
+            .home-header-inner {
+                gap: 10px;
+            }
+            .home-nav-actions {
+                gap: 8px;
+            }
+            .home-login-btn {
+                padding: 6px 13px;
+                font-size: 0.83rem;
+            }
+            .home-register {
+                padding: 7px 16px;
+                font-size: 0.83rem;
+            }
+        }
+
+        @media (max-width: 1220px) {
+            .home-nav a {
+                padding: 5px 8px;
+                font-size: 0.80rem;
+            }
+            .home-nav a .home-nav-icon {
+                display: none;
+            }
+            .home-login-btn {
+                padding: 5px 12px;
+                font-size: 0.80rem;
+            }
+            .home-register {
+                padding: 6px 14px;
+                font-size: 0.80rem;
+            }
+            .home-header .lang-selector-btn {
+                padding: 5px 10px !important;
+                font-size: 0.80rem !important;
+            }
+        }
+
+        @media (max-width: 1080px) {
+            .home-brand-tagline {
+                display: none;
+            }
+            .home-nav a {
+                padding: 5px 6px;
+                font-size: 0.78rem;
+            }
+        }
+
+        /* Mobile & Tablet Drawer (< 992px) */
+        @media (max-width: 992px) {
+            .home-mobile-toggle {
+                display: flex;
+            }
+            .home-nav {
+                position: fixed;
+                top: 74px;
+                left: 0;
+                right: 0;
+                background: rgba(4, 40, 31, 0.98);
+                backdrop-filter: blur(24px);
+                -webkit-backdrop-filter: blur(24px);
+                border-bottom: 1.5px solid rgba(52, 211, 153, 0.3);
+                box-shadow: 0 16px 40px rgba(0, 0, 0, 0.55);
+                flex-direction: column;
+                align-items: stretch;
+                padding: 18px 24px 22px;
+                gap: 8px;
+                display: none;
+                z-index: 99;
+            }
+            .home-nav.mobile-open {
+                display: flex;
+                animation: slideDownNav 220ms cubic-bezier(0.16, 1, 0.3, 1);
+            }
+            @keyframes slideDownNav {
+                from { opacity: 0; transform: translateY(-8px); }
+                to { opacity: 1; transform: translateY(0); }
+            }
+            .home-nav a {
+                padding: 11px 16px;
+                border-radius: 12px;
+                background: rgba(255, 255, 255, 0.06);
+                font-size: 0.94rem;
+            }
+            .home-nav a .home-nav-icon {
+                display: inline-block !important;
+            }
+        }
+
+        /* =========================================================
+           2. 3D HERO SECTION & INTERACTIVE STAGE
+           ========================================================= */
+        .home-hero {
+            position: relative;
+            isolation: isolate;
+            min-height: 92vh;
+            min-height: 92svh;
+            display: flex;
+            align-items: center;
+            overflow: hidden;
+            background: radial-gradient(circle at 75% 30%, #084d38 0%, #063B2E 50%, #02241b 100%);
+            color: #ffffff;
+            padding: clamp(60px, 8vw, 100px) clamp(20px, 5vw, 64px);
+            border-bottom: 3px solid rgba(234, 179, 8, 0.6);
+            box-sizing: border-box;
+        }
+
+        /* 3D WebGL Canvas Layer */
+        #home3dCanvas {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 0;
+            pointer-events: none;
+            opacity: 0.9;
+        }
+
+        /* Cinematic Background Overlay */
+        .home-hero-bg-overlay {
+            position: absolute;
+            inset: 0;
+            background: 
+                radial-gradient(circle at 18% 45%, rgba(6, 59, 46, 0.92) 0%, rgba(3, 37, 28, 0.75) 55%, rgba(2, 24, 18, 0.94) 100%),
+                linear-gradient(180deg, rgba(6, 59, 46, 0.3) 0%, rgba(2, 28, 21, 0.85) 100%);
+            z-index: 1;
+            pointer-events: none;
+        }
+
+        .home-hero-container {
+            position: relative;
+            z-index: 2;
+            max-width: 1320px;
+            width: 100%;
             margin: 0 auto;
-            padding: 132px 0 90px;
+            display: grid;
+            grid-template-columns: 1.15fr 0.95fr;
+            gap: clamp(32px, 5vw, 64px);
+            align-items: center;
+        }
+
+        /* Left Column: Hero Content */
+        .home-hero-text {
+            max-width: 680px;
         }
 
         .home-eyebrow {
             display: inline-flex;
-            width: fit-content;
             align-items: center;
             gap: 10px;
-            margin: 0 0 22px;
-            color: #e9f5eb;
+            padding: 6px 16px;
+            border-radius: 999px;
+            background: rgba(52, 211, 153, 0.14);
+            border: 1px solid rgba(52, 211, 153, 0.35);
+            color: #86EFAC;
             font-size: 0.82rem;
             font-weight: 700;
-            letter-spacing: 0.12em;
+            letter-spacing: 0.09em;
             text-transform: uppercase;
-        }
-
-        .home-eyebrow::before {
-            width: 25px;
-            height: 2px;
-            background: var(--home-gold);
-            content: "";
+            margin-bottom: 20px;
+            backdrop-filter: blur(8px);
         }
 
         .home-title {
-            max-width: 780px;
-            margin: 0;
-            color: #ffffff;
-            font-size: clamp(3.2rem, 7.3vw, 6.25rem);
+            margin: 0 0 16px;
+            font-size: clamp(3rem, 6.5vw, 5.2rem);
             font-weight: 800;
-            letter-spacing: -0.065em;
-            line-height: 0.94;
-            text-shadow: 0 2px 18px rgba(0, 0, 0, 0.3), 0 0 22px rgba(52, 211, 153, 0.24);
-            text-wrap: balance;
+            line-height: 1.02;
+            letter-spacing: -0.04em;
+            color: #ffffff;
+            text-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
         }
 
         .home-title span {
-            display: block;
-            color: var(--home-gold);
-            text-shadow: 0 2px 18px rgba(0, 0, 0, 0.28), 0 0 20px rgba(255, 201, 40, 0.3);
+            display: inline-block;
+            background: linear-gradient(135deg, #FFE082 0%, #FFC857 50%, #EAB308 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 2px 14px rgba(234, 179, 8, 0.4));
         }
 
         .home-tagline {
-            margin: 25px 0 0;
-            color: #ffffff;
-            font-size: clamp(1.15rem, 2.2vw, 1.55rem);
-            font-weight: 600;
-            letter-spacing: -0.025em;
-            text-shadow: 0 2px 16px rgba(0, 0, 0, 0.48);
+            margin: 0 0 24px;
+            font-size: clamp(1.1rem, 2vw, 1.35rem);
+            font-weight: 500;
+            color: rgba(236, 253, 245, 0.9);
+            line-height: 1.55;
+            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
         }
 
+        /* Hero Trust Pills */
+        .home-trust-pills {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 32px;
+        }
+
+        .home-trust-pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 6px 14px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #e2f8ec;
+            font-size: 0.84rem;
+            font-weight: 600;
+            backdrop-filter: blur(6px);
+        }
+
+        .home-trust-pill-gold {
+            border-color: rgba(234, 179, 8, 0.4);
+            color: #ffd768;
+            background: rgba(234, 179, 8, 0.12);
+        }
+
+        /* Hero Action Buttons */
         .home-actions {
             display: flex;
             flex-wrap: wrap;
-            gap: 14px;
-            margin-top: 33px;
+            gap: 16px;
         }
 
-        .home-hero a.home-button {
-            min-width: 150px;
-            min-height: 54px;
+        .home-button {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            min-height: 52px;
             padding: 0 28px;
+            border-radius: 999px;
             font-size: 1rem;
+            font-weight: 800;
+            text-decoration: none;
+            cursor: pointer;
+            transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+            border: none;
         }
 
-        .home-footer {
+        .home-btn-primary {
+            background: linear-gradient(135deg, #FFD768 0%, #EAB308 100%);
+            color: #063B2E;
+            box-shadow: 0 8px 26px rgba(234, 179, 8, 0.45);
+        }
+
+        .home-btn-primary:hover {
+            background: linear-gradient(135deg, #FFE082 0%, #FACC15 100%);
+            transform: translateY(-2px) scale(1.02);
+            box-shadow: 0 12px 32px rgba(234, 179, 8, 0.6);
+        }
+
+        .home-btn-secondary {
+            background: rgba(255, 255, 255, 0.12);
+            border: 1.5px solid rgba(255, 255, 255, 0.4);
+            color: #ffffff;
+            backdrop-filter: blur(8px);
+        }
+
+        .home-btn-secondary:hover {
+            background: #ffffff;
+            color: #063B2E;
+            border-color: #ffffff;
+            transform: translateY(-2px);
+        }
+
+        /* Right Column: 3D Interactive Machinery Showcase Stage */
+        .home-stage-wrap {
+            position: relative;
+            perspective: 1200px;
+        }
+
+        .home-3d-stage {
+            position: relative;
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 100%);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            border-radius: 32px;
+            padding: 24px;
+            box-shadow: 
+                0 24px 60px rgba(0, 0, 0, 0.4),
+                inset 0 1px 0 rgba(255, 255, 255, 0.3);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            transform-style: preserve-3d;
+            transition: transform 200ms ease-out, box-shadow 200ms ease;
+        }
+
+        .home-3d-stage:hover {
+            box-shadow: 
+                0 32px 75px rgba(0, 0, 0, 0.5),
+                0 0 35px rgba(52, 211, 153, 0.25),
+                inset 0 1px 0 rgba(255, 255, 255, 0.4);
+        }
+
+        .stage-badge-top {
             display: flex;
-            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
-            gap: 20px;
-            padding: 22px clamp(24px, 7vw, 104px);
-            border-top: 2px solid rgba(255, 201, 40, 0.72);
-            background: #082517;
-            color: rgba(255, 255, 255, 0.78);
+            margin-bottom: 16px;
+        }
+
+        .stage-live-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            background: rgba(6, 78, 59, 0.7);
+            border: 1px solid rgba(52, 211, 153, 0.4);
+            color: #6EE7B7;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+        }
+
+        .stage-live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #34D399;
+            box-shadow: 0 0 8px #34D399;
+            animation: pulseGlow 1.8s infinite;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(0.85); }
+        }
+
+        .stage-rating-badge {
+            color: #FFD768;
+            font-size: 0.85rem;
+            font-weight: 700;
+        }
+
+        /* 3D Visual Card Window */
+        .stage-visual-card {
+            position: relative;
+            height: 250px;
+            border-radius: 20px;
+            overflow: hidden;
+            background: #04251c;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .stage-visual-card img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 400ms ease, opacity 250ms ease;
+        }
+
+        .home-3d-stage.is-switching .stage-visual-card img {
+            opacity: 0.3;
+            transform: scale(0.96) rotateY(15deg);
+        }
+
+        .stage-visual-card::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(0deg, rgba(6, 42, 24, 0.85) 0%, transparent 55%);
+            pointer-events: none;
+        }
+
+        .stage-card-spec-overlay {
+            position: absolute;
+            bottom: 14px;
+            left: 14px;
+            right: 14px;
+            z-index: 2;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .stage-spec-pill {
+            background: rgba(0, 0, 0, 0.65);
+            backdrop-filter: blur(8px);
+            padding: 5px 12px;
+            border-radius: 999px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            font-size: 0.78rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .stage-rate-pill {
+            background: #EAB308;
+            color: #063B2E;
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 0.95rem;
+            font-weight: 800;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+        }
+
+        /* Card Meta Information */
+        .stage-meta {
+            margin-top: 18px;
+        }
+
+        .stage-title {
+            margin: 0 0 4px;
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: #ffffff;
+        }
+
+        .stage-category {
+            font-size: 0.88rem;
+            color: #A7F3D0;
+            margin: 0 0 16px;
+        }
+
+        /* 4 Machinery Switcher Buttons */
+        .stage-selector {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            background: rgba(0, 0, 0, 0.25);
+            padding: 6px;
+            border-radius: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .hero-mach-btn {
+            background: transparent;
+            border: none;
+            color: rgba(255, 255, 255, 0.75);
+            padding: 8px 4px;
+            border-radius: 10px;
+            font-size: 0.76rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 180ms ease;
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 3px;
+        }
+
+        .hero-mach-btn:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .hero-mach-btn.active {
+            background: #EAB308;
+            color: #063B2E;
+            box-shadow: 0 4px 12px rgba(234, 179, 8, 0.35);
+        }
+
+        /* Floating 3D Badges */
+        .floating-badge {
+            position: absolute;
+            background: rgba(6, 59, 46, 0.92);
+            border: 1px solid rgba(52, 211, 153, 0.35);
+            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
+            border-radius: 16px;
+            padding: 10px 16px;
+            backdrop-filter: blur(12px);
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 0.84rem;
+            font-weight: 700;
+            animation: floatSlow 5s ease-in-out infinite alternate;
+        }
+
+        .badge-pos-1 {
+            top: -24px;
+            right: -20px;
+            color: #FFD768;
+            border-color: rgba(234, 179, 8, 0.5);
+        }
+
+        .badge-pos-2 {
+            bottom: -20px;
+            left: -24px;
+            color: #86EFAC;
+            animation-delay: -2.5s;
+        }
+
+        @keyframes floatSlow {
+            0% { transform: translateY(0px) rotate(0deg); }
+            100% { transform: translateY(-10px) rotate(1deg); }
+        }
+
+        /* =========================================================
+           3. LIVE IMPACT METRICS BAR (Scroll-Triggered)
+           ========================================================= */
+        .home-metrics-bar {
+            background: #FFFFFF;
+            border-bottom: 1px solid var(--home-border);
+            padding: 36px clamp(20px, 5vw, 64px);
+            box-shadow: 0 4px 20px rgba(6, 78, 59, 0.05);
+        }
+
+        .home-metrics-grid {
+            max-width: 1240px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 24px;
+        }
+
+        .home-metric-card {
+            text-align: center;
+            padding: 12px 16px;
+            border-right: 1px solid rgba(6, 78, 59, 0.1);
+        }
+
+        .home-metric-card:last-child {
+            border-right: none;
+        }
+
+        .home-metric-number {
+            font-size: clamp(2.2rem, 3.8vw, 3rem);
+            font-weight: 800;
+            color: #063B2E;
+            line-height: 1;
+            margin-bottom: 6px;
+        }
+
+        .home-metric-number span {
+            color: #059669;
+        }
+
+        .home-metric-label {
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: var(--home-text-muted);
+            margin: 0;
+        }
+
+        /* =========================================================
+           4. 3D INTERACTIVE FLEET SHOWCASE
+           ========================================================= */
+        .home-section {
+            padding: clamp(64px, 8vw, 108px) clamp(20px, 5vw, 64px);
+            box-sizing: border-box;
+        }
+
+        .home-section-header {
+            max-width: 760px;
+            margin: 0 auto 52px;
+            text-align: center;
+        }
+
+        .home-sec-eyebrow {
+            font-size: 0.82rem;
+            font-weight: 700;
+            color: #059669;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            margin-bottom: 10px;
+            display: block;
+        }
+
+        .home-sec-title {
+            margin: 0 0 14px;
+            font-size: clamp(2.2rem, 4.2vw, 3.2rem);
+            font-weight: 800;
+            color: #063B2E;
+            line-height: 1.12;
+            letter-spacing: -0.03em;
+        }
+
+        .home-sec-subtitle {
+            margin: 0;
+            font-size: 1.05rem;
+            color: var(--home-text-muted);
+            line-height: 1.6;
+        }
+
+        /* Fleet 3D Grid */
+        .home-fleet-grid {
+            max-width: 1280px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 28px;
+        }
+
+        .home-fleet-card {
+            background: #FFFFFF;
+            border-radius: 24px;
+            border: 1px solid var(--home-border);
+            overflow: hidden;
+            box-shadow: 0 8px 24px rgba(6, 78, 59, 0.06);
+            transition: all 260ms cubic-bezier(0.16, 1, 0.3, 1);
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .home-fleet-card:hover {
+            transform: translateY(-8px);
+            border-color: rgba(5, 150, 105, 0.4);
+            box-shadow: 0 18px 42px rgba(6, 78, 59, 0.14);
+        }
+
+        .fleet-img-wrap {
+            position: relative;
+            height: 200px;
+            overflow: hidden;
+            background: #022C22;
+        }
+
+        .fleet-img-wrap img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            transition: transform 400ms ease;
+        }
+
+        .home-fleet-card:hover .fleet-img-wrap img {
+            transform: scale(1.06);
+        }
+
+        .fleet-rate-badge {
+            position: absolute;
+            bottom: 12px;
+            right: 12px;
+            background: #063B2E;
+            color: #FFD768;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.84rem;
+            font-weight: 800;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(234, 179, 8, 0.35);
+        }
+
+        .fleet-card-body {
+            padding: 22px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .fleet-card-title {
+            margin: 0 0 8px;
+            font-size: 1.18rem;
+            font-weight: 800;
+            color: #063B2E;
+        }
+
+        .fleet-card-desc {
+            margin: 0 0 16px;
+            font-size: 0.88rem;
+            color: var(--home-text-muted);
+            line-height: 1.55;
+            flex: 1;
+        }
+
+        .fleet-card-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: #059669;
+            text-decoration: none;
+            transition: all 160ms ease;
+        }
+
+        .fleet-card-link:hover {
+            color: #064E3B;
+            transform: translateX(4px);
+        }
+
+        /* =========================================================
+           5. 3D FEATURE GRID ("Why AgriMachConnect")
+           ========================================================= */
+        .home-features-section {
+            background: #FFFFFF;
+            border-top: 1px solid var(--home-border);
+            border-bottom: 1px solid var(--home-border);
+        }
+
+        .home-features-grid {
+            max-width: 1280px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 28px;
+        }
+
+        .home-feat-card {
+            background: #F4F8F5;
+            border: 1px solid rgba(6, 78, 59, 0.12);
+            border-radius: 24px;
+            padding: 32px 24px;
+            transition: all 240ms cubic-bezier(0.16, 1, 0.3, 1);
+            position: relative;
+        }
+
+        .home-feat-card:hover {
+            background: #FFFFFF;
+            border-color: #059669;
+            transform: translateY(-6px);
+            box-shadow: 0 16px 36px rgba(6, 78, 59, 0.1);
+        }
+
+        .feat-icon-wrap {
+            width: 54px;
+            height: 54px;
+            border-radius: 16px;
+            background: #063B2E;
+            color: #FFD768;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-bottom: 20px;
+            box-shadow: 0 6px 16px rgba(6, 59, 46, 0.25);
+        }
+
+        .feat-title {
+            margin: 0 0 10px;
+            font-size: 1.15rem;
+            font-weight: 800;
+            color: #063B2E;
+        }
+
+        .feat-desc {
+            margin: 0;
+            font-size: 0.9rem;
+            color: var(--home-text-muted);
+            line-height: 1.6;
+        }
+
+        /* =========================================================
+           6. INTERACTIVE DUAL-PATH WORKFLOW (Farmers vs Owners)
+           ========================================================= */
+        .how-tabs-wrap {
+            max-width: 440px;
+            margin: 0 auto 40px;
+            display: flex;
+            background: #E9F8EF;
+            padding: 6px;
+            border-radius: 999px;
+            border: 1px solid rgba(6, 78, 59, 0.14);
+        }
+
+        .how-tab-btn {
+            flex: 1;
+            padding: 10px 18px;
+            border-radius: 999px;
+            border: none;
+            background: transparent;
+            color: var(--home-text-muted);
+            font-size: 0.92rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 180ms ease;
+            text-align: center;
+        }
+
+        .how-tab-btn.active {
+            background: #063B2E;
+            color: #ffffff;
+            box-shadow: 0 4px 14px rgba(6, 59, 46, 0.3);
+        }
+
+        .how-steps-grid {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 32px;
+            position: relative;
+        }
+
+        .how-step-card {
+            background: #FFFFFF;
+            border: 1px solid var(--home-border);
+            border-radius: 24px;
+            padding: 36px 28px;
+            box-shadow: 0 8px 24px rgba(6, 78, 59, 0.05);
+            position: relative;
+            transition: all 220ms ease;
+        }
+
+        .how-step-card:hover {
+            transform: translateY(-4px);
+            border-color: #059669;
+            box-shadow: 0 14px 32px rgba(6, 78, 59, 0.1);
+        }
+
+        .step-num-pill {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #EAB308;
+            color: #063B2E;
+            font-weight: 900;
+            font-size: 1rem;
+            margin-bottom: 18px;
+        }
+
+        .step-title {
+            margin: 0 0 10px;
+            font-size: 1.25rem;
+            font-weight: 800;
+            color: #063B2E;
+        }
+
+        .step-desc {
+            margin: 0;
+            font-size: 0.92rem;
+            color: var(--home-text-muted);
+            line-height: 1.6;
+        }
+
+        /* =========================================================
+           7. HIGH-IMPACT CALL TO ACTION BANNER
+           ========================================================= */
+        .home-cta-section {
+            background: linear-gradient(135deg, #063B2E 0%, #03271e 65%, #021a14 100%);
+            color: #ffffff;
+            border-top: 3px solid rgba(234, 179, 8, 0.6);
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .home-cta-inner {
+            max-width: 840px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 2;
+        }
+
+        .home-cta-title {
+            margin: 0 0 16px;
+            font-size: clamp(2.4rem, 4.5vw, 3.4rem);
+            font-weight: 800;
+            color: #ffffff;
+            line-height: 1.1;
+        }
+
+        .home-cta-subtitle {
+            margin: 0 auto 36px;
+            font-size: 1.1rem;
+            color: rgba(236, 253, 245, 0.85);
+            line-height: 1.65;
+            max-width: 680px;
+        }
+
+        .home-cta-actions {
+            display: flex;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        /* =========================================================
+           8. UNIFIED HIGH-LEVEL FOOTER - BEST LOOK SET
+           ========================================================= */
+        .home-footer {
+            padding: 52px clamp(20px, 5vw, 64px) 28px;
+            background: linear-gradient(180deg, #063B2E 0%, #02241b 100%);
+            color: rgba(236, 253, 245, 0.85);
+            font-size: 0.92rem;
+            border-top: 1px solid rgba(52, 211, 153, 0.22);
+            box-sizing: border-box;
+            position: relative;
+            width: 100%;
+        }
+
+        .home-footer-inner {
+            width: 100%;
+            max-width: 1280px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 36px;
+        }
+
+        .home-footer-main {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr;
+            gap: clamp(32px, 5vw, 64px);
+            align-items: start;
+        }
+
+        .home-footer-brand-wrap {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            text-align: left;
+            gap: 12px;
         }
 
         .home-footer-brand {
             display: inline-flex;
             flex-direction: column;
             align-items: flex-start;
+            text-decoration: none;
+            gap: 2px;
         }
 
         .home-footer-brand img {
-            width: min(220px, 55vw);
-            height: 54px;
-            object-fit: cover;
-            object-position: center;
-            transition: filter 220ms ease;
+            width: auto;
+            max-width: 210px;
+            height: 38px;
+            object-fit: contain;
+            object-position: left center;
+            transition: transform 200ms ease, filter 200ms ease;
         }
 
         .home-footer-brand:hover img {
-            filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.55)) drop-shadow(0 0 13px rgba(255, 201, 40, 0.38));
+            transform: translateY(-1px) scale(1.02);
+            filter: drop-shadow(0 0 10px rgba(52, 211, 153, 0.6));
         }
 
         .home-footer-brand .home-brand-tagline {
-            margin-top: -7px;
-        }
-
-        .home-footer p {
             margin: 0;
-            font-size: 0.9rem;
+            color: #ffffff;
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+            text-align: left;
         }
 
-        @media (max-width: 1080px) {
-            .home-header {
-                flex-wrap: wrap;
-                gap: 8px;
-                justify-content: center;
-            }
-
-            .home-logo {
-                flex: 0 0 100%;
-                align-items: center;
-            }
-
-            .home-logo img {
-                width: min(100%, 200px);
-                height: 36px;
-            }
-
-            .home-brand-tagline {
-                font-size: 0.7rem;
-            }
-
-            .home-nav {
-                width: 100%;
-                justify-content: flex-end;
-            }
+        .home-footer-mission {
+            margin: 4px 0 0;
+            font-size: 0.90rem;
+            color: rgba(236, 253, 245, 0.78);
+            line-height: 1.65;
+            max-width: 380px;
+            text-align: left;
         }
 
-        @media (max-width: 700px) {
-            .home-header {
-                flex-wrap: wrap;
-                min-height: 76px;
-                gap: 8px;
-                padding: 12px 22px;
-            }
+        .home-footer-nav-col {
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+            align-items: flex-start;
+            text-align: left;
+        }
 
-            .home-logo {
-                flex: 0 0 100%;
-            }
+        .home-footer-nav-heading {
+            margin: 0;
+            font-size: 0.88rem;
+            font-weight: 800;
+            color: #FFD768;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            text-align: left;
+        }
 
-            .home-logo img {
-                width: min(100%, 190px);
-                height: 34px;
-            }
+        .home-footer-nav-links,
+        nav.home-footer-nav-links {
+            display: flex !important;
+            flex-direction: column !important;
+            align-items: flex-start !important;
+            justify-content: flex-start !important;
+            text-align: left !important;
+            gap: 10px !important;
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            list-style: none !important;
+        }
 
-            .home-nav {
-                width: 100%;
-                justify-content: space-between;
-                gap: 8px;
-            }
+        .home-footer-nav-links a,
+        nav.home-footer-nav-links a {
+            display: inline-block !important;
+            text-align: left !important;
+            color: rgba(236, 253, 245, 0.82) !important;
+            text-decoration: none !important;
+            font-size: 0.92rem !important;
+            font-weight: 500 !important;
+            line-height: 1.4 !important;
+            padding: 3px 0 !important;
+            margin: 0 !important;
+            border: none !important;
+            background: transparent !important;
+            box-shadow: none !important;
+            transition: color 180ms ease, transform 180ms ease !important;
+        }
 
-            .home-nav a {
-                min-height: 44px;
-                flex: 1 1 0;
-                padding: 0 10px;
-                font-size: 0.88rem;
-            }
+        .home-footer-nav-links a:hover,
+        nav.home-footer-nav-links a:hover {
+            color: #ffffff !important;
+            transform: translateX(4px) !important;
+        }
 
-            .home-nav .home-nav-icon {
-                width: 17px;
-                height: 17px;
-            }
+        .home-footer-bottom {
+            margin-top: 10px;
+            padding-top: 24px;
+            border-top: 1px solid rgba(255, 255, 255, 0.12);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 16px;
+            font-size: 0.86rem;
+            color: rgba(236, 253, 245, 0.70);
+        }
 
-            .home-hero {
-                background-position: 58% center;
-            }
+        .home-footer-copy {
+            margin: 0;
+            color: rgba(236, 253, 245, 0.75);
+        }
 
-            .home-hero-content {
-                width: min(100% - 44px, 540px);
-                flex: 0 0 auto;
-                justify-content: flex-start;
-                padding: 210px 0 72px;
-            }
+        .home-footer-pill {
+            display: inline-flex;
+            align-items: center;
+            padding: 6px 16px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: #FFD768;
+            font-size: 0.80rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.15);
+        }
 
-            .home-title {
-                font-size: clamp(3.15rem, 12vw, 5rem);
+        /* =========================================================
+           9. RESPONSIVE BREAKPOINTS
+           ========================================================= */
+        @media (max-width: 1024px) {
+            .home-hero-container {
+                grid-template-columns: 1fr;
+                gap: 48px;
             }
-
-            .home-footer {
-                justify-content: center;
+            .home-hero-text {
+                max-width: 100%;
                 text-align: center;
             }
-
-            .home-footer-brand {
-                align-items: center;
-            }
-        }
-
-        @media (max-width: 420px) {
-            .home-header {
-                gap: 6px;
-                padding-right: 14px;
-                padding-left: 14px;
-            }
-
-            .home-logo img {
-                width: min(100%, 180px);
-                height: 33px;
-            }
-
-            .home-nav {
-                display: grid;
-                grid-template-columns: repeat(2, minmax(0, 1fr));
-                gap: 8px;
-            }
-
-            .home-nav a {
-                min-height: 42px;
-                padding: 0 10px;
-                font-size: 0.88rem;
-            }
-
+            .home-eyebrow,
+            .home-trust-pills,
             .home-actions {
-                gap: 10px;
+                justify-content: center;
             }
-
-            .home-hero a.home-button {
-                min-width: 132px;
-                padding: 0 20px;
+            .home-metrics-grid {
+                grid-template-columns: repeat(2, 1fr);
             }
-
+            .home-metric-card:nth-child(2) {
+                border-right: none;
+            }
+            .home-fleet-grid,
+            .home-features-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .how-steps-grid {
+                grid-template-columns: 1fr;
+            }
+            .home-footer-main {
+                grid-template-columns: 1fr 1fr;
+            }
         }
 
-        @media (max-width: 360px) {
+        @media (max-width: 768px) {
             .home-header {
-                padding-right: 12px;
-                padding-left: 12px;
+                padding: 10px 18px;
             }
-
-            .home-logo img {
-                width: min(100%, 170px);
-                height: 31px;
-            }
-
-            .home-nav {
-                gap: 7px;
-            }
-
             .home-nav a {
-                min-height: 42px;
-                padding: 0 8px;
-                font-size: 0.84rem;
+                padding: 6px 12px;
+                font-size: 0.86rem;
+            }
+            .home-metrics-grid {
+                grid-template-columns: 1fr;
+            }
+            .home-metric-card {
+                border-right: none;
+                border-bottom: 1px solid rgba(6, 78, 59, 0.1);
+                padding-bottom: 18px;
+            }
+            .home-fleet-grid,
+            .home-features-grid {
+                grid-template-columns: 1fr;
+            }
+            .home-footer-main {
+                grid-template-columns: 1fr;
+            }
+            .stage-selector {
+                grid-template-columns: repeat(2, 1fr);
             }
         }
 
         @media (prefers-reduced-motion: reduce) {
-            .home-page *,
-            .home-page *::before,
-            .home-page *::after {
-                scroll-behavior: auto !important;
-                transition-duration: 0.01ms !important;
+            *,
+            *::before,
+            *::after {
                 animation-duration: 0.01ms !important;
                 animation-iteration-count: 1 !important;
+                transition-duration: 0.01ms !important;
+                scroll-behavior: auto !important;
             }
         }
     </style>
 </head>
 <body class="home-page">
-    <main>
-        <section class="home-hero" aria-labelledby="home-title">
-            <header class="home-header">
-                <a class="home-logo site-brand site-brand--dark" href="index.html" aria-label="AgriMachConnect home">
-                    <picture class="brand-picture">
-                        <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
-                        <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect Leaf Gear Logo">
-                    </picture>
-                    <span class="home-brand-tagline" data-i18n="brandTagline">Rent | Farm | Grow Together.</span>
-                </a>
-                <nav class="home-nav" aria-label="Main navigation">
-                    <a href="aboutus.html" data-i18n="nav.aboutUs">
-                        <svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg>
-                        About Us
-                    </a>
-                    <a href="contact.html" data-i18n="nav.contactUs">
-                        <svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
-                        Contact Us
-                    </a>
-                    <a href="login.html" data-i18n="nav.login">
-                        <svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg>
-                        Login
-                    </a>
-                    <a class="home-register" href="register.html" data-i18n="nav.register">
-                        <svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a6 6 0 0 1 6-6h2m6-2v8m-4-4h8"/></svg>
-                        Register
-                    </a>
-                </nav>
-            </header>
 
-            <div class="home-hero-content">
-                <p class="home-eyebrow" data-i18n="home.eyebrow">Shared equipment. Stronger harvests.</p>
-                <h1 class="home-title" id="home-title"><span data-i18n="home.titleMain">Smart Farming</span> <span data-i18n="home.titleHighlight">Starts Here</span></h1>
-                <p class="home-tagline" data-i18n="home.tagline">Rent Machinery. Save Money. Grow More.</p>
-                <div class="home-actions">
-                    <a class="home-button" href="login.html" data-i18n="nav.login">
-                        <svg class="home-button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg>
-                        Login
-                    </a>
-                    <a class="home-button home-register" href="register.html" data-i18n="nav.register">
-                        <svg class="home-button-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a6 6 0 0 1 6-6h2m6-2v8m-4-4h8"/></svg>
-                        Register
-                    </a>
+    <!-- Top Sticky Translucent Navigation Bar -->
+    <header class="home-header" role="banner">
+        <div class="home-header-inner">
+            <a class="home-logo site-brand site-brand--dark" href="index.html" aria-label="AgriMachConnect home">
+                <picture class="brand-picture">
+                    <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
+                    <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect Leaf Gear Logo">
+                </picture>
+                <span class="home-brand-tagline" data-i18n="brandTagline">Rent | Farm | Grow Together.</span>
+            </a>
+
+            <!-- Center Navigation Links -->
+            <nav class="home-nav" id="homeNavLinks" aria-label="Main navigation">
+                <a href="aboutus.html" data-i18n="nav.aboutUs">
+                    <svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4m0-4h.01"/></svg>
+                    <span>About Us</span>
+                </a>
+                <a href="farmer-dashboard.html" data-i18n="nav.availableMachinery">
+                    <svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+                    <span>Available Machinery</span>
+                </a>
+                <a href="contact.html" data-i18n="nav.contactUs">
+                    <svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+                    <span>Contact Us</span>
+                </a>
+                <a href="terms-and-conditions.html" data-i18n="nav.terms">
+                    <svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/><polyline points="10 9 9 9 8 9"/></svg>
+                    <span>Terms &amp; Conditions</span>
+                </a>
+            </nav>
+
+            <!-- Right Actions Cluster: Language + Login + Register -->
+            <div class="home-nav-actions">
+                <div id="langSelectorMount" class="lang-selector-container"></div>
+                <a class="home-login-btn" href="login.html" data-i18n="nav.login">
+                    <svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 17l5-5-5-5m5 5H3"/><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/></svg>
+                    <span>Login</span>
+                </a>
+                <a class="home-register" href="register.html" data-i18n="nav.register">
+                    <svg class="home-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a6 6 0 0 1 6-6h2m6-2v8m-4-4h8"/></svg>
+                    <span>Register</span>
+                </a>
+                <button type="button" class="home-mobile-toggle" id="homeMobileToggle" aria-label="Toggle navigation menu" aria-expanded="false">
+                    <span class="toggle-bar"></span>
+                    <span class="toggle-bar"></span>
+                    <span class="toggle-bar"></span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main>
+        <!-- 3D Interactive Hero Section -->
+        <section class="home-hero" aria-labelledby="home-title">
+            <!-- Three.js 3D WebGL Canvas -->
+            <canvas id="home3dCanvas" aria-hidden="true"></canvas>
+            <div class="home-hero-bg-overlay" aria-hidden="true"></div>
+
+            <div class="home-hero-container">
+                <!-- Left: Editorial Typography & Actions -->
+                <div class="home-hero-text">
+                    <div class="home-eyebrow" data-i18n="home.eyebrow">
+                        <span>⚡</span>
+                        <span>Shared equipment. Stronger harvests.</span>
+                    </div>
+
+                    <h1 class="home-title display-font" id="home-title">
+                        <span data-i18n="home.titleMain">Smart Farming</span>
+                        <span data-i18n="home.titleHighlight">Starts Here</span>
+                    </h1>
+
+                    <p class="home-tagline" data-i18n="home.tagline">
+                        Rent Machinery. Save Money. Grow More.
+                    </p>
+
+                    <!-- Trust Pills -->
+                    <div class="home-trust-pills">
+                        <div class="home-trust-pill home-trust-pill-gold">
+                            <span>⏱️</span>
+                            <span data-i18n="home.heroPillCancel">&lt; 2 Hr Cancellation Window</span>
+                        </div>
+                        <div class="home-trust-pill">
+                            <span>📍</span>
+                            <span data-i18n="home.heroPillRadius">25 KM Sullia Service Radius</span>
+                        </div>
+                        <div class="home-trust-pill">
+                            <span>💰</span>
+                            <span data-i18n="home.heroPillFee">₹0 Platform Booking Fee</span>
+                        </div>
+                        <div class="home-trust-pill">
+                            <span>🛡️</span>
+                            <span data-i18n="home.heroPillVerified">100% Verified Local Owners</span>
+                        </div>
+                    </div>
+
+                    <!-- Hero Actions -->
+                    <div class="home-actions">
+                        <a class="home-button home-btn-primary" href="farmer-dashboard.html" data-i18n="home.heroCtaBrowse">
+                            Explore Available Machinery 🚜
+                        </a>
+                        <a class="home-button home-btn-secondary" href="login.html" data-i18n="home.heroCtaOwner">
+                            List Your Machinery ↗
+                        </a>
+                    </div>
+                </div>
+
+                <!-- Right: 3D Interactive Holographic Machinery Showcase Stage -->
+                <div class="home-stage-wrap">
+                    <div class="home-3d-stage" id="heroShowcaseCard" data-3d-tilt>
+                        <!-- Floating 3D Pills -->
+                        <div class="floating-badge badge-pos-1">
+                            <span>🛡️</span>
+                            <span>Verified Sullia Owner</span>
+                        </div>
+                        <div class="floating-badge badge-pos-2">
+                            <span>⚡</span>
+                            <span>GPS Road Navigation</span>
+                        </div>
+
+                        <div class="stage-badge-top">
+                            <span class="stage-live-badge">
+                                <span class="stage-live-dot"></span>
+                                <span>LIVE IN SULLIA</span>
+                            </span>
+                            <span class="stage-rating-badge">★ 4.9 (42 Rentals)</span>
+                        </div>
+
+                        <!-- 3D Card Window -->
+                        <div class="stage-visual-card">
+                            <img id="heroShowcaseImg" src="images/Mahindra Tractor in Sunny Fields.png" alt="Mahindra Tractor in Sunny Fields">
+                            <div class="stage-card-spec-overlay">
+                                <span class="stage-spec-pill" id="heroShowcasePower">45 HP Diesel</span>
+                                <span class="stage-rate-pill" id="heroShowcaseRate">₹1,200</span>
+                            </div>
+                        </div>
+
+                        <!-- Meta Info -->
+                        <div class="stage-meta">
+                            <h3 class="stage-title display-font" id="heroShowcaseTitle">Mahindra 575 DI Heavy-Duty Tractor</h3>
+                            <p class="stage-category" id="heroShowcaseCategory">High-Power Utility Tractor · 3.8 km from Sullia Center</p>
+                        </div>
+
+                        <!-- 4 Machine Switcher Tabs -->
+                        <div class="stage-selector" role="tablist">
+                            <button type="button" class="hero-mach-btn active" data-mach="tractor" role="tab" aria-selected="true">
+                                <span>🚜</span>
+                                <span>Tractor</span>
+                            </button>
+                            <button type="button" class="hero-mach-btn" data-mach="tiller" role="tab" aria-selected="false">
+                                <span>⚙️</span>
+                                <span>Tiller</span>
+                            </button>
+                            <button type="button" class="hero-mach-btn" data-mach="sprayer" role="tab" aria-selected="false">
+                                <span>🌴</span>
+                                <span>Sprayer</span>
+                            </button>
+                            <button type="button" class="hero-mach-btn" data-mach="drone" role="tab" aria-selected="false">
+                                <span>🛸</span>
+                                <span>Drone</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Live Impact Metrics Strip (Scroll-Triggered) -->
+        <section class="home-metrics-bar" aria-label="Key Platform Impact Statistics">
+            <div class="home-metrics-grid">
+                <div class="home-metric-card">
+                    <div class="home-metric-number display-font">
+                        <span class="counter-val" data-count="150">150</span><span>+</span>
+                    </div>
+                    <p class="home-metric-label" data-i18n="home.stat1Label">Registered Machinery</p>
+                </div>
+                <div class="home-metric-card">
+                    <div class="home-metric-number display-font">
+                        <span class="counter-val" data-count="25">25</span><span> km</span>
+                    </div>
+                    <p class="home-metric-label" data-i18n="home.stat2Label">Local Sullia Radius</p>
+                </div>
+                <div class="home-metric-card">
+                    <div class="home-metric-number display-font">
+                        <span>&lt; </span><span class="counter-val" data-count="2">2</span><span> Hrs</span>
+                    </div>
+                    <p class="home-metric-label" data-i18n="home.stat3Label">Cancellation Window</p>
+                </div>
+                <div class="home-metric-card">
+                    <div class="home-metric-number display-font">
+                        <span>₹</span><span class="counter-val" data-count="0">0</span>
+                    </div>
+                    <p class="home-metric-label" data-i18n="home.stat4Label">Platform Booking Fees</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- 3D Interactive Fleet Showcase Section -->
+        <section class="home-section" aria-labelledby="fleetHeading">
+            <div class="home-section-header">
+                <span class="home-sec-eyebrow" data-i18n="home.fleetEyebrow">Our Agricultural Fleet</span>
+                <h2 class="home-sec-title display-font" id="fleetHeading" data-i18n="home.fleetTitle">Explore Modern Farm Equipment in Sullia</h2>
+                <p class="home-sec-subtitle" data-i18n="home.fleetSubtitle">Tractors, tillers, crop sprayers, and harvesters available for daily or hourly rental near you.</p>
+            </div>
+
+            <div class="home-fleet-grid">
+                <!-- Card 1: Tractors -->
+                <article class="home-fleet-card" data-3d-tilt>
+                    <div class="fleet-img-wrap">
+                        <img src="images/Mahindra Tractor in Sunny Fields.png" alt="Mahindra Tractor in Sunny Fields" loading="lazy">
+                        <span class="fleet-rate-badge">₹1,200 / day</span>
+                    </div>
+                    <div class="fleet-card-body">
+                        <h3 class="fleet-card-title display-font" data-i18n="home.fleetTractorTitle">High-Power Tractors</h3>
+                        <p class="fleet-card-desc" data-i18n="home.fleetTractorDesc">Mahindra &amp; John Deere 40-55 HP utility tractors equipped with rotary tillers and trailers.</p>
+                        <a href="farmer-dashboard.html" class="fleet-card-link" data-i18n="home.rentNow">Rent Now ↗</a>
+                    </div>
+                </article>
+
+                <!-- Card 2: Power Tillers -->
+                <article class="home-fleet-card" data-3d-tilt>
+                    <div class="fleet-img-wrap">
+                        <img src="images/Walk-Behind-Power-Tiller.jpg" alt="Walk Behind Power Tiller in Farm" loading="lazy">
+                        <span class="fleet-rate-badge">₹650 / day</span>
+                    </div>
+                    <div class="fleet-card-body">
+                        <h3 class="fleet-card-title display-font" data-i18n="home.fleetTillerTitle">Walk-Behind Power Tillers</h3>
+                        <p class="fleet-card-desc" data-i18n="home.fleetTillerDesc">Compact, agile rotary tillers ideal for wet paddy puddling and tight arecanut plantations.</p>
+                        <a href="farmer-dashboard.html" class="fleet-card-link" data-i18n="home.rentNow">Rent Now ↗</a>
+                    </div>
+                </article>
+
+                <!-- Card 3: Arecanut Sprayers -->
+                <article class="home-fleet-card" data-3d-tilt>
+                    <div class="fleet-img-wrap">
+                        <img src="images/Areca Palm Orchard Sprayer in Mist.png" alt="Areca Palm Orchard Sprayer in Mist" loading="lazy">
+                        <span class="fleet-rate-badge">₹850 / day</span>
+                    </div>
+                    <div class="fleet-card-body">
+                        <h3 class="fleet-card-title display-font" data-i18n="home.fleetSprayerTitle">Adike &amp; Orchard Sprayers</h3>
+                        <p class="fleet-card-desc" data-i18n="home.fleetSprayerDesc">High-pressure mist sprayers calibrated specifically for Dakshina Kannada areca palm orchards.</p>
+                        <a href="farmer-dashboard.html" class="fleet-card-link" data-i18n="home.rentNow">Rent Now ↗</a>
+                    </div>
+                </article>
+
+                <!-- Card 4: Spraying Drones -->
+                <article class="home-fleet-card" data-3d-tilt>
+                    <div class="fleet-img-wrap">
+                        <img src="images/Agricultural Drone Spraying Green Crops.png" alt="Agricultural Drone Spraying Green Crops" loading="lazy">
+                        <span class="fleet-rate-badge">₹2,200 / day</span>
+                    </div>
+                    <div class="fleet-card-body">
+                        <h3 class="fleet-card-title display-font" data-i18n="home.fleetDroneTitle">16L Crop Dusting Drones</h3>
+                        <p class="fleet-card-desc" data-i18n="home.fleetDroneDesc">Precision GPS aerial spraying for uniform pesticide and fertilizer delivery across steep terrains.</p>
+                        <a href="farmer-dashboard.html" class="fleet-card-link" data-i18n="home.rentNow">Rent Now ↗</a>
+                    </div>
+                </article>
+            </div>
+        </section>
+
+        <!-- 3D Feature Grid ("Why AgriMachConnect") -->
+        <section class="home-section home-features-section" aria-labelledby="featHeading">
+            <div class="home-section-header">
+                <span class="home-sec-eyebrow" data-i18n="home.featuresEyebrow">Why AgriMachConnect</span>
+                <h2 class="home-sec-title display-font" id="featHeading" data-i18n="home.featuresTitle">Built for Farmers. Trusted by Owners.</h2>
+                <p class="home-sec-subtitle" data-i18n="home.featuresSubtitle">Everything you need for seamless, honest, and reliable agricultural machinery sharing.</p>
+            </div>
+
+            <div class="home-features-grid">
+                <div class="home-feat-card" data-3d-tilt>
+                    <div class="feat-icon-wrap" aria-hidden="true">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="3 11 22 2 13 21 11 13 3 11"></polygon></svg>
+                    </div>
+                    <h3 class="feat-title display-font" data-i18n="home.feat1Title">Precision GPS &amp; Route Navigation</h3>
+                    <p class="feat-desc" data-i18n="home.feat1Desc">Turn-by-turn driving distances and real road navigation straight from your farm coordinates to equipment pickup.</p>
+                </div>
+
+                <div class="home-feat-card" data-3d-tilt>
+                    <div class="feat-icon-wrap" aria-hidden="true">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </div>
+                    <h3 class="feat-title display-font" data-i18n="home.feat2Title">2-Hour Cancellation Window</h3>
+                    <p class="feat-desc" data-i18n="home.feat2Desc">Cancel your booking request within 2 hours from submission time with zero penalties or friction.</p>
+                </div>
+
+                <div class="home-feat-card" data-3d-tilt>
+                    <div class="feat-icon-wrap" aria-hidden="true">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </div>
+                    <h3 class="feat-title display-font" data-i18n="home.feat3Title">Privacy Guard Protection</h3>
+                    <p class="feat-desc" data-i18n="home.feat3Desc">Owner phone numbers and coordinates remain shielded until your booking is officially accepted.</p>
+                </div>
+
+                <div class="home-feat-card" data-3d-tilt>
+                    <div class="feat-icon-wrap" aria-hidden="true">
+                        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                    </div>
+                    <h3 class="feat-title display-font" data-i18n="home.feat4Title">Direct On-Pickup Settlements</h3>
+                    <p class="feat-desc" data-i18n="home.feat4Desc">No hidden middleman markups. Transparent daily and hourly rates settled directly between farmer and owner.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Interactive Dual-Path Workflow (Farmers vs Owners) -->
+        <section class="home-section" aria-labelledby="howHeading">
+            <div class="home-section-header">
+                <span class="home-sec-eyebrow" data-i18n="home.howEyebrow">Simple 3-Step Process</span>
+                <h2 class="home-sec-title display-font" id="howHeading" data-i18n="home.howTitle">How AgriMachConnect Works</h2>
+                <p class="home-sec-subtitle" data-i18n="home.howSubtitle">From search to field operations in three transparent steps.</p>
+            </div>
+
+            <!-- Tab Switcher -->
+            <div class="how-tabs-wrap" role="tablist">
+                <button type="button" class="how-tab-btn active" id="tabHowFarmers" role="tab" aria-selected="true" data-i18n="home.tabFarmers">For Farmers (Renters)</button>
+                <button type="button" class="how-tab-btn" id="tabHowOwners" role="tab" aria-selected="false" data-i18n="home.tabOwners">For Machinery Owners</button>
+            </div>
+
+            <!-- Farmer Steps View -->
+            <div class="how-steps-grid" id="howViewFarmers">
+                <div class="how-step-card" data-3d-tilt>
+                    <div class="step-num-pill">1</div>
+                    <h3 class="step-title display-font" data-i18n="home.howStep1Title">1. Discover Nearby Machinery</h3>
+                    <p class="step-desc" data-i18n="home.howStep1Desc">Filter by equipment type and search within 25 km of your confirmed farm coordinates in Sullia.</p>
+                </div>
+                <div class="how-step-card" data-3d-tilt>
+                    <div class="step-num-pill">2</div>
+                    <h3 class="step-title display-font" data-i18n="home.howStep2Title">2. Submit Instant Booking Request</h3>
+                    <p class="step-desc" data-i18n="home.howStep2Desc">Pick rental dates and duration. You have a guaranteed 2-hour window to cancel if farm weather shifts.</p>
+                </div>
+                <div class="how-step-card" data-3d-tilt>
+                    <div class="step-num-pill">3</div>
+                    <h3 class="step-title display-font" data-i18n="home.howStep3Title">3. Navigate, Inspect &amp; Farm</h3>
+                    <p class="step-desc" data-i18n="home.howStep3Desc">Follow real road navigation to the pickup yard, inspect the machinery, and settle payment directly.</p>
+                </div>
+            </div>
+
+            <!-- Owner Steps View (Hidden by default) -->
+            <div class="how-steps-grid" id="howViewOwners" style="display:none;">
+                <div class="how-step-card" data-3d-tilt>
+                    <div class="step-num-pill">1</div>
+                    <h3 class="step-title display-font" data-i18n="home.howOwnerStep1Title">1. List Your Equipment Free</h3>
+                    <p class="step-desc" data-i18n="home.howOwnerStep1Desc">Set your daily rental rate, availability dates, and equipment specs in under 3 minutes.</p>
+                </div>
+                <div class="how-step-card" data-3d-tilt>
+                    <div class="step-num-pill">2</div>
+                    <h3 class="step-title display-font" data-i18n="home.howOwnerStep2Title">2. Review Booking Requests</h3>
+                    <p class="step-desc" data-i18n="home.howOwnerStep2Desc">Review farmer booking dates and accept requests. Your phone number unlocks only after acceptance.</p>
+                </div>
+                <div class="how-step-card" data-3d-tilt>
+                    <div class="step-num-pill">3</div>
+                    <h3 class="step-title display-font" data-i18n="home.howOwnerStep3Title">3. Handover &amp; Earn Revenue</h3>
+                    <p class="step-desc" data-i18n="home.howOwnerStep3Desc">Hand over equipment at your scheduled pickup point and collect rental revenue on handover.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- High-Impact Call to Action Banner -->
+        <section class="home-section home-cta-section" aria-labelledby="ctaHeading">
+            <div class="home-cta-inner">
+                <span class="home-sec-eyebrow" style="color:#FFD768;" data-i18n="home.ctaEyebrow">Ready to Transform Your Harvest?</span>
+                <h2 class="home-cta-title display-font" id="ctaHeading" data-i18n="home.ctaTitle">Modern Machinery Sharing is Now in Sullia</h2>
+                <p class="home-cta-subtitle" data-i18n="home.ctaSubtitle">Join over 150+ farmers and equipment owners across Dakshina Kannada. Save on heavy machinery capital while maximizing yields.</p>
+                <div class="home-cta-actions">
+                    <a class="home-button home-btn-primary" href="register.html" data-i18n="nav.register">Register Free Today 🚀</a>
+                    <a class="home-button home-btn-secondary" href="farmer-dashboard.html" data-i18n="home.heroCtaBrowse">Browse Available Fleet 🚜</a>
                 </div>
             </div>
         </section>
     </main>
+
+    <!-- Unified High-Level Footer -->
     <footer class="home-footer">
-        <a class="home-footer-brand" href="index.html" aria-label="AgriMachConnect home">
-            <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect Leaf Gear Logo">
-            <span class="home-brand-tagline" data-i18n="brandTagline">Rent | Farm | Grow Together.</span>
-        </a>
-        <p data-i18n="home.footerCopy">Connecting farms with the machinery that helps them grow.</p>
+        <div class="home-footer-inner">
+            <div class="home-footer-main">
+                <!-- Column 1: Brand & Regional Network -->
+                <div class="home-footer-brand-wrap">
+                    <a class="home-footer-brand" href="index.html" aria-label="AgriMachConnect home">
+                        <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect Leaf Gear Logo">
+                        <span class="home-brand-tagline" data-i18n="brandTagline">Rent | Farm | Grow Together.</span>
+                    </a>
+                    <p class="home-footer-mission" data-i18n="footer.mission">Connecting farms with the machinery that helps them grow. Shared equipment, stronger harvests across Karnataka.</p>
+                </div>
+
+                <!-- Column 2: Quick Links -->
+                <div class="home-footer-nav-col">
+                    <h3 class="home-footer-nav-heading" data-i18n="footer.quickLinks">Quick Links</h3>
+                    <nav class="home-footer-nav-links" aria-label="Footer quick links">
+                        <a href="aboutus.html" data-i18n="nav.aboutUs">About Us</a>
+                        <a href="contact.html" data-i18n="nav.contactUs">Contact Us</a>
+                        <a href="farmer-dashboard.html" data-i18n="nav.availableMachinery">Available Machinery</a>
+                    </nav>
+                </div>
+
+                <!-- Column 3: Legal & Policies -->
+                <div class="home-footer-nav-col">
+                    <h3 class="home-footer-nav-heading" data-i18n="footer.legal">Legal &amp; Policies</h3>
+                    <nav class="home-footer-nav-links" aria-label="Legal policies">
+                        <a href="terms-and-conditions.html" data-i18n="footer.terms">Terms &amp; Conditions</a>
+                        <a href="privacy-policy.html" data-i18n="footer.privacy">Privacy Policy</a>
+                    </nav>
+                </div>
+            </div>
+
+            <!-- Bottom Row -->
+            <div class="home-footer-bottom">
+                <p class="home-footer-copy" data-i18n="footer.copyright">Copyright © 2026 AgriMachConnect. All rights reserved.</p>
+                <div class="home-footer-pill" data-i18n="brandTagline">Rent | Farm | Grow Together.</div>
+            </div>
+        </div>
     </footer>
+
+    <!-- Three.js 3D WebGL Engine -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+    <!-- Multilingual i18n & 3D Interactive Controller -->
     <script src="translations.js"></script>
     <script src="i18n.js"></script>
+    <script src="index-3d.js"></script>
 </body>
 </html>

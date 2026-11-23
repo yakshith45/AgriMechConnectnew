@@ -1,6 +1,7 @@
 
 const express = require("express");
 const cors = require("cors");
+const fs = require("fs");
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 
@@ -12,6 +13,7 @@ const machineryOwnerRoutes = require("./routes/machineryOwnerRoutes");
 const bookingRoutes = require("./routes/bookingRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const chatRoutes = require("./routes/chatRoutes");
+const contactRoutes = require("./routes/contactRoutes");
 
 const app = express();
 
@@ -140,6 +142,19 @@ app.use("/api/bookings", bookingRoutes);
 
 // Chat APIs
 app.use("/api/chat", chatRoutes);
+
+// Contact Us Inquiry API
+app.use("/api/contact", contactRoutes);
+
+// Optional static portals (preserve API routes and health endpoints)
+const classicFrontendDir = path.join(__dirname, "../frontend");
+const smartFarmDistDir = path.join(__dirname, "../smartfarm/dist");
+if (fs.existsSync(classicFrontendDir)) {
+    app.use("/classic", express.static(classicFrontendDir));
+}
+if (fs.existsSync(smartFarmDistDir)) {
+    app.use("/smartfarm", express.static(smartFarmDistDir));
+}
 
 // Handle unknown API routes
 app.use((req, res) => {

@@ -3,10 +3,23 @@ const assert = require('node:assert/strict');
 const fs = require('fs');
 const path = require('path');
 
+function resolveFrontend(relPath) {
+    const candidates = [
+        path.resolve(__dirname, '../../frontend', relPath),
+        path.resolve('Agri Mech Connect/frontend', relPath),
+        path.resolve('../frontend', relPath),
+        path.resolve('frontend', relPath)
+    ];
+    for (const c of candidates) {
+        if (fs.existsSync(c)) return c;
+    }
+    return path.resolve(__dirname, '../../frontend', relPath);
+}
+
 test('Farmer My Bookings Interactive Route and Range Validation Suite', async (t) => {
     // 1. Validate my-bookings.html structure
     await t.test('my-bookings.html contains Leaflet CSS/JS and pickupRouteModal dialog', () => {
-        const html = fs.readFileSync(path.resolve('Agri Mech Connect/frontend/my-bookings.html'), 'utf8');
+        const html = fs.readFileSync(resolveFrontend('my-bookings.html'), 'utf8');
         assert.ok(html.includes('leaflet@1.9.4/dist/leaflet.css'), 'Must include Leaflet CSS');
         assert.ok(html.includes('leaflet@1.9.4/dist/leaflet.js'), 'Must include Leaflet JS');
         assert.ok(html.includes('id="pickupRouteModal"'), 'Must include pickupRouteModal dialog');
@@ -19,7 +32,7 @@ test('Farmer My Bookings Interactive Route and Range Validation Suite', async (t
 
     // 2. Validate my-bookings.css styles
     await t.test('my-bookings.css contains animated map button and radial container styles', () => {
-        const css = fs.readFileSync(path.resolve('Agri Mech Connect/frontend/css/my-bookings.css'), 'utf8');
+        const css = fs.readFileSync(resolveFrontend('css/my-bookings.css'), 'utf8');
         assert.ok(css.includes('.btn-pickup-route'), 'Must contain .btn-pickup-route styling');
         assert.ok(css.includes('mapPinPulse'), 'Must contain @keyframes mapPinPulse animation');
         assert.ok(css.includes('.route-pulse-beacon'), 'Must contain .route-pulse-beacon');
@@ -84,7 +97,7 @@ test('Farmer My Bookings Interactive Route and Range Validation Suite', async (t
 
     // 5. Validate my-bookings.js integration
     await t.test('my-bookings.js wires route modal, OSRM URL, and button event listeners', () => {
-        const js = fs.readFileSync(path.resolve('Agri Mech Connect/frontend/my-bookings.js'), 'utf8');
+        const js = fs.readFileSync(resolveFrontend('my-bookings.js'), 'utf8');
         assert.ok(js.includes('router.project-osrm.org'), 'Must query OSRM routing endpoint');
         assert.ok(js.includes('openPickupRouteModal'), 'Must define openPickupRouteModal');
         assert.ok(js.includes('closePickupRouteModal'), 'Must define closePickupRouteModal');
@@ -97,7 +110,7 @@ test('Farmer My Bookings Interactive Route and Range Validation Suite', async (t
 
     // 6. Validate Profile Dropdown matching Reference Screenshot 2
     await t.test('my-bookings.html and js contain all profile dropdown components', () => {
-        const html = fs.readFileSync(path.resolve('Agri Mech Connect/frontend/my-bookings.html'), 'utf8');
+        const html = fs.readFileSync(resolveFrontend('my-bookings.html'), 'utf8');
         assert.ok(html.includes('id="navUserMenuBtn"'), 'Must have profile menu button');
         assert.ok(html.includes('id="navUserMenu"'), 'Must have floating menu panel');
         assert.ok(html.includes('id="menuUserFullName"'), 'Must have user full name');
@@ -113,7 +126,7 @@ test('Farmer My Bookings Interactive Route and Range Validation Suite', async (t
 
     // 7. Validate Status Tabs (6 tabs including Completed)
     await t.test('Status tabs include All, Pending, Accepted, Rejected, Cancelled, and Completed', () => {
-        const html = fs.readFileSync(path.resolve('Agri Mech Connect/frontend/my-bookings.html'), 'utf8');
+        const html = fs.readFileSync(resolveFrontend('my-bookings.html'), 'utf8');
         assert.ok(html.includes('data-status="all"'), 'Must have all status tab');
         assert.ok(html.includes('data-status="pending"'), 'Must have pending status tab');
         assert.ok(html.includes('data-status="accepted"'), 'Must have accepted status tab');

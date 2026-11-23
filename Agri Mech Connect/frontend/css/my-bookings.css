@@ -1193,12 +1193,19 @@ header.bookings-header-nav {
 /* Card Actions Container */
 .card-actions-row {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
+    flex-direction: column;
+    gap: 10px;
     margin-top: 12px;
     padding-top: 12px;
     border-top: 1px dashed #e2e8f0;
+}
+
+.card-main-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
     flex-wrap: wrap;
 }
 
@@ -1207,22 +1214,19 @@ header.bookings-header-nav {
     align-items: center;
     gap: 6px;
     padding: 7px 14px;
-    background: #087847;
-    color: #ffffff;
-    font-size: 0.82rem;
+    font-size: 0.8rem;
     font-weight: 700;
+    background: #064e3b;
+    color: #ffffff;
     border-radius: 8px;
-    border: 1px solid #087847;
+    border: none;
     cursor: pointer;
-    box-shadow: 0 2px 6px rgba(8, 120, 71, 0.2);
     transition: all 180ms ease;
 }
 
 .btn-message-owner:hover {
-    background: #065f46;
-    border-color: #065f46;
+    background: #04382a;
     transform: translateY(-1px);
-    box-shadow: 0 4px 10px rgba(8, 120, 71, 0.28);
 }
 
 .btn-message-owner svg {
@@ -1230,28 +1234,27 @@ header.bookings-header-nav {
     height: 14px;
     stroke: currentColor;
     fill: none;
-    stroke-width: 2;
+    stroke-width: 2.2;
 }
 
 .btn-view-details {
     display: inline-flex;
     align-items: center;
-    gap: 5px;
-    padding: 6px 12px;
-    background: #ffffff;
-    color: #334155;
-    font-size: 0.82rem;
-    font-weight: 600;
+    gap: 6px;
+    padding: 7px 14px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    color: #1e293b;
     border-radius: 8px;
-    border: 1px solid #cad6c9;
     cursor: pointer;
     transition: all 180ms ease;
 }
 
 .btn-view-details:hover {
-    border-color: #087847;
-    color: #087847;
-    background: #f1f8f3;
+    background: #e2e8f0;
+    border-color: #94a3b8;
 }
 
 .btn-view-details svg {
@@ -1267,23 +1270,64 @@ header.bookings-header-nav {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
     width: 100%;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    padding: 9px 12px;
+    transition: all 200ms ease;
+    box-sizing: border-box;
+}
+
+.card-cancel-row.is-active-window {
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+
+.card-cancel-row.is-expired-window {
+    background: #f8fafc;
+    border-color: #e2e8f0;
+}
+
+.card-cancel-info {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    flex: 1;
+    min-width: 0;
 }
 
 .cancellation-countdown {
-    font-size: 0.78rem;
-    color: #b45309;
+    font-size: 0.8rem;
+    color: #92400e;
     font-weight: 700;
     margin: 0;
+    line-height: 1.35;
 }
 
-.cancellation-countdown.text-muted {
-    color: #94a3b8;
+.cancellation-countdown.text-muted,
+.cancellation-countdown.is-expired {
+    color: #64748b;
+    font-weight: 600;
+}
+
+.cancellation-deadline-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.72rem;
+    color: #475569;
+    font-weight: 500;
+}
+
+.cancellation-deadline-badge strong {
+    color: #0f172a;
+    font-weight: 700;
 }
 
 .cancel-booking-btn {
-    padding: 6px 12px;
+    padding: 7px 14px;
     font-size: 0.8rem;
     font-weight: 700;
     border: 1px solid #fca5a5;
@@ -1291,7 +1335,9 @@ header.bookings-header-nav {
     border-radius: 8px;
     background: #ffffff;
     cursor: pointer;
+    white-space: nowrap;
     transition: all 180ms ease;
+    flex-shrink: 0;
 }
 
 .cancel-booking-btn:hover:not(:disabled) {
@@ -1301,9 +1347,9 @@ header.bookings-header-nav {
 }
 
 .cancel-booking-btn:disabled {
-    opacity: 0.45;
+    opacity: 0.5;
     cursor: not-allowed;
-    background: #f8fafc;
+    background: #f1f5f9;
     border-color: #e2e8f0;
     color: #94a3b8;
 }

@@ -13,6 +13,90 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
+    <style>
+        .terms-checkbox-group {
+            margin: 18px 0 12px;
+            padding: 14px 16px;
+            background: rgba(6, 42, 26, 0.45);
+            border: 1px solid rgba(52, 211, 153, 0.32);
+            border-radius: 14px;
+            transition: border-color 200ms ease, background 200ms ease, box-shadow 200ms ease;
+        }
+        .terms-checkbox-group:hover,
+        .terms-checkbox-group:focus-within {
+            border-color: rgba(52, 211, 153, 0.65);
+            background: rgba(6, 42, 26, 0.7);
+            box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+        }
+        .terms-checkbox-label {
+            display: flex;
+            align-items: flex-start;
+            gap: 13px;
+            cursor: pointer;
+            font-size: 0.92rem;
+            line-height: 1.5;
+            color: #e2e8f0;
+            user-select: none;
+        }
+        .terms-checkbox-label input[type="checkbox"] {
+            position: absolute;
+            opacity: 0;
+            width: 0;
+            height: 0;
+            pointer-events: none;
+        }
+        .terms-checkbox-custom {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 22px;
+            height: 22px;
+            flex-shrink: 0;
+            margin-top: 2px;
+            border-radius: 6px;
+            border: 2px solid rgba(52, 211, 153, 0.65);
+            background: rgba(5, 28, 18, 0.9);
+            color: #ffffff;
+            transition: all 180ms ease;
+        }
+        .terms-checkbox-custom svg {
+            width: 14px;
+            height: 14px;
+            stroke: #ffffff;
+            opacity: 0;
+            transform: scale(0.6);
+            transition: all 180ms cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+        .terms-checkbox-label input[type="checkbox"]:focus-visible + .terms-checkbox-custom {
+            outline: 2px solid #ffda62;
+            outline-offset: 2px;
+            border-color: #ffda62;
+        }
+        .terms-checkbox-label input[type="checkbox"]:checked + .terms-checkbox-custom {
+            background: #059669;
+            border-color: #34d399;
+            box-shadow: 0 0 10px rgba(52, 211, 153, 0.4);
+        }
+        .terms-checkbox-label input[type="checkbox"]:checked + .terms-checkbox-custom svg {
+            opacity: 1;
+            transform: scale(1);
+        }
+        .terms-checkbox-text {
+            flex: 1;
+            color: rgba(241, 245, 249, 0.94);
+        }
+        .terms-link {
+            color: #ffd768;
+            text-decoration: underline;
+            text-underline-offset: 3px;
+            font-weight: 600;
+            transition: color 150ms ease, text-shadow 150ms ease;
+        }
+        .terms-link:hover {
+            color: #ffffff;
+            text-shadow: 0 0 8px rgba(255, 215, 104, 0.6);
+        }
+    </style>
 </head>
 
 <body class="register-page">
@@ -202,10 +286,45 @@
                     <button type="button" class="password-visibility-toggle" data-password-target="confirmPasswordField" aria-controls="confirmPasswordField" aria-pressed="false" data-i18n="auth.showPassword">Show</button>
                 </div>
             </div>
+            <div class="form-group terms-checkbox-group">
+                <label class="terms-checkbox-label" for="termsCheckbox">
+                    <input type="checkbox" id="termsCheckbox" name="termsAccepted" required>
+                    <span class="terms-checkbox-custom" aria-hidden="true">
+                        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="3.5 8.5 6.5 11.5 12.5 4.5"/>
+                        </svg>
+                    </span>
+                    <span class="terms-checkbox-text">
+                        <span data-i18n="auth.termsReadAgree">I have read and agree to the</span>
+                        <a href="terms-and-conditions.html" target="_blank" rel="noopener" class="terms-link" data-i18n="auth.termsAndConditions">Terms &amp; Conditions</a>
+                        <span data-i18n="auth.termsAnd">and</span>
+                        <a href="privacy-policy.html" target="_blank" rel="noopener" class="terms-link" data-i18n="auth.privacyPolicy">Privacy Policy</a>.
+                    </span>
+                </label>
+            </div>
             <p id="registrationFeedback" class="form-feedback" role="alert" aria-live="polite"></p>
             <button type="submit" class="btn btn-accent" id="registerButton" data-i18n="auth.createAccountBtn">Create Account</button>
             <p class="auth-switch"><span data-i18n="auth.alreadyHaveAccount">Already have an account?</span> <a href="login.html" data-i18n="auth.logIn">Log in</a></p>
         </form>
+            <!-- OR Divider -->
+            <div class="auth-divider" role="separator" aria-label="Alternative sign-in method">
+                <span class="auth-divider-line"></span>
+                <span class="auth-divider-text" data-i18n="auth.orDivider">OR</span>
+                <span class="auth-divider-line"></span>
+            </div>
+
+            <!-- Premium White Continue with Google Button -->
+            <button type="button" class="btn-google-auth" id="googleSignInBtn" aria-label="Continue with Google">
+                <svg class="google-icon" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                    <path fill="none" d="M0 0h48v48H0z"/>
+                </svg>
+                <span class="btn-google-text" data-i18n="auth.continueWithGoogle">Continue with Google</span>
+            </button>
+            <div id="gsiHiddenMount" style="display:none;" aria-hidden="true"></div>
     </section>
 </main>
 
@@ -225,6 +344,7 @@
 <script src="api.js"></script>
 <script src="translations.js"></script>
 <script src="i18n.js"></script>
+<script src="google-auth.js"></script>
 <script>
     const registrationForm = document.getElementById("registrationForm");
     const feedback = document.getElementById("registrationFeedback");
@@ -232,6 +352,7 @@
     const phoneInput = document.getElementById("phoneNumber");
     const passwordInput = document.getElementById("passwordField");
     const confirmationInput = document.getElementById("confirmPasswordField");
+    const termsCheckbox = document.getElementById("termsCheckbox");
     const successPopup = document.getElementById("registrationSuccess");
 
     document.querySelectorAll(".password-visibility-toggle").forEach(toggle => {
@@ -266,9 +387,16 @@
         );
     }
 
+    function validateTermsAcceptance() {
+        const i18n = window.AgriMachI18n;
+        const msg = i18n ? i18n.t("auth.valTermsRequired", "You must read and agree to the Terms & Conditions and Privacy Policy.") : "You must read and agree to the Terms & Conditions and Privacy Policy.";
+        termsCheckbox.setCustomValidity(termsCheckbox.checked ? "" : msg);
+    }
+
     phoneInput.addEventListener("input", validateMobileNumber);
     passwordInput.addEventListener("input", validatePasswordMatch);
     confirmationInput.addEventListener("input", validatePasswordMatch);
+    termsCheckbox.addEventListener("change", validateTermsAcceptance);
 
     // Update dynamic text and toggles on language switch
     window.addEventListener("languageChanged", () => {
@@ -282,6 +410,7 @@
         });
         if (phoneInput.value) validateMobileNumber();
         if (confirmationInput.value) validatePasswordMatch();
+        validateTermsAcceptance();
     });
 
     registrationForm.addEventListener("submit", async event => {
@@ -295,6 +424,7 @@
         const email = emailInput.value.trim();
         validateMobileNumber();
         validatePasswordMatch();
+        validateTermsAcceptance();
 
         if (!name) {
             document.getElementById("fullName").setCustomValidity(
@@ -309,6 +439,13 @@
             );
         } else {
             emailInput.setCustomValidity("");
+        }
+        if (!termsCheckbox.checked) {
+            validateTermsAcceptance();
+            termsCheckbox.focus();
+            if (!registrationForm.reportValidity()) {
+                return;
+            }
         }
         if (!registrationForm.reportValidity()) {
             return;
@@ -336,7 +473,8 @@
                     email,
                     phone: phoneInput.value.trim(),
                     password: passwordInput.value,
-                    role: selectedRole
+                    role: selectedRole,
+                    termsAccepted: Boolean(termsCheckbox.checked)
                 })
             });
             if (!data.user || !data.token) {

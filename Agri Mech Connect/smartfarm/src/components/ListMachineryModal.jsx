@@ -1,0 +1,412 @@
+import React, { useState } from "react";
+import { BadgeCheck, CheckCircle2, MapPin, PlusCircle, X } from "lucide-react";
+import { SULLIA_HUBS, fallbackImageForCategory, mapTypeToCategoryId } from "../data/machineryData";
+import { classicPortalUrl, createMachineryListing, getSavedSession } from "../services/api";
+
+const OWNER_TYPES = [
+  "Tractor",
+  "Power Tiller",
+  "Adike (Arecanut) Sprayer",
+  "Agricultural Drone",
+  "Harvester",
+  "Tiller / Rotavator",
+  "Trailer",
+];
+
+export default function ListMachineryModal({
+  isOpen,
+  onClose,
+  currentUser,
+  onOpenAuth,
+  onMachineryAdded,
+}) {
+  const [name, setName] = useState("");
+  const [type, setType] = useState("Tractor");
+  const [price, setPrice] = useState("1200");
+  const [priceUnit, setPriceUnit] = useState("day");
+  const [horsepower, setHorsepower] = useState("45");
+  const [hubId, setHubId] = useState(SULLIA_HUBS[0].id);
+  const [description, setDescription] = useState("");
+  const [photoPreview, setPhotoPreview] = useState("");
+
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [createdListing, setCreatedListing] = useState(null);
+
+  if (!isOpen) return null;
+
+  const selectedHub = SULLIA_HUBS.find((h) => h.id === hubId) || SULLIA_HUBS[0];
+  const categoryId = mapTypeToCategoryId(type);
+  const effectiveImage = photoPreview || fallbackImageForCategory(categoryId);
+
+  const handlePhotoFile = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2_500_000) {
+      setErrorMsg("Please choose an image smaller than 2.5 MB.");
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") setPhotoPreview(reader.result);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setErrorMsg("");
+
+    if (!name.trim()) {
+      setErrorMsg("Enter the machinery title (for example, Mahindra 575 DI Tractor).");
+      return;
+    }
+    const numPrice = Number(price);
+    if (!Number.isFinite(numPrice) || numPrice <= 0) {
+      setErrorMsg("Enter a valid positive rental rate.");
+      return;
+    }
+
+    const { token } = getSavedSession();
+    const specs = horsepower ? { horsepower_hp: Number(horsepower) || 45, condition: "Verified" } : {};
+
+    // Persist directly to PostgreSQL backend if authenticated as owner/farmer with valid session
+    if (token && currentUser?.role === "owner") {
+      setSubmitting(true);
+      try {
+        const res = await createMachineryListing(token, {
+          name: name.trim(),
+          type,
+          description:
+            description.trim() ||
+            `Well-maintained ${type} available for rent near ${selectedHub.name}.`,
+          price: numPrice,
+          price_unit: priceUnit,
+          specifications: specs,
+          location: selectedHub.name,
+          latitude: selectedHub.lat,
+          longitude: selectedHub.lng,
+          image_url: effectiveImage,
+          availability: true,
+        });
+
+        const newItem = {
+          id: `db-${res?.machinery?.id || Date.now()}`,
+          dbId: res?.machinery?.id,
+          name: name.trim(),
+          category: categoryId,
+          type,
+          brand: "Local Verified",
+          model: "",
+          price: numPrice,
+          priceUnit,
+          hourlyRate: Math.max(90, Math.round(numPrice / 5)),
+          specBadge: type === "Tractor" ? `${horsepower} HP` : type,
+          powerLabel: `${type} · Verified Sullia Fleet`,
+          location: selectedHub.name,
+          lat: selectedHub.lat,
+          lng: selectedHub.lng,
+          distanceKm: selectedHub.distanceKm,
+          ownerName: `${currentUser.name} (Verified)`,
+          verifiedOwner: true,
+          rating: 5.0,
+          rentalsCount: 1,
+          operatingHours: "07:00 – 18:00",
+          image: effectiveImage,
+          description:
+            description.trim() ||
+            `Well-maintained ${type} ready for immediate booking around ${selectedHub.name}.`,
+          highlights: ["Verified Sullia Hub", "₹0 Fee", "Zero Deposit"],
+          isLiveDb: true,
+        };
+        onMachineryAdded(newItem);
+        setCreatedListing(newItem);
+        return;
+      } catch (err) {
+        setErrorMsg(err.message || "Could not publish listing.");
+        setSubmitting(false);
+        return;
+      } finally {
+        setSubmitting(false);
+      }
+    }
+
+    // Add immediately to active SmartFarm Explorer + prompt owner registration for permanent DB storage
+    const catalogPreview = {
+      id: `sf-owner-${Date.now()}`,
+      name: name.trim(),
+      category: categoryId,
+      type,
+      brand: "Local Verified",
+      model: "",
+      price: numPrice,
+      priceUnit,
+      hourlyRate: Math.max(90, Math.round(numPrice / 5)),
+      specBadge: type === "Tractor" ? `${horsepower} HP` : type,
+      powerLabel: `${type} · Listed via SmartFarm`,
+      location: selectedHub.name,
+      lat: selectedHub.lat,
+      lng: selectedHub.lng,
+      distanceKm: selectedHub.distanceKm,
+      ownerName: currentUser?.name ? `${currentUser.name} (Verified)` : "Verified Sullia Owner",
+      verifiedOwner: true,
+      rating: 5.0,
+      rentalsCount: 1,
+      operatingHours: "07:00 – 18:00",
+      image: effectiveImage,
+      description:
+        description.trim() ||
+        `Well-maintained ${type} available for local rent near ${selectedHub.name}.`,
+      highlights: ["Added Live", "25 km Verified Zone", "Zero Commission"],
+    };
+    onMachineryAdded(catalogPreview);
+    setCreatedListing(catalogPreview);
+  };
+
+  const resetAndClose = () => {
+    setCreatedListing(null);
+    setName("");
+    setDescription("");
+    setPhotoPreview("");
+    setErrorMsg("");
+    onClose();
+  };
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#041A0F]/75 p-4 backdrop-blur-sm animate-fade-in-scale"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="list-machinery-title"
+      onClick={resetAndClose}
+    >
+      <div
+        className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-emerald-900/20 bg-white p-6 sm:p-8 shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          onClick={resetAndClose}
+          aria-label="Close modal"
+          className="absolute top-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-[#F4F8F4] text-[#072617] hover:bg-[#DCFCE7] cursor-pointer"
+        >
+          <X className="h-4.5 w-4.5" />
+        </button>
+
+        {createdListing ? (
+          <div className="py-8 text-center">
+            <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#DCFCE7] text-[#16A34A]">
+              <CheckCircle2 className="h-8 w-8" />
+            </span>
+            <h3 className="mt-4 font-display text-2xl font-extrabold text-[#072617]">
+              {createdListing.name} Published!
+            </h3>
+            <p className="mt-2 text-sm text-[#3E5B4B]">
+              Now visible in SmartFarm&apos;s Available Machinery grid at{" "}
+              <strong className="text-[#15803D]">
+                ₹{createdListing.price.toLocaleString("en-IN")}/{createdListing.priceUnit}
+              </strong>{" "}
+              near {createdListing.location}.
+            </p>
+            {!createdListing.isLiveDb && (
+              <div className="mt-4 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 text-xs font-medium text-amber-900">
+                Sign in with an Owner account (or create one below) to permanently sync listings to
+                the AgriMachConnect PostgreSQL fleet.
+              </div>
+            )}
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={resetAndClose}
+                className="rounded-full bg-[#FACC15] px-6 py-2.5 text-sm font-extrabold text-[#052E16] cursor-pointer"
+              >
+                View in Machinery Fleet
+              </button>
+              {!currentUser && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    resetAndClose();
+                    onOpenAuth("register");
+                  }}
+                  className="rounded-full bg-[#072617] px-6 py-2.5 text-sm font-bold text-white cursor-pointer"
+                >
+                  Create Owner Account
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="pr-8">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#DCFCE7] px-3 py-1 text-xs font-extrabold text-[#14532D] uppercase">
+                <PlusCircle className="h-3.5 w-3.5" />
+                <span>Owner Listing Portal</span>
+              </span>
+              <h3
+                id="list-machinery-title"
+                className="mt-2 font-display text-2xl font-extrabold text-[#072617]"
+              >
+                List Your Farm Machinery
+              </h3>
+              <p className="mt-1 text-xs sm:text-sm text-[#425E4E]">
+                Zero commission fee · Protected contact privacy · 25 km Sullia service zone
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-bold text-[#2B4A39] uppercase">
+                  Machinery Title *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Kubota MU4501 4WD Tractor"
+                  className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-[#F7FAF7] px-3.5 py-2.5 text-sm font-medium text-[#072617] focus:border-[#16A34A] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#2B4A39] uppercase">
+                  Category *
+                </label>
+                <select
+                  value={type}
+                  onChange={(e) => setType(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-[#F7FAF7] px-3.5 py-2.5 text-sm font-medium text-[#072617] focus:border-[#16A34A] focus:outline-none"
+                >
+                  {OWNER_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label className="block text-xs font-bold text-[#2B4A39] uppercase">
+                  Rental Rate (₹) *
+                </label>
+                <input
+                  type="number"
+                  min={50}
+                  required
+                  value={price}
+                  onChange={(e) => setPrice(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-[#F7FAF7] px-3.5 py-2.5 text-sm font-bold text-[#072617] focus:border-[#16A34A] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#2B4A39] uppercase">Unit</label>
+                <select
+                  value={priceUnit}
+                  onChange={(e) => setPriceUnit(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-[#F7FAF7] px-3.5 py-2.5 text-sm font-medium text-[#072617] focus:border-[#16A34A] focus:outline-none"
+                >
+                  <option value="day">Per Day</option>
+                  <option value="hour">Per Hour</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#2B4A39] uppercase">
+                  Power (HP)
+                </label>
+                <input
+                  type="number"
+                  min={2}
+                  max={150}
+                  value={horsepower}
+                  onChange={(e) => setHorsepower(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-[#F7FAF7] px-3.5 py-2.5 text-sm font-medium text-[#072617] focus:border-[#16A34A] focus:outline-none"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label className="block text-xs font-bold text-[#2B4A39] uppercase">
+                  <span className="inline-flex items-center gap-1">
+                    <MapPin className="h-3.5 w-3.5 text-[#16A34A]" /> Sullia Pickup Village *
+                  </span>
+                </label>
+                <select
+                  value={hubId}
+                  onChange={(e) => setHubId(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-[#F7FAF7] px-3.5 py-2.5 text-sm font-medium text-[#072617] focus:border-[#16A34A] focus:outline-none"
+                >
+                  {SULLIA_HUBS.map((hub) => (
+                    <option key={hub.id} value={hub.id}>
+                      {hub.name} ({hub.distanceKm} km from center)
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#2B4A39] uppercase">
+                  Machinery Photo (Optional)
+                </label>
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={handlePhotoFile}
+                  className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-[#F7FAF7] px-3 py-2 text-xs text-[#2B4A39] file:mr-2.5 file:rounded-lg file:border-0 file:bg-[#072617] file:px-3 file:py-1 file:text-xs file:font-bold file:text-[#FACC15]"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-[#2B4A39] uppercase">
+                Highlights &amp; Description
+              </label>
+              <textarea
+                rows={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="4WD orchard ready, includes rotavator hitch and daily maintenance..."
+                className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-[#F7FAF7] px-3.5 py-2 text-sm text-[#072617] focus:border-[#16A34A] focus:outline-none"
+              />
+            </div>
+
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-[#F4F8F4] px-4 py-2.5 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-[#14532D]">
+                <BadgeCheck className="h-4 w-4 text-[#16A34A]" />
+                GPS verified inside 25 km Sullia Taluk zone
+              </span>
+              <a
+                href={classicPortalUrl("add-machinery.html")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="font-bold text-[#15803D] hover:underline"
+              >
+                Full Portal ↗
+              </a>
+            </div>
+
+            {errorMsg && (
+              <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2 text-xs font-bold text-red-700">
+                {errorMsg}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full rounded-full bg-[#FACC15] py-3.5 text-sm font-extrabold text-[#052E16] shadow-md transition hover:bg-[#FDE047] cursor-pointer disabled:opacity-60"
+            >
+              {submitting ? "Publishing Listing..." : "Publish Machinery to SmartFarm"}
+            </button>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+

@@ -3,157 +3,1418 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Learn how AgriMachConnect connects farmers with nearby agricultural machinery owners.">
-    <title>The Eco-Immersive Scroll | AgriMachConnect</title>
+    <meta name="description" content="Discover how AgriMachConnect connects farmers with verified agricultural machinery owners in Sullia and across Karnataka. Empowering agriculture through shared equipment and zero commission.">
+    <title>About Us | AgriMachConnect — Smart Farming Starts Here</title>
     <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
     <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
     <link rel="apple-touch-icon" href="images/agrimach-icon.png">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    fontFamily: { sans: ["Inter", "sans-serif"], display: ["Outfit", "sans-serif"] },
-                    colors: { forest: "#061b12", moss: "#0d3822", gold: "#eab308", cream: "#f4f6f0" },
-                    boxShadow: { gold: "0 0 30px rgba(234,179,8,.26)", card: "0 20px 60px rgba(3,21,11,.12)" }
-                }
-            }
-        };
-    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="css/style.css">
     <style>
-        html { scroll-behavior: smooth; }
-        body { font-family: "DM Sans", sans-serif; }
-        h1, h2, h3, h4, .display { font-family: "Outfit", sans-serif; }
-        .hero-mesh { background: radial-gradient(circle at 82% 22%, rgba(34, 99, 57, .42), transparent 32%), radial-gradient(circle at 14% 80%, rgba(18, 92, 53, .35), transparent 35%), #061b12; }
-        .gold-line { background: linear-gradient(90deg, #eab308, #f8dc67, transparent); }
-        .leaf { border-radius: 100% 0 100% 0; filter: blur(1px); transform: rotate(-24deg); }
-        .grain { background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.05'/%3E%3C/svg%3E"); }
-        .swoosh { border-bottom: 3px solid #eab308; border-radius: 0 0 60% 40%; transform: rotate(-3deg); }
+        :root {
+            --ab-forest: #063B2E;
+            --ab-dark-forest: #022C22;
+            --ab-deep-green: #04251c;
+            --ab-emerald: #059669;
+            --ab-emerald-dark: #064E3B;
+            --ab-mint: #34D399;
+            --ab-light-green: #E9F8EF;
+            --ab-gold: #EAB308;
+            --ab-gold-light: #FFC857;
+            --ab-bg: #F4F8F5;
+            --ab-card-bg: #FFFFFF;
+            --ab-text-main: #172B24;
+            --ab-text-muted: #4B6358;
+            --ab-border: rgba(6, 78, 59, 0.12);
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body.about-page-elite {
+            margin: 0;
+            padding: 0;
+            background-color: var(--ab-bg);
+            color: var(--ab-text-main);
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            line-height: 1.65;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        h1, h2, h3, h4, .display-font {
+            font-family: 'Outfit', 'Inter', sans-serif;
+        }
+
+        /* Top Sticky Navbar */
+        .ab-nav-header {
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            background: rgba(6, 59, 46, 0.95);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border-bottom: 1px solid rgba(52, 211, 153, 0.22);
+            padding: 12px clamp(20px, 5vw, 64px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+            transition: background 200ms ease, box-shadow 200ms ease;
+        }
+
+        .ab-nav-inner {
+            max-width: 1280px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 20px;
+        }
+
+        .ab-logo {
+            display: inline-flex;
+            flex-direction: column;
+            align-items: flex-start;
+            text-decoration: none;
+        }
+
+        .ab-logo img {
+            width: min(210px, 50vw);
+            height: 40px;
+            object-fit: contain;
+            object-position: left center;
+            transition: transform 200ms ease, filter 200ms ease;
+        }
+
+        .ab-logo:hover img {
+            transform: translateY(-1px);
+            filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.55));
+        }
+
+        .ab-brand-tagline {
+            margin-top: 2px;
+            color: #ffffff;
+            font-size: 0.72rem;
+            font-weight: 600;
+            letter-spacing: 0.06em;
+        }
+
+        .ab-nav-links {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .ab-nav-link {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 8px 16px;
+            border-radius: 999px;
+            color: rgba(255, 255, 255, 0.88);
+            font-size: 0.9rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 180ms ease;
+        }
+
+        .ab-nav-link:hover {
+            color: #ffffff;
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .ab-nav-link.active {
+            background: rgba(52, 211, 153, 0.22);
+            border: 1px solid rgba(52, 211, 153, 0.45);
+            color: #9be7b4;
+        }
+
+        .ab-nav-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 8px 18px;
+            border-radius: 999px;
+            background: #EAB308;
+            color: #063B2E;
+            font-size: 0.9rem;
+            font-weight: 700;
+            text-decoration: none;
+            box-shadow: 0 2px 10px rgba(234, 179, 8, 0.3);
+            transition: all 180ms ease;
+        }
+
+        .ab-nav-btn:hover {
+            background: #FACC15;
+            transform: translateY(-1px);
+            box-shadow: 0 4px 14px rgba(234, 179, 8, 0.45);
+        }
+
+        /* Hero Banner */
+        .ab-hero {
+            position: relative;
+            background: linear-gradient(135deg, #063B2E 0%, #03241b 50%, #011711 100%);
+            color: #ffffff;
+            padding: clamp(64px, 8vw, 110px) clamp(20px, 5vw, 64px) clamp(54px, 7vw, 90px);
+            overflow: hidden;
+            border-bottom: 3px solid rgba(234, 179, 8, 0.6);
+        }
+
+        .ab-hero-bg {
+            position: absolute;
+            inset: 0;
+            background-image: 
+                linear-gradient(115deg, rgba(6, 59, 46, 0.92) 0%, rgba(3, 36, 27, 0.88) 55%, rgba(2, 23, 17, 0.95) 100%),
+                url("images/Golden%20Hour%20Tractor%20in%20Farmland.png");
+            background-size: cover;
+            background-position: center 38%;
+            opacity: 0.35;
+            pointer-events: none;
+        }
+
+        .ab-hero-mesh {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 85% 25%, rgba(52, 211, 153, 0.22) 0%, transparent 55%),
+                        radial-gradient(circle at 15% 75%, rgba(234, 179, 8, 0.16) 0%, transparent 45%);
+            pointer-events: none;
+        }
+
+        .ab-hero-inner {
+            position: relative;
+            z-index: 1;
+            max-width: 1280px;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 40px;
+        }
+
+        .ab-hero-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 7px 18px;
+            border-radius: 999px;
+            background: rgba(52, 211, 153, 0.16);
+            border: 1px solid rgba(52, 211, 153, 0.4);
+            color: #a7f3d0;
+            font-size: 0.84rem;
+            font-weight: 700;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            width: fit-content;
+        }
+
+        .ab-hero-content {
+            display: grid;
+            grid-template-columns: 1.15fr 0.85fr;
+            gap: 48px;
+            align-items: center;
+        }
+
+        .ab-hero-title {
+            margin: 0;
+            font-size: clamp(2.8rem, 5.5vw, 4.6rem);
+            font-weight: 800;
+            line-height: 1.05;
+            letter-spacing: -0.025em;
+            color: #ffffff;
+        }
+
+        .ab-hero-title-highlight {
+            position: relative;
+            display: inline-block;
+            color: #ffda62;
+            font-style: italic;
+        }
+
+        .ab-hero-title-highlight::after {
+            content: "";
+            position: absolute;
+            left: 0;
+            bottom: -6px;
+            width: 100%;
+            height: 4px;
+            background: linear-gradient(90deg, #eab308, #ffd768, transparent);
+            border-radius: 2px;
+        }
+
+        .ab-hero-lead {
+            margin: 22px 0 0;
+            font-size: clamp(1.05rem, 2vw, 1.25rem);
+            line-height: 1.68;
+            color: rgba(236, 253, 245, 0.88);
+            max-width: 640px;
+        }
+
+        .ab-hero-actions {
+            margin-top: 32px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .ab-hero-btn-primary {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            padding: 14px 28px;
+            border-radius: 999px;
+            background: #EAB308;
+            color: #063B2E;
+            font-size: 1rem;
+            font-weight: 700;
+            text-decoration: none;
+            box-shadow: 0 4px 18px rgba(234, 179, 8, 0.35);
+            transition: all 180ms ease;
+        }
+
+        .ab-hero-btn-primary:hover {
+            background: #FACC15;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 24px rgba(234, 179, 8, 0.5);
+        }
+
+        .ab-hero-btn-secondary {
+            display: inline-flex;
+            align-items: center;
+            gap: 9px;
+            padding: 14px 26px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            color: #ffffff;
+            font-size: 1rem;
+            font-weight: 600;
+            text-decoration: none;
+            backdrop-filter: blur(10px);
+            transition: all 180ms ease;
+        }
+
+        .ab-hero-btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+            border-color: #ffd768;
+            color: #ffd768;
+        }
+
+        /* Hero Right Media Card */
+        .ab-hero-media-wrap {
+            position: relative;
+        }
+
+        .ab-hero-card-glow {
+            position: absolute;
+            inset: -14px;
+            border-radius: 36px;
+            border: 1px solid rgba(234, 179, 8, 0.35);
+            background: rgba(52, 211, 153, 0.05);
+            pointer-events: none;
+        }
+
+        .ab-hero-media-card {
+            position: relative;
+            border-radius: 28px;
+            overflow: hidden;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.4);
+            background: rgba(6, 42, 26, 0.6);
+            backdrop-filter: blur(12px);
+            padding: 12px;
+        }
+
+        .ab-hero-media-img {
+            width: 100%;
+            height: clamp(280px, 32vw, 380px);
+            object-fit: cover;
+            border-radius: 20px;
+            display: block;
+        }
+
+        .ab-hero-float-badge {
+            position: absolute;
+            bottom: 24px;
+            left: 24px;
+            display: inline-flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 18px;
+            border-radius: 999px;
+            background: rgba(6, 59, 46, 0.88);
+            border: 1px solid rgba(234, 179, 8, 0.4);
+            backdrop-filter: blur(10px);
+            color: #ffffff;
+            font-size: 0.88rem;
+            font-weight: 700;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+        }
+
+        .ab-hero-float-badge-icon {
+            width: 18px;
+            height: 18px;
+            color: #eab308;
+        }
+
+        /* Live Metrics Ticker Bar */
+        .ab-stats-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+            padding-top: 36px;
+            border-top: 1px solid rgba(255, 255, 255, 0.15);
+        }
+
+        .ab-stat-card {
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 18px;
+            padding: 20px 22px;
+            backdrop-filter: blur(8px);
+            transition: all 200ms ease;
+        }
+
+        .ab-stat-card:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(52, 211, 153, 0.4);
+            transform: translateY(-2px);
+        }
+
+        .ab-stat-num {
+            font-size: clamp(2rem, 3.5vw, 2.6rem);
+            font-weight: 800;
+            color: #ffda62;
+            line-height: 1;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        .ab-stat-label {
+            margin: 8px 0 0;
+            font-size: 0.86rem;
+            font-weight: 600;
+            color: rgba(236, 253, 245, 0.8);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        /* Common Section Containers */
+        .ab-section {
+            padding: clamp(60px, 8vw, 100px) clamp(20px, 5vw, 64px);
+        }
+
+        .ab-container {
+            max-width: 1280px;
+            margin: 0 auto;
+        }
+
+        .ab-section-eyebrow {
+            margin: 0 0 10px;
+            font-size: 0.82rem;
+            font-weight: 800;
+            letter-spacing: 0.22em;
+            text-transform: uppercase;
+            color: var(--ab-emerald);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .ab-section-heading {
+            margin: 0;
+            font-size: clamp(2.2rem, 4vw, 3.2rem);
+            font-weight: 800;
+            line-height: 1.15;
+            color: var(--ab-emerald-dark);
+            letter-spacing: -0.02em;
+        }
+
+        .ab-section-sub {
+            margin: 14px 0 0;
+            font-size: 1.08rem;
+            line-height: 1.65;
+            color: var(--ab-text-muted);
+            max-width: 700px;
+        }
+
+        /* Our Story Section */
+        .ab-story-section {
+            background: #ffffff;
+            border-bottom: 1px solid var(--ab-border);
+        }
+
+        .ab-story-grid {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: clamp(36px, 6vw, 72px);
+            align-items: center;
+        }
+
+        .ab-story-copy p {
+            margin: 18px 0 0;
+            font-size: 1.02rem;
+            line-height: 1.75;
+            color: var(--ab-text-main);
+        }
+
+        .ab-story-copy p strong {
+            color: var(--ab-emerald-dark);
+        }
+
+        .ab-story-card {
+            position: relative;
+            border-radius: 28px;
+            overflow: hidden;
+            box-shadow: 0 20px 50px rgba(6, 59, 46, 0.12);
+            border: 1px solid rgba(6, 78, 59, 0.12);
+        }
+
+        .ab-story-card img {
+            width: 100%;
+            height: clamp(320px, 36vw, 460px);
+            object-fit: cover;
+            display: block;
+            transition: transform 700ms ease;
+        }
+
+        .ab-story-card:hover img {
+            transform: scale(1.04);
+        }
+
+        .ab-story-badge-overlay {
+            position: absolute;
+            bottom: 24px;
+            left: 24px;
+            right: 24px;
+            padding: 16px 20px;
+            border-radius: 18px;
+            background: rgba(6, 59, 46, 0.92);
+            border: 1px solid rgba(234, 179, 8, 0.4);
+            backdrop-filter: blur(10px);
+            color: #ffffff;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        .ab-story-badge-title {
+            margin: 0;
+            font-size: 1rem;
+            font-weight: 700;
+            color: #ffda62;
+        }
+
+        .ab-story-badge-desc {
+            margin: 4px 0 0;
+            font-size: 0.84rem;
+            color: rgba(236, 253, 245, 0.85);
+            line-height: 1.45;
+        }
+
+        /* Three Pillars Cards */
+        .ab-pillars-section {
+            background: #F4F8F5;
+        }
+
+        .ab-pillars-grid {
+            margin-top: 48px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 28px;
+        }
+
+        .ab-pillar-card {
+            background: #ffffff;
+            border-radius: 24px;
+            padding: 36px 30px;
+            border: 1px solid var(--ab-border);
+            box-shadow: 0 8px 30px rgba(6, 59, 46, 0.05);
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+            position: relative;
+            overflow: hidden;
+            transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease;
+        }
+
+        .ab-pillar-card::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #059669, #EAB308);
+            opacity: 0;
+            transition: opacity 220ms ease;
+        }
+
+        .ab-pillar-card:hover {
+            transform: translateY(-4px);
+            box-shadow: 0 16px 40px rgba(6, 59, 46, 0.1);
+            border-color: rgba(5, 150, 105, 0.35);
+        }
+
+        .ab-pillar-card:hover::before {
+            opacity: 1;
+        }
+
+        .ab-pillar-tag {
+            font-size: 0.76rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.14em;
+            color: #059669;
+        }
+
+        .ab-pillar-icon {
+            width: 48px;
+            height: 48px;
+            border-radius: 14px;
+            background: #E9F8EF;
+            color: #064E3B;
+            display: grid;
+            place-items: center;
+        }
+
+        .ab-pillar-title {
+            margin: 0;
+            font-size: 1.45rem;
+            font-weight: 700;
+            color: var(--ab-emerald-dark);
+            line-height: 1.25;
+        }
+
+        .ab-pillar-desc {
+            margin: 0;
+            font-size: 0.96rem;
+            color: var(--ab-text-muted);
+            line-height: 1.65;
+        }
+
+        /* Technology & Innovation Section */
+        .ab-tech-section {
+            background: linear-gradient(135deg, #063B2E 0%, #03251c 100%);
+            color: #ffffff;
+            border-top: 1px solid rgba(52, 211, 153, 0.2);
+            border-bottom: 1px solid rgba(52, 211, 153, 0.2);
+        }
+
+        .ab-tech-section .ab-section-heading {
+            color: #ffffff;
+        }
+
+        .ab-tech-section .ab-section-sub {
+            color: rgba(236, 253, 245, 0.8);
+        }
+
+        .ab-tech-grid {
+            margin-top: 52px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 24px;
+        }
+
+        .ab-tech-card {
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 20px;
+            padding: 28px 24px;
+            backdrop-filter: blur(10px);
+            transition: all 220ms ease;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .ab-tech-card:hover {
+            background: rgba(255, 255, 255, 0.1);
+            border-color: rgba(52, 211, 153, 0.45);
+            transform: translateY(-3px);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+        }
+
+        .ab-tech-card-icon {
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: rgba(52, 211, 153, 0.16);
+            border: 1px solid rgba(52, 211, 153, 0.35);
+            color: #ffda62;
+            display: grid;
+            place-items: center;
+        }
+
+        .ab-tech-title {
+            margin: 0;
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: #ffffff;
+        }
+
+        .ab-tech-desc {
+            margin: 0;
+            font-size: 0.9rem;
+            color: rgba(236, 253, 245, 0.75);
+            line-height: 1.6;
+        }
+
+        /* 3-Step Lifecycle Section */
+        .ab-steps-section {
+            background: #ffffff;
+        }
+
+        .ab-steps-grid {
+            margin-top: 52px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 32px;
+            position: relative;
+        }
+
+        .ab-step-card {
+            background: #F9FBF9;
+            border: 1px solid var(--ab-border);
+            border-radius: 24px;
+            padding: 36px 30px;
+            position: relative;
+            transition: all 220ms ease;
+        }
+
+        .ab-step-card:hover {
+            background: #ffffff;
+            border-color: rgba(5, 150, 105, 0.4);
+            box-shadow: 0 16px 40px rgba(6, 59, 46, 0.08);
+            transform: translateY(-3px);
+        }
+
+        .ab-step-num {
+            font-size: 3.5rem;
+            font-weight: 900;
+            color: rgba(6, 78, 59, 0.12);
+            line-height: 1;
+            font-family: 'Outfit', sans-serif;
+            margin-bottom: 12px;
+        }
+
+        .ab-step-title {
+            margin: 0;
+            font-size: 1.35rem;
+            font-weight: 700;
+            color: var(--ab-emerald-dark);
+        }
+
+        .ab-step-desc {
+            margin: 10px 0 0;
+            font-size: 0.95rem;
+            color: var(--ab-text-muted);
+            line-height: 1.65;
+        }
+
+        /* Fleet Showcase Strip */
+        .ab-fleet-section {
+            background: #E9F8EF;
+            border-top: 1px solid rgba(6, 78, 59, 0.08);
+            border-bottom: 1px solid rgba(6, 78, 59, 0.08);
+        }
+
+        .ab-fleet-grid {
+            margin-top: 44px;
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 20px;
+        }
+
+        .ab-fleet-item {
+            border-radius: 20px;
+            overflow: hidden;
+            background: #ffffff;
+            border: 1px solid rgba(6, 78, 59, 0.1);
+            box-shadow: 0 8px 24px rgba(6, 59, 46, 0.05);
+            transition: transform 200ms ease;
+        }
+
+        .ab-fleet-item:hover {
+            transform: translateY(-3px);
+        }
+
+        .ab-fleet-img {
+            width: 100%;
+            height: 160px;
+            object-fit: cover;
+            display: block;
+        }
+
+        .ab-fleet-caption {
+            padding: 14px 16px;
+        }
+
+        .ab-fleet-title {
+            margin: 0;
+            font-size: 0.96rem;
+            font-weight: 700;
+            color: var(--ab-emerald-dark);
+        }
+
+        .ab-fleet-meta {
+            margin: 4px 0 0;
+            font-size: 0.8rem;
+            color: var(--ab-text-muted);
+        }
+
+        /* FAQ Accordion Section */
+        .ab-faq-section {
+            background: #ffffff;
+        }
+
+        .ab-faq-list {
+            margin-top: 48px;
+            max-width: 860px;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+
+        .ab-faq-item {
+            border: 1px solid var(--ab-border);
+            border-radius: 16px;
+            background: #F9FBF9;
+            overflow: hidden;
+            transition: border-color 180ms ease;
+        }
+
+        .ab-faq-item[open] {
+            border-color: rgba(5, 150, 105, 0.4);
+            background: #ffffff;
+            box-shadow: 0 6px 24px rgba(6, 59, 46, 0.06);
+        }
+
+        .ab-faq-question {
+            padding: 20px 24px;
+            font-size: 1.05rem;
+            font-weight: 700;
+            color: var(--ab-emerald-dark);
+            cursor: pointer;
+            user-select: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 14px;
+            list-style: none;
+        }
+
+        .ab-faq-question::-webkit-details-marker {
+            display: none;
+        }
+
+        .ab-faq-icon {
+            width: 20px;
+            height: 20px;
+            color: var(--ab-emerald);
+            transition: transform 200ms ease;
+            flex-shrink: 0;
+        }
+
+        .ab-faq-item[open] .ab-faq-icon {
+            transform: rotate(180deg);
+        }
+
+        .ab-faq-answer {
+            padding: 0 24px 20px;
+            font-size: 0.96rem;
+            color: var(--ab-text-main);
+            line-height: 1.7;
+        }
+
+        /* Dual Gateway CTA */
+        .ab-cta-section {
+            background: #F4F8F5;
+        }
+
+        .ab-cta-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 28px;
+        }
+
+        .ab-cta-card {
+            border-radius: 28px;
+            padding: clamp(36px, 5vw, 54px) clamp(28px, 4vw, 44px);
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 24px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 16px 40px rgba(6, 59, 46, 0.08);
+        }
+
+        .ab-cta-farmer {
+            background: linear-gradient(135deg, #063B2E 0%, #03271e 100%);
+            color: #ffffff;
+            border: 1px solid rgba(52, 211, 153, 0.35);
+        }
+
+        .ab-cta-owner {
+            background: linear-gradient(135deg, #0b4534 0%, #063024 100%);
+            color: #ffffff;
+            border: 1px solid rgba(234, 179, 8, 0.35);
+        }
+
+        .ab-cta-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 14px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            width: fit-content;
+        }
+
+        .ab-cta-farmer .ab-cta-badge {
+            background: rgba(52, 211, 153, 0.18);
+            border: 1px solid rgba(52, 211, 153, 0.4);
+            color: #9be7b4;
+        }
+
+        .ab-cta-owner .ab-cta-badge {
+            background: rgba(234, 179, 8, 0.18);
+            border: 1px solid rgba(234, 179, 8, 0.4);
+            color: #ffda62;
+        }
+
+        .ab-cta-title {
+            margin: 0;
+            font-size: clamp(1.8rem, 3vw, 2.3rem);
+            font-weight: 800;
+            line-height: 1.15;
+            color: #ffffff;
+        }
+
+        .ab-cta-desc {
+            margin: 10px 0 0;
+            font-size: 1rem;
+            line-height: 1.6;
+            color: rgba(236, 253, 245, 0.85);
+        }
+
+        .ab-cta-btn-wrap {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+        }
+
+        .ab-cta-btn-accent {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 26px;
+            border-radius: 999px;
+            background: #EAB308;
+            color: #063B2E;
+            font-size: 0.95rem;
+            font-weight: 700;
+            text-decoration: none;
+            box-shadow: 0 4px 14px rgba(234, 179, 8, 0.3);
+            transition: all 180ms ease;
+        }
+
+        .ab-cta-btn-accent:hover {
+            background: #FACC15;
+            transform: translateY(-2px);
+        }
+
+        .ab-cta-btn-outline {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 12px 22px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            color: #ffffff;
+            font-size: 0.95rem;
+            font-weight: 600;
+            text-decoration: none;
+            transition: all 180ms ease;
+        }
+
+        .ab-cta-btn-outline:hover {
+            background: rgba(255, 255, 255, 0.16);
+            color: #ffd768;
+        }
+
+        /* Responsive Breakpoints */
+        @media (max-width: 1024px) {
+            .ab-hero-content {
+                grid-template-columns: 1fr;
+                gap: 40px;
+            }
+
+            .ab-story-grid {
+                grid-template-columns: 1fr;
+                gap: 40px;
+            }
+
+            .ab-pillars-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+
+            .ab-tech-grid {
+                grid-template-columns: 1fr 1fr;
+                gap: 16px;
+            }
+
+            .ab-steps-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+
+            .ab-fleet-grid {
+                grid-template-columns: 1fr 1fr;
+                gap: 16px;
+            }
+
+            .ab-cta-grid {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+        }
+
+        @media (max-width: 720px) {
+            .ab-stats-grid {
+                grid-template-columns: 1fr 1fr;
+                gap: 14px;
+            }
+
+            .ab-nav-header {
+                padding: 10px 16px;
+            }
+
+            .ab-nav-inner {
+                flex-wrap: wrap;
+                gap: 12px;
+                justify-content: center;
+            }
+
+            .ab-logo img {
+                width: 170px;
+                height: 34px;
+            }
+
+            .ab-nav-links {
+                justify-content: center;
+            }
+
+            .ab-hero-title {
+                font-size: 2.4rem;
+            }
+
+            .ab-tech-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .ab-fleet-grid {
+                grid-template-columns: 1fr;
+            }
+        }
     </style>
 </head>
-<body class="bg-cream text-forest antialiased">
-    <header class="absolute inset-x-0 top-0 z-20">
-        <nav class="mx-auto flex max-w-7xl items-center justify-between px-6 py-6 lg:px-10" aria-label="Main navigation">
-            <a href="index.html" class="logo-wrap site-brand site-brand--dark" aria-label="AgriMachConnect home">
-                <picture class="brand-picture">
-            <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
-            <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg">
-        </picture>
-                <span class="site-brand-tagline" data-i18n="brand.tagline">Rent | Farm | Grow Together.</span>
+<body class="about-page-elite">
+
+    <!-- Top Sticky Header -->
+    <header class="ab-nav-header" role="banner">
+        <div class="ab-nav-inner">
+            <a class="ab-logo" href="index.html" aria-label="AgriMachConnect Home">
+                <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect Leaf Gear Logo">
+                <span class="ab-brand-tagline" data-i18n="brandTagline">Rent | Farm | Grow Together.</span>
             </a>
-            <div class="flex items-center gap-3 text-sm font-semibold sm:gap-8">
-                <a class="text-white/70 transition hover:text-white" href="index.html" data-i18n="nav.home">Home</a>
-                <a class="text-gold" href="aboutus.html" aria-current="page" data-i18n="nav.aboutUs">About us</a>
-                <a class="text-white/70 transition hover:text-white" href="login.html" data-i18n="nav.login">Login</a>
-                <a class="rounded-full bg-gold px-5 py-3 text-forest shadow-gold transition hover:-translate-y-0.5 hover:bg-yellow-300" href="register.html?role=farmer"><span data-i18n="nav.register">Register</span> <span aria-hidden="true">↗</span></a>
-            </div>
-        </nav>
+            <nav class="ab-nav-links" aria-label="Main Navigation">
+                <a href="index.html" class="ab-nav-link" data-i18n="nav.home">Home</a>
+                <a href="aboutus.html" class="ab-nav-link active" aria-current="page" data-i18n="nav.aboutUs">About Us</a>
+                <a href="farmer-dashboard.html" class="ab-nav-link" data-i18n="nav.availableMachinery">Machinery</a>
+                <a href="terms-and-conditions.html" class="ab-nav-link" data-i18n="nav.terms">Terms</a>
+                <a href="contact.html" class="ab-nav-link" data-i18n="nav.contactUs">Contact</a>
+                <div id="langSelectorMount"></div>
+                <a href="login.html" class="ab-nav-btn" data-i18n="nav.login">Login</a>
+            </nav>
+        </div>
     </header>
 
     <main>
-        <section class="hero-mesh grain relative isolate min-h-[760px] overflow-hidden text-white">
-            <div class="pointer-events-none absolute -right-32 top-24 h-96 w-96 rounded-full bg-emerald-400/10 blur-3xl"></div>
-            <div class="leaf absolute -left-20 top-56 h-80 w-44 bg-emerald-800/40"></div>
-            <div class="leaf absolute -right-16 top-36 h-[30rem] w-56 rotate-[24deg] bg-emerald-700/30"></div>
-            <div class="absolute inset-0 -z-10 bg-[linear-gradient(115deg,rgba(6,27,18,.96),rgba(6,27,18,.55),rgba(6,27,18,.72)),url('images/Golden%20Hour%20Tractor%20in%20Farmland.png')] bg-cover bg-center opacity-80"></div>
-            <div class="pointer-events-none absolute -right-20 top-48 h-px w-[70%] rotate-[28deg] bg-gradient-to-r from-transparent via-gold/80 to-transparent shadow-gold"></div>
-            <div class="pointer-events-none absolute -right-24 top-64 h-px w-[62%] rotate-[28deg] bg-gradient-to-r from-transparent via-yellow-100/40 to-transparent"></div>
-            <div class="mx-auto grid max-w-7xl items-center gap-16 px-6 pb-28 pt-44 lg:grid-cols-[1.02fr_.98fr] lg:px-10 lg:pt-52">
-                <div class="max-w-3xl">
-                    <p class="mb-7 flex items-center gap-3 text-xs font-bold uppercase tracking-[.28em] text-gold"><span class="h-px w-10 bg-gold"></span> About AgriMachConnect</p>
-                    <h1 class="display text-5xl font-semibold leading-[.98] tracking-tight sm:text-7xl lg:text-8xl"><span data-i18n="about.titleMain">Better access to machinery.</span><br><span class="relative inline-block text-gold"><span data-i18n="about.titleSub">Stronger farms.</span><span class="swoosh absolute -bottom-3 left-0 h-4 w-full opacity-80"></span></span></h1>
-                    <p class="mt-9 max-w-xl text-lg leading-8 text-emerald-50/70" data-i18n="about.description">We make it easier for farmers and machinery owners to find one another, share resources, and keep agriculture moving forward.</p>
-                    <a href="#our-story" class="mt-10 inline-flex items-center gap-3 rounded-full bg-gold px-7 py-4 font-bold text-forest shadow-gold transition hover:-translate-y-1 hover:bg-yellow-300"><span data-i18n="about.discoverMission">Discover our mission</span> <span class="text-lg">↗</span></a>
+        <!-- Hero Section -->
+        <section class="ab-hero" aria-labelledby="aboutHeroHeading">
+            <div class="ab-hero-bg"></div>
+            <div class="ab-hero-mesh"></div>
+            <div class="ab-hero-inner">
+                
+                <span class="ab-hero-badge" data-i18n="about.eyebrow">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                    <span data-i18n="about.eyebrow">About AgriMachConnect</span>
+                </span>
+
+                <div class="ab-hero-content">
+                    <div>
+                        <h1 class="ab-hero-title display-font" id="aboutHeroHeading">
+                            <span data-i18n="about.titleMain">Better access to machinery.</span><br>
+                            <span class="ab-hero-title-highlight"><span data-i18n="about.titleSub">Stronger farms.</span></span>
+                        </h1>
+                        <p class="ab-hero-lead" data-i18n="about.description">We make it easier for farmers and machinery owners to find one another, share resources, and keep agriculture moving forward. No idle equipment. No impossible capital costs. Just thriving farms.</p>
+                        <div class="ab-hero-actions">
+                            <a href="#our-story" class="ab-hero-btn-primary">
+                                <span data-i18n="about.discoverMission">Discover our mission</span>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="19 12 12 19 5 12"/></svg>
+                            </a>
+                            <a href="farmer-dashboard.html" class="ab-hero-btn-secondary">
+                                <span data-i18n="nav.availableMachinery">Browse Machinery</span>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="7" y1="17" x2="17" y2="7"/><polyline points="7 7 17 7 17 17"/></svg>
+                            </a>
+                        </div>
+                    </div>
+
+                    <!-- Right Visual Card -->
+                    <div class="ab-hero-media-wrap">
+                        <div class="ab-hero-card-glow"></div>
+                        <div class="ab-hero-media-card">
+                            <img class="ab-hero-media-img" src="images/Golden%20Hour%20Tractor%20in%20Farmland.png" alt="Tractor operating in an agricultural field at golden hour">
+                            <div class="ab-hero-float-badge">
+                                <svg class="ab-hero-float-badge-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                                <span data-i18n="about.growingTogether">Growing together in Sullia</span>
+                            </div>
+                        </div>
+                    </div>
                 </div>
-                <div class="relative mx-auto w-full max-w-md lg:ml-auto">
-                    <div class="absolute -inset-5 rounded-[2.5rem] border border-gold/20"></div>
-                    <div class="relative overflow-hidden rounded-[2rem] border border-white/20 bg-white/10 p-3 shadow-2xl backdrop-blur-md">
-                        <img class="h-[25rem] w-full rounded-[1.5rem] object-cover" src="images/Golden%20Hour%20Tractor%20in%20Farmland.png" alt="Tractor working in a field at golden hour">
-                        <div class="absolute bottom-8 left-8 flex items-center gap-3 rounded-full border border-gold/30 bg-forest/80 px-4 py-3 text-sm font-semibold backdrop-blur-md"><span class="grid h-8 w-8 place-items-center rounded-full bg-gold text-forest">✳</span> Growing together</div>
-                        <span class="absolute right-7 top-7 rounded-full bg-white/10 px-3 py-2 text-xs text-white/80 backdrop-blur-md" data-i18n="about.rootedLocally">Rooted locally</span>
+
+                <!-- 4 Live Metric Stats -->
+                <div class="ab-stats-grid" aria-label="Key Platform Metrics">
+                    <div class="ab-stat-card">
+                        <div class="ab-stat-num" data-i18n="about.stat1Num">25 km</div>
+                        <div class="ab-stat-label" data-i18n="about.stat1Label">Service Radius</div>
+                    </div>
+                    <div class="ab-stat-card">
+                        <div class="ab-stat-num" data-i18n="about.stat2Num">₹0</div>
+                        <div class="ab-stat-label" data-i18n="about.stat2Label">Platform Commission</div>
+                    </div>
+                    <div class="ab-stat-card">
+                        <div class="ab-stat-num" data-i18n="about.stat3Num">2 Hours</div>
+                        <div class="ab-stat-label" data-i18n="about.stat3Label">Cancellation Window</div>
+                    </div>
+                    <div class="ab-stat-card">
+                        <div class="ab-stat-num" data-i18n="about.stat4Num">100%</div>
+                        <div class="ab-stat-label" data-i18n="about.stat4Label">Privacy Protected</div>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+
+        <!-- Our Story Section -->
+        <section id="our-story" class="ab-section ab-story-section">
+            <div class="ab-container">
+                <div class="ab-story-grid">
+                    <div class="ab-story-copy">
+                        <span class="ab-section-eyebrow" data-i18n="about.storyEyebrow">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 14 14"/></svg>
+                            <span data-i18n="about.storyEyebrow">Our story</span>
+                        </span>
+                        <h2 class="ab-section-heading display-font" data-i18n="about.storyHeading">Making agricultural machinery accessible to every farm.</h2>
+                        <p data-i18n="about.missionDesc">Enabling smallholder and progressive farmers in Sullia and across Karnataka to boost yields with modern mechanization.</p>
+                        <p>For small and marginal farms, purchasing a 45+ horsepower tractor, a rotary tiller, or a high-pressure plantation mist sprayer is a massive financial burden. Most equipment is needed for only a few weeks during critical sowing, tilling, or harvest windows, leaving expensive machinery idle for months.</p>
+                        <p>Meanwhile, equipment owners seek reliable utilization and steady returns on their capital investment. <strong>AgriMachConnect bridges this gap</strong>: providing a safe, hyper-local digital marketplace where farmers can search, reserve, and navigate to equipment within a 25 km radius—settling payments directly with owners without middlemen or hidden fees.</p>
+                    </div>
+
+                    <div class="ab-story-card">
+                        <img src="images/Mahindra%20Tractor%20in%20Sunny%20Fields.png" alt="Modern tractor in rural Karnataka farmland">
+                        <div class="ab-story-badge-overlay">
+                            <div class="ab-story-badge-title" data-i18n="about.rootedLocally">Rooted locally</div>
+                            <div class="ab-story-badge-desc">Serving farming families across Sullia, Puttur, and Dakshina Kannada with trusted agricultural technology.</div>
+                        </div>
                     </div>
                 </div>
             </div>
         </section>
 
-        <section id="our-story" class="relative overflow-hidden bg-cream px-6 py-28 lg:px-10 lg:py-40">
-            <div class="mx-auto max-w-7xl">
-                <div class="max-w-3xl">
-                    <p class="mb-5 text-xs font-bold uppercase tracking-[.28em] text-emerald-700" data-i18n="about.storyEyebrow">Our story</p>
-                    <h2 class="display text-4xl font-semibold leading-tight sm:text-6xl" data-i18n="about.storyHeading">Making agricultural machinery accessible to every farm.</h2>
-                </div>
-                <div class="mt-16 grid gap-6 lg:grid-cols-2">
-                    <article class="group relative min-h-[28rem] overflow-hidden rounded-[2rem] shadow-card">
-                        <img src="images/Mahindra%20Tractor%20in%20Sunny%20Fields.png" alt="Red tractor working in a sunny field" class="absolute inset-0 h-full w-full object-cover transition duration-700 group-hover:scale-105">
-                        <div class="absolute inset-0 bg-gradient-to-t from-forest via-forest/20 to-transparent"></div>
-                        <div class="relative flex h-full flex-col justify-end p-8 text-white sm:p-10">
-                            <span class="mb-4 text-xs font-bold uppercase tracking-[.25em] text-gold" data-i18n="about.platformTag">01 / The platform</span>
-                            <h3 class="display text-3xl font-semibold" data-i18n="about.whatIsTitle">What is AgriMachConnect?</h3>
-                            <p class="mt-4 max-w-lg leading-7 text-white/75" data-i18n="about.whatIsDesc">Find and rent machinery nearby, compare rental prices, and request the equipment you need without buying it.</p>
+        <!-- The Three Core Pillars -->
+        <section class="ab-section ab-pillars-section">
+            <div class="ab-container">
+                <span class="ab-section-eyebrow">Three Foundational Pillars</span>
+                <h2 class="ab-section-heading display-font" data-i18n="about.valuesHeading">Built for farmers, powered by trust.</h2>
+                <p class="ab-section-sub">Our marketplace is built upon three simple commitments that guarantee transparency, reliability, and long-term agricultural prosperity.</p>
+
+                <div class="ab-pillars-grid">
+                    <!-- Pillar 1 -->
+                    <article class="ab-pillar-card">
+                        <span class="ab-pillar-tag" data-i18n="about.platformTag">01 / The platform</span>
+                        <div class="ab-pillar-icon" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                         </div>
+                        <h3 class="ab-pillar-title" data-i18n="about.whatIsTitle">What is AgriMachConnect?</h3>
+                        <p class="ab-pillar-desc" data-i18n="about.whatIsDesc">Find and rent machinery nearby, compare rental prices, and request the equipment you need without buying it.</p>
                     </article>
-                    <article class="relative overflow-hidden rounded-[2rem] bg-moss p-8 text-white shadow-card sm:p-12">
-                        <div class="absolute -right-16 -top-16 h-64 w-64 rounded-full border-[30px] border-gold/10"></div>
-                        <span class="mb-16 block text-5xl text-gold">✳</span>
-                        <span class="text-xs font-bold uppercase tracking-[.25em] text-gold">02 / Our purpose</span>
-                        <h3 class="display mt-5 text-4xl font-semibold">Our Mission</h3>
-                        <p class="mt-6 max-w-md text-lg leading-8 text-emerald-50/70">Make the equipment farmers need <strong class="text-gold">easier to access</strong>, while helping machinery owners connect with local farmers.</p>
-                        <div class="mt-16 h-px w-2/3 gold-line"></div>
+
+                    <!-- Pillar 2 -->
+                    <article class="ab-pillar-card">
+                        <span class="ab-pillar-tag" data-i18n="about.missionTag">02 / The mission</span>
+                        <div class="ab-pillar-icon" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                        </div>
+                        <h3 class="ab-pillar-title" data-i18n="about.missionTitle">Empowering local agriculture</h3>
+                        <p class="ab-pillar-desc">Enabling farmers to access high-capacity mechanization on-demand. Transparent daily and hourly rates with direct settlement between parties.</p>
+                    </article>
+
+                    <!-- Pillar 3 -->
+                    <article class="ab-pillar-card">
+                        <span class="ab-pillar-tag" data-i18n="about.communityTag">03 / The community</span>
+                        <div class="ab-pillar-icon" aria-hidden="true">
+                            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                        </div>
+                        <h3 class="ab-pillar-title" data-i18n="about.communityTitle">Building farm resilience</h3>
+                        <p class="ab-pillar-desc" data-i18n="about.communityDesc">Connecting equipment owners directly with farmers to maximize machine utilization and foster community growth.</p>
                     </article>
                 </div>
             </div>
         </section>
 
-        <section class="bg-[#e9eee5] px-6 py-28 lg:px-10 lg:py-36">
-            <div class="mx-auto max-w-7xl">
-                <div class="flex flex-col justify-between gap-6 md:flex-row md:items-end">
-                    <div><p class="mb-4 text-xs font-bold uppercase tracking-[.28em] text-emerald-700">The difference</p><h2 class="display text-5xl font-semibold">Why choose us?</h2></div>
-                    <p class="max-w-sm leading-7 text-forest/60">Find equipment, understand your options, and request a rental in one place.</p>
-                </div>
-                <div class="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                    <article class="rounded-3xl bg-white/75 p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-card"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-emerald-100 text-2xl text-emerald-700">⌖</span><h3 class="mt-8 text-xl font-bold">Find equipment nearby</h3><p class="mt-3 leading-6 text-forest/60">See machinery available around your location.</p></article>
-                    <article class="rounded-3xl bg-white/75 p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-card"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-amber-100 text-2xl text-amber-700">₹</span><h3 class="mt-8 text-xl font-bold">Compare rental prices</h3><p class="mt-3 leading-6 text-forest/60">Review rates before choosing equipment.</p></article>
-                    <article class="rounded-3xl bg-white/75 p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-card"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-lime-100 text-2xl text-lime-700">✓</span><h3 class="mt-8 text-xl font-bold">Request in a few steps</h3><p class="mt-3 leading-6 text-forest/60">Send a rental request directly to the owner.</p></article>
-                    <article class="rounded-3xl bg-white/75 p-7 shadow-sm transition hover:-translate-y-1 hover:shadow-card"><span class="grid h-12 w-12 place-items-center rounded-2xl bg-green-100 text-2xl text-green-700">↗</span><h3 class="mt-8 text-xl font-bold">Connect locally</h3><p class="mt-3 leading-6 text-forest/60">Bring farmers and machinery owners together.</p></article>
+        <!-- Technology & Innovation Engine -->
+        <section class="ab-section ab-tech-section">
+            <div class="ab-container">
+                <span class="ab-section-eyebrow" style="color:#ffda62;" data-i18n="about.techEyebrow">Technology &amp; Innovation</span>
+                <h2 class="ab-section-heading display-font" data-i18n="about.techHeading">Smart Tools Engineered for Real Farm Work</h2>
+                <p class="ab-section-sub" data-i18n="about.techSub">We combine modern geospatial routing, privacy security, and direct communications to make farm mechanization seamless.</p>
+
+                <div class="ab-tech-grid">
+                    <!-- Feature 1 -->
+                    <div class="ab-tech-card">
+                        <div class="ab-tech-card-icon" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="3 11 22 2 13 21 11 13 3 11"/></svg>
+                        </div>
+                        <h3 class="ab-tech-title" data-i18n="about.tech1Title">Interactive Road Routing</h3>
+                        <p class="ab-tech-desc" data-i18n="about.tech1Desc">Real road navigation with turn-by-turn driving distance and travel duration from your farm coordinates to machinery pickup.</p>
+                    </div>
+
+                    <!-- Feature 2 -->
+                    <div class="ab-tech-card">
+                        <div class="ab-tech-card-icon" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                        </div>
+                        <h3 class="ab-tech-title" data-i18n="about.tech2Title">Privacy Guard Architecture</h3>
+                        <p class="ab-tech-desc" data-i18n="about.tech2Desc">Owner phone numbers and exact farm coordinates are never public. Contact details unlock only after booking acceptance.</p>
+                    </div>
+
+                    <!-- Feature 3 -->
+                    <div class="ab-tech-card">
+                        <div class="ab-tech-card-icon" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><line x1="20" y1="8" x2="20" y2="14"/><line x1="23" y1="11" x2="17" y2="11"/></svg>
+                        </div>
+                        <h3 class="ab-tech-title" data-i18n="about.tech3Title">Permanent Role Integrity</h3>
+                        <p class="ab-tech-desc" data-i18n="about.tech3Desc">Strict database-level separation between Farmer and Owner roles to eliminate conflicts of interest and protect rental reliability.</p>
+                    </div>
+
+                    <!-- Feature 4 -->
+                    <div class="ab-tech-card">
+                        <div class="ab-tech-card-icon" aria-hidden="true">
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        </div>
+                        <h3 class="ab-tech-title" data-i18n="about.tech4Title">Direct In-App Messaging</h3>
+                        <p class="ab-tech-desc" data-i18n="about.tech4Desc">Instant, private messaging between booking parties to coordinate field conditions, attachments, and handover.</p>
+                    </div>
                 </div>
             </div>
         </section>
 
-        <section class="hero-mesh grain relative overflow-hidden px-6 py-28 text-white lg:px-10 lg:py-36">
-            <div class="pointer-events-none absolute left-1/4 top-16 h-px w-2/3 rotate-[18deg] bg-gradient-to-r from-transparent via-gold/50 to-transparent"></div>
-            <div class="mx-auto max-w-7xl">
-                <div class="max-w-xl"><p class="mb-5 text-xs font-bold uppercase tracking-[.28em] text-gold">Simple from start to finish</p><h2 class="display text-5xl font-semibold">Rent machinery in 3 steps</h2><p class="mt-5 leading-7 text-white/60">Start by finding the right equipment. The owner confirms your request before you make plans.</p></div>
-                <ol class="mt-16 grid gap-5 lg:grid-cols-3">
-                    <li class="rounded-3xl border border-gold/25 bg-white/[.04] p-8 backdrop-blur-sm"><span class="display text-7xl font-semibold text-gold/90">01</span><h3 class="mt-8 text-2xl font-semibold">Find equipment</h3><p class="mt-3 leading-7 text-white/60">Browse machinery available near your farm and compare rental rates.</p></li>
-                    <li class="rounded-3xl border border-gold/25 bg-white/[.04] p-8 backdrop-blur-sm"><span class="display text-7xl font-semibold text-gold/90">02</span><h3 class="mt-8 text-2xl font-semibold">Send a request</h3><p class="mt-3 leading-7 text-white/60">Choose the equipment you need and send the owner a booking request.</p></li>
-                    <li class="rounded-3xl border border-gold/25 bg-white/[.04] p-8 backdrop-blur-sm"><span class="display text-7xl font-semibold text-gold/90">03</span><h3 class="mt-8 text-2xl font-semibold">Get confirmation</h3><p class="mt-3 leading-7 text-white/60">Once the owner confirms, coordinate the rental and get to work.</p></li>
-                </ol>
+        <!-- 3-Step Lifecycle -->
+        <section class="ab-section ab-steps-section">
+            <div class="ab-container">
+                <span class="ab-section-eyebrow" data-i18n="about.stepsEyebrow">Simple 3-Step Lifecycle</span>
+                <h2 class="ab-section-heading display-font" data-i18n="about.stepsHeading">From Discovery to Harvest in Minutes</h2>
+                <p class="ab-section-sub">Rent the equipment you need with total peace of mind in three clear steps.</p>
+
+                <div class="ab-steps-grid">
+                    <div class="ab-step-card">
+                        <div class="ab-step-num">01</div>
+                        <h3 class="ab-step-title" data-i18n="about.step1Title">Discover &amp; Filter</h3>
+                        <p class="ab-step-desc" data-i18n="about.step1Desc">Explore verified tractors, tillers, and sprayers within 5 to 25 km of your confirmed farm coordinates.</p>
+                    </div>
+
+                    <div class="ab-step-card">
+                        <div class="ab-step-num">02</div>
+                        <h3 class="ab-step-title" data-i18n="about.step2Title">Request &amp; Schedule</h3>
+                        <p class="ab-step-desc" data-i18n="about.step2Desc">Select your dates and reserved time window. The machinery owner promptly reviews and confirms your booking.</p>
+                    </div>
+
+                    <div class="ab-step-card">
+                        <div class="ab-step-num">03</div>
+                        <h3 class="ab-step-title" data-i18n="about.step3Title">Navigate &amp; Farm</h3>
+                        <p class="ab-step-desc" data-i18n="about.step3Desc">Unlock the interactive driving route and owner phone number for smooth equipment handover and farming.</p>
+                    </div>
+                </div>
             </div>
         </section>
 
-        <section class="bg-cream px-6 py-28 lg:px-10 lg:py-36">
-            <div class="mx-auto grid max-w-7xl gap-6 lg:grid-cols-[.9fr_1.1fr]">
-                <div class="rounded-[2rem] bg-forest p-8 text-white sm:p-12"><p class="text-xs font-bold uppercase tracking-[.28em] text-gold">Our impact</p><h2 class="display mt-6 text-4xl font-semibold sm:text-5xl">Built around useful connections.</h2><p class="mt-6 leading-7 text-white/60">A clearer way to discover, request, and share the machinery that keeps farms moving.</p></div>
-                <div class="grid grid-cols-2 gap-4">
-                    <div class="rounded-3xl border border-forest/10 bg-white p-6"><span class="text-sm font-bold text-gold">01</span><h3 class="mt-10 font-bold">Live marketplace</h3><p class="mt-2 text-sm leading-6 text-forest/60">Explore machinery listed for local rental.</p></div>
-                    <div class="rounded-3xl border border-forest/10 bg-white p-6"><span class="text-sm font-bold text-gold">02</span><h3 class="mt-10 font-bold">Two user roles</h3><p class="mt-2 text-sm leading-6 text-forest/60">Purpose-built experiences for farmers and owners.</p></div>
-                    <div class="rounded-3xl border border-forest/10 bg-white p-6"><span class="text-sm font-bold text-gold">03</span><h3 class="mt-10 font-bold">Booking requests</h3><p class="mt-2 text-sm leading-6 text-forest/60">Send requests directly to owners.</p></div>
-                    <div class="rounded-3xl border border-forest/10 bg-white p-6"><span class="text-sm font-bold text-gold">04</span><h3 class="mt-10 font-bold">Local connections</h3><p class="mt-2 text-sm leading-6 text-forest/60">Keep discovery close to the farms that need it.</p></div>
+        <!-- Fleet Showcase Strip -->
+        <section class="ab-section ab-fleet-section">
+            <div class="ab-container">
+                <span class="ab-section-eyebrow">Diverse Agricultural Equipment</span>
+                <h2 class="ab-section-heading display-font">Built to Handle Every Farm Task</h2>
+                <p class="ab-section-sub">From paddy cultivation to areca palm spraying, access modern machinery suited for every stage of your crop cycle.</p>
+
+                <div class="ab-fleet-grid">
+                    <div class="ab-fleet-item">
+                        <img class="ab-fleet-img" src="images/Mahindra%20Tractor%20in%20Sunny%20Fields.png" alt="Heavy duty agricultural tractor">
+                        <div class="ab-fleet-caption">
+                            <h4 class="ab-fleet-title">Tractors &amp; Implements</h4>
+                            <p class="ab-fleet-meta">Ploughing, tilling &amp; heavy haulage</p>
+                        </div>
+                    </div>
+
+                    <div class="ab-fleet-item">
+                        <img class="ab-fleet-img" src="images/Walk-Behind-Power-Tiller.jpg" alt="Walk behind power tiller working in soil">
+                        <div class="ab-fleet-caption">
+                            <h4 class="ab-fleet-title">Power Tillers &amp; Rotavators</h4>
+                            <p class="ab-fleet-meta">Paddy field puddling &amp; soil prep</p>
+                        </div>
+                    </div>
+
+                    <div class="ab-fleet-item">
+                        <img class="ab-fleet-img" src="images/Areca%20Palm%20Orchard%20Sprayer%20in%20Mist.png" alt="Mist sprayer in areca palm plantation">
+                        <div class="ab-fleet-caption">
+                            <h4 class="ab-fleet-title">Plantation Mist Sprayers</h4>
+                            <p class="ab-fleet-meta">Areca, rubber &amp; orchard protection</p>
+                        </div>
+                    </div>
+
+                    <div class="ab-fleet-item">
+                        <img class="ab-fleet-img" src="images/Agricultural%20Drone%20Spraying%20Green%20Crops.png" alt="Precision crop spraying drone">
+                        <div class="ab-fleet-caption">
+                            <h4 class="ab-fleet-title">Precision Agri Drones</h4>
+                            <p class="ab-fleet-meta">Rapid aerial crop spraying</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- FAQ Section -->
+        <section class="ab-section ab-faq-section">
+            <div class="ab-container">
+                <span class="ab-section-eyebrow" data-i18n="about.faqEyebrow">Frequently Asked Questions</span>
+                <h2 class="ab-section-heading display-font" data-i18n="about.faqHeading">Everything You Need to Know About Renting</h2>
+                <p class="ab-section-sub">Clear answers to common questions about platform operations, payments, and trust.</p>
+
+                <div class="ab-faq-list">
+                    <details class="ab-faq-item" open>
+                        <summary class="ab-faq-question">
+                            <span data-i18n="about.faq1Q">How do rental payments work?</span>
+                            <svg class="ab-faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                        </summary>
+                        <div class="ab-faq-answer" data-i18n="about.faq1A">All payments are settled directly between the Farmer and the Machinery Owner via cash, UPI, or bank transfer upon equipment handover. AgriMachConnect charges zero commission.</div>
+                    </details>
+
+                    <details class="ab-faq-item">
+                        <summary class="ab-faq-question">
+                            <span data-i18n="about.faq2Q">How does the 25 km radius work?</span>
+                            <svg class="ab-faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                        </summary>
+                        <div class="ab-faq-answer" data-i18n="about.faq2A">We focus on local farming communities in and around Sullia, Karnataka. All listings, distance filters (5, 10, 15, 20, 25 km), and road routes operate within this perimeter.</div>
+                    </details>
+
+                    <details class="ab-faq-item">
+                        <summary class="ab-faq-question">
+                            <span data-i18n="about.faq3Q">Can I cancel a booking request?</span>
+                            <svg class="ab-faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                        </summary>
+                        <div class="ab-faq-answer" data-i18n="about.faq3A">Yes! Farmers can cancel their booking request (whether Pending or Accepted) free of charge within 2 hours of submission. After 2 hours, the cancellation window automatically expires.</div>
+                    </details>
+
+                    <details class="ab-faq-item">
+                        <summary class="ab-faq-question">
+                            <span data-i18n="about.faq4Q">How is my contact information protected?</span>
+                            <svg class="ab-faq-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+                        </summary>
+                        <div class="ab-faq-answer" data-i18n="about.faq4A">Under our Privacy Guard architecture, machinery owner phone numbers are never publicly visible. They are securely unlocked only for the farmer whose booking is accepted by the owner.</div>
+                    </details>
+                </div>
+            </div>
+        </section>
+
+        <!-- Dual Gateway CTA -->
+        <section class="ab-section ab-cta-section" aria-labelledby="ctaHeading">
+            <div class="ab-container">
+                <div class="ab-section-header" style="margin-bottom: 36px;">
+                    <h2 class="ab-section-title display-font" id="ctaHeading" data-i18n="about.ctaHeading">Ready to transform how you farm?</h2>
+                    <p class="ab-section-sub" data-i18n="about.ctaSubtitle">Join farmers and machinery owners across Karnataka today.</p>
+                </div>
+                <div class="ab-cta-grid">
+                    <!-- Farmer Card -->
+                    <div class="ab-cta-card ab-cta-farmer">
+                        <div>
+                            <span class="ab-cta-badge" data-i18n="about.ctaFarmerBadge">For Farmers</span>
+                            <h3 class="ab-cta-title display-font" style="margin-top:16px;" data-i18n="about.ctaFarmerTitle">Looking to rent machinery for your farm?</h3>
+                            <p class="ab-cta-desc" data-i18n="about.ctaFarmerDesc">Discover tractors, harvesters, tillers, and sprayers within 25 km of your land. Compare transparent rental rates and book in seconds.</p>
+                        </div>
+                        <div class="ab-cta-btn-wrap">
+                            <a href="register.html?role=farmer" class="ab-cta-btn-accent" data-i18n="about.ctaFarmerBtn">Register as Farmer</a>
+                            <a href="farmer-dashboard.html" class="ab-cta-btn-outline" data-i18n="nav.availableMachinery">Browse Machinery</a>
+                        </div>
+                    </div>
+
+                    <!-- Owner Card -->
+                    <div class="ab-cta-card ab-cta-owner">
+                        <div>
+                            <span class="ab-cta-badge" data-i18n="about.ctaOwnerBadge">For Machinery Owners</span>
+                            <h3 class="ab-cta-title display-font" style="margin-top:16px;" data-i18n="about.ctaOwnerTitle">Own tractors or agricultural equipment?</h3>
+                            <p class="ab-cta-desc" data-i18n="about.ctaOwnerDesc">Turn idle equipment into steady rental income during downtime. Review booking requests, choose accepted farmers, and coordinate with ease.</p>
+                        </div>
+                        <div class="ab-cta-btn-wrap">
+                            <a href="register.html?role=owner" class="ab-cta-btn-accent" data-i18n="about.ctaOwnerBtn">List Your Machinery</a>
+                            <a href="login.html" class="ab-cta-btn-outline" data-i18n="nav.login">Owner Login</a>
+                        </div>
+                    </div>
                 </div>
             </div>
         </section>
     </main>
 
-    <footer class="bg-forest px-6 py-16 text-white lg:px-10">
-        <div class="mx-auto flex max-w-7xl flex-col gap-12">
-            <div class="flex flex-col justify-between gap-8 md:flex-row md:items-end"><div><p class="text-xs font-bold uppercase tracking-[.28em] text-gold">Start with AgriMachConnect</p><h2 class="display mt-4 text-5xl font-semibold">Let’s grow together.</h2></div><a href="register.html?role=farmer" class="w-fit rounded-full bg-gold px-7 py-4 font-bold text-forest transition hover:-translate-y-1 hover:bg-yellow-300">Get started <span aria-hidden="true">↗</span></a></div>
-            <div class="flex flex-col justify-between gap-5 border-t border-white/10 pt-7 text-sm text-white/50 sm:flex-row"><p>© 2026 AgriMachConnect. Rent · Farm · Grow Together.</p><nav class="flex gap-6" aria-label="Footer navigation"><a class="transition hover:text-gold" href="index.html">Home</a><a class="transition hover:text-gold" href="contact.html">Contact</a><a class="transition hover:text-gold" href="login.html">Login</a></nav></div>
+    <!-- Unified High-Level Footer -->
+    <footer class="home-footer">
+        <div class="home-footer-inner">
+            <div class="home-footer-main">
+                <div class="home-footer-brand-wrap">
+                    <a class="home-footer-brand" href="index.html" aria-label="AgriMachConnect home">
+                        <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect Leaf Gear Logo">
+                        <span class="home-brand-tagline" data-i18n="brandTagline">Rent | Farm | Grow Together.</span>
+                    </a>
+                    <p class="home-footer-mission" data-i18n="footer.mission">Connecting farms with the machinery that helps them grow. Shared equipment, stronger harvests across Karnataka.</p>
+                </div>
+                <div class="home-footer-nav-col">
+                    <h3 class="home-footer-nav-heading" data-i18n="footer.quickLinks">Quick Links</h3>
+                    <nav class="home-footer-nav-links" aria-label="Footer quick links">
+                        <a href="index.html" data-i18n="nav.home">Home</a>
+                        <a href="aboutus.html" data-i18n="nav.aboutUs">About Us</a>
+                        <a href="contact.html" data-i18n="nav.contactUs">Contact Us</a>
+                        <a href="farmer-dashboard.html" data-i18n="nav.availableMachinery">Available Machinery</a>
+                    </nav>
+                </div>
+                <div class="home-footer-nav-col">
+                    <h3 class="home-footer-nav-heading" data-i18n="footer.legal">Legal &amp; Policies</h3>
+                    <nav class="home-footer-nav-links" aria-label="Legal policies">
+                        <a href="terms-and-conditions.html" data-i18n="footer.terms">Terms &amp; Conditions</a>
+                        <a href="privacy-policy.html" data-i18n="footer.privacy">Privacy Policy</a>
+                    </nav>
+                </div>
+            </div>
+            <div class="home-footer-bottom">
+                <p class="home-footer-copy" data-i18n="footer.copyright">Copyright © 2026 AgriMachConnect. All rights reserved.</p>
+                <div class="home-footer-pill" data-i18n="brandTagline">Rent | Farm | Grow Together.</div>
+            </div>
         </div>
     </footer>
-<script src="translations.js"></script>
-<script src="i18n.js"></script>
+
+    <!-- Multilingual Engine Scripts -->
+    <script src="translations.js"></script>
+    <script src="i18n.js"></script>
 </body>
 </html>

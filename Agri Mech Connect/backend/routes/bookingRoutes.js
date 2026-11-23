@@ -241,8 +241,8 @@ router.get("/farmer", authenticateToken, requireRole("farmer"), async (req, res)
                     COALESCE(b.rental_unit, m.price_unit, 'day') AS rental_unit,
                     COALESCE(b.estimated_total, m.price)::NUMERIC AS estimated_total,
                     b.status, b.created_at,
-                    (b.created_at + INTERVAL '6 hours') AS cancellation_deadline,
-                    (b.created_at > NOW() - INTERVAL '6 hours') AS cancellation_allowed,
+                    (b.created_at + INTERVAL '2 hours') AS cancellation_deadline,
+                    (b.created_at > NOW() - INTERVAL '2 hours') AS cancellation_allowed,
                     m.name AS machinery_name, m.type AS machinery_type,
                     m.location, m.location AS pickup_location,
                     m.latitude AS pickup_latitude, m.longitude AS pickup_longitude,
@@ -301,7 +301,7 @@ router.get("/owner", authenticateToken, requireRole("owner"), async (req, res) =
     }
 });
 
-router.put("/:id/status", authenticateToken, async (req, res) => {
+const handleBookingStatusUpdate = async (req, res) => {
     const { status } = req.body;
     const isOwner = req.user.role === "owner";
     const isFarmer = req.user.role === "farmer";
@@ -355,7 +355,8 @@ router.put("/:id/status", authenticateToken, async (req, res) => {
                     b.end_time::TEXT AS end_time,
                     b.status, b.created_at,
                     m.owner_id, m.availability,
-                    (b.created_at > NOW() - INTERVAL '6 hours') AS cancellation_allowed,
+                    (b.created_at > NOW() - INTERVAL '2 hours') AS cancellation_allowed,
+                    (b.created_at + INTERVAL '2 hours') AS cancellation_deadline,
                     m.availability_start_date::TEXT, m.availability_end_date::TEXT,
                     m.availability_start_time::TEXT, m.availability_end_time::TEXT
              FROM bookings b
@@ -405,7 +406,7 @@ router.put("/:id/status", authenticateToken, async (req, res) => {
                 await client.query("ROLLBACK");
                 transactionOpen = false;
                 return res.status(409).json({
-                    message: "The 6-hour cancellation period has expired. This booking can no longer be cancelled by the farmer."
+                    message: "The 2-hour cancellation period has expired. This booking can no longer be cancelled by the farmer."
                 });
             }
         }
@@ -464,7 +465,10 @@ router.put("/:id/status", authenticateToken, async (req, res) => {
     } finally {
         client?.release();
     }
-});
+};
+
+router.put("/:id/status", authenticateToken, handleBookingStatusUpdate);
+router.patch("/:id/status", authenticateToken, handleBookingStatusUpdate);
 
 // GET /api/bookings/:id/owner-contact
 // Returns owner contact details ONLY if:

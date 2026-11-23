@@ -12,8 +12,155 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
+    <style>
+        .auth-top-actions {
+            position: absolute;
+            top: 16px;
+            right: 20px;
+            z-index: 100;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .login-role-cards {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 12px;
+            margin: -6px 0 24px;
+        }
+
+        .login-role-card {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            min-width: 0;
+            padding: 12px 14px;
+            border: 1.5px solid rgba(97, 194, 133, 0.28);
+            border-radius: 14px;
+            background: rgba(3, 30, 19, 0.55);
+            color: rgba(235, 250, 238, 0.75);
+            cursor: pointer;
+            position: relative;
+            user-select: none;
+            transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+        }
+
+        .login-role-card:hover {
+            border-color: rgba(52, 211, 153, 0.6);
+            background: rgba(4, 42, 27, 0.75);
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.32);
+        }
+
+        .login-role-card:focus-visible {
+            outline: 2px solid #ffd35b;
+            outline-offset: 2px;
+        }
+
+        .login-role-card.is-active[data-role="farmer"] {
+            border-color: #34d399;
+            background: linear-gradient(135deg, rgba(52, 211, 153, 0.22), rgba(6, 78, 59, 0.75));
+            color: #d1fae5;
+            box-shadow: 0 4px 22px rgba(52, 211, 153, 0.32), inset 0 0 14px rgba(52, 211, 153, 0.16);
+        }
+
+        .login-role-card.is-active[data-role="owner"] {
+            border-color: #ffd35b;
+            background: linear-gradient(135deg, rgba(255, 211, 91, 0.22), rgba(11, 70, 43, 0.75));
+            color: #fef08a;
+            box-shadow: 0 4px 22px rgba(255, 211, 91, 0.32), inset 0 0 14px rgba(255, 211, 91, 0.16);
+        }
+
+        .login-role-card.is-active[data-role="farmer"] .login-role-icon {
+            border-color: #34d399;
+            color: #34d399;
+            background: rgba(52, 211, 153, 0.18);
+        }
+
+        .login-role-card.is-active[data-role="owner"] .login-role-icon {
+            border-color: #ffd35b;
+            color: #ffd35b;
+            background: rgba(255, 211, 91, 0.18);
+        }
+
+        .role-text-wrap {
+            display: flex;
+            flex-direction: column;
+            min-width: 0;
+            flex: 1;
+        }
+
+        .role-active-indicator {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            font-size: 11px;
+            font-weight: 900;
+            flex-shrink: 0;
+            opacity: 0;
+            transform: scale(0.4);
+            transition: all 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .login-role-card.is-active[data-role="farmer"] .role-active-indicator {
+            background: #34d399;
+            color: #063b2e;
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .login-role-card.is-active[data-role="owner"] .role-active-indicator {
+            background: #ffd35b;
+            color: #063b2e;
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .login-role-card.role-pulse {
+            animation: rolePulseGlow 650ms cubic-bezier(0.16, 1, 0.3, 1) 2;
+        }
+
+        @keyframes rolePulseGlow {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 211, 91, 0.8); }
+            50% { transform: scale(1.04); box-shadow: 0 0 0 10px rgba(255, 211, 91, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(255, 211, 91, 0); }
+        }
+
+        .login-success-role-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 16px;
+            border-radius: 999px;
+            font-size: 0.88rem;
+            font-weight: 700;
+            margin: 12px auto 14px;
+            transition: all 200ms ease;
+        }
+
+        .login-success-role-badge.role-owner {
+            background: rgba(234, 179, 8, 0.2);
+            border: 1px solid rgba(234, 179, 8, 0.55);
+            color: #ffd768;
+            box-shadow: 0 0 16px rgba(234, 179, 8, 0.25);
+        }
+
+        .login-success-role-badge.role-farmer {
+            background: rgba(52, 211, 153, 0.2);
+            border: 1px solid rgba(52, 211, 153, 0.55);
+            color: #86efac;
+            box-shadow: 0 0 16px rgba(52, 211, 153, 0.25);
+        }
+    </style>
 </head>
 <body class="login-page">
+    <div class="auth-top-actions">
+        <div id="langSelectorMount" class="lang-selector-container"></div>
+    </div>
     <main class="auth-main">
         <div class="agri-backdrop" aria-hidden="true">
             <div class="agri-aura agri-aura-one"></div>
@@ -48,18 +195,20 @@
                 <h2 id="loginTitle" data-i18n="auth.welcomeBack">Welcome back</h2>
                 <p data-i18n="auth.loginSubtitle">Log in to your AgriMachConnect account</p>
             </div>
-            <div class="login-role-cards" aria-label="AgriMachConnect account roles">
-                <div class="login-role-card is-active">
+            <div class="login-role-cards" aria-label="AgriMachConnect account roles" role="radiogroup">
+                <div class="login-role-card is-active" id="roleCardFarmer" data-role="farmer" role="radio" tabindex="0" aria-checked="true" aria-label="Farmer role: Rent machinery">
                     <span class="login-role-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none"><path d="M12 20V7M12 11c-2.8-2.5-5.7-1.1-5.7 1.5 0 2.5 3.8 2.2 5.7.3M12 14c2.8-2.5 5.7-1.1 5.7 1.5 0 2.5-3.8 2.2-5.7.3M12 7c-2.2-2.3-4.9-.8-4.9 1.4 0 1.9 3.4 1.7 4.9.4M12 7c2.2-2.3 4.9-.8 4.9 1.4 0 1.9-3.4 1.7-4.9.4M6 20h12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg>
                     </span>
-                    <span><strong data-i18n="roles.farmer">Farmer</strong><small data-i18n="roles.farmerSub">Rent machinery</small></span>
+                    <span class="role-text-wrap"><strong data-i18n="roles.farmer">Farmer</strong><small data-i18n="roles.farmerSub">Rent machinery</small></span>
+                    <span class="role-active-indicator" aria-hidden="true">✓</span>
                 </div>
-                <div class="login-role-card">
+                <div class="login-role-card" id="roleCardOwner" data-role="owner" role="radio" tabindex="0" aria-checked="false" aria-label="Machinery Owner role: Manage equipment">
                     <span class="login-role-icon owner-icon" aria-hidden="true">
                         <svg viewBox="0 0 24 24" fill="none"><path d="M4 15h11V8.5c0-1-.8-1.5-1.8-1.5H6c-1.1 0-2 .8-2 1.8V15ZM15 10h3.1c.8 0 1.4.4 1.7 1.1L21 15h-6M7 18.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM18 18.5a2 2 0 1 0 0-4 2 2 0 0 0 0 4ZM9 15h6" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5"/></svg>
                     </span>
-                    <span><strong data-i18n="roles.owner">Machinery Owner</strong><small data-i18n="roles.ownerSub">Manage equipment</small></span>
+                    <span class="role-text-wrap"><strong data-i18n="roles.owner">Machinery Owner</strong><small data-i18n="roles.ownerSub">Manage equipment</small></span>
+                    <span class="role-active-indicator" aria-hidden="true">✓</span>
                 </div>
             </div>
             <form id="loginForm">
@@ -87,6 +236,25 @@
                 <button type="submit" class="btn btn-accent" id="loginSubmitBtn" data-i18n="auth.loginBtn">Log in</button>
                 <p id="loginMessage" class="form-feedback" role="status" aria-live="polite"></p>
             </form>
+            <!-- OR Divider -->
+            <div class="auth-divider" role="separator" aria-label="Alternative sign-in method">
+                <span class="auth-divider-line"></span>
+                <span class="auth-divider-text" data-i18n="auth.orDivider">OR</span>
+                <span class="auth-divider-line"></span>
+            </div>
+
+            <!-- Premium White Continue with Google Button -->
+            <button type="button" class="btn-google-auth" id="googleSignInBtn" aria-label="Continue with Google">
+                <svg class="google-icon" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+                    <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
+                    <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
+                    <path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>
+                    <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>
+                    <path fill="none" d="M0 0h48v48H0z"/>
+                </svg>
+                <span class="btn-google-text" data-i18n="auth.continueWithGoogle">Continue with Google</span>
+            </button>
+            <div id="gsiHiddenMount" style="display:none;" aria-hidden="true"></div>
             <p class="auth-switch"><span data-i18n="auth.noAccount">New to AgriMachConnect?</span> <a href="register.html" data-i18n="auth.createAccount">Create an account</a></p>
         </section>
     </main>
@@ -98,7 +266,11 @@
             </div>
             <div>
                 <h2 id="loginSuccessTitle">Login successful!</h2>
-                <p>Welcome back to AgriMachConnect.</p>
+                <div id="loginSuccessRoleBadge" class="login-success-role-badge role-farmer">
+                    <span id="loginSuccessRoleIcon" aria-hidden="true">🌾</span>
+                    <span id="loginSuccessRoleText">Farmer Account</span>
+                </div>
+                <p id="loginSuccessSubtitle">Welcome back to AgriMachConnect.</p>
             </div>
         </section>
     </div>
@@ -107,6 +279,7 @@
     <script src="translations.js"></script>
     <script src="i18n.js"></script>
     <script src="api.js"></script>
+    <script src="google-auth.js"></script>
     <script src="login.js"></script>
 </body>
 </html>

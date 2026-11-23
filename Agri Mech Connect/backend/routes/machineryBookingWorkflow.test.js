@@ -77,7 +77,7 @@ function handleQuery(sql, values = []) {
                     const owner = users.get(Number(listing?.owner_id));
                     return {
                         ...item,
-                        cancellation_deadline: new Date(Date.parse(item.created_at) + 6 * 60 * 60 * 1000).toISOString(),
+                        cancellation_deadline: new Date(Date.parse(item.created_at) + 2 * 60 * 60 * 1000).toISOString(),
                         cancellation_allowed: true,
                         machinery_name: listing?.name,
                         machinery_type: listing?.type,

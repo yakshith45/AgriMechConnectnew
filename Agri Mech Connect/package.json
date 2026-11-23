@@ -5,6 +5,9 @@
   "scripts": {
     "start": "npm --prefix backend start",
     "dev": "npm --prefix backend run dev",
+    "smartfarm:dev": "npm --prefix smartfarm run dev",
+    "smartfarm:build": "npm --prefix smartfarm run build",
+    "smartfarm:preview": "npm --prefix smartfarm run preview",
     "test": "npm --prefix backend test",
     "health": "node -e \"fetch('http://127.0.0.1:5000/api/health').then(r=>r.json()).then(d=>console.log(JSON.stringify(d,null,2))).catch(e=>console.error('Backend offline:',e.message))\""
   }

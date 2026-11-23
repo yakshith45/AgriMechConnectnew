@@ -10,8 +10,12 @@ CREATE TABLE users (
     password VARCHAR(255) NOT NULL,
     role VARCHAR(20) NOT NULL
         CHECK (role IN ('farmer', 'owner', 'admin')),
+    google_id VARCHAR(255) UNIQUE,
+    avatar_url TEXT,
+    google_linked_at TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
+ALTER TABLE users ALTER COLUMN password DROP NOT NULL;
 
 CREATE TABLE machinery (
     id SERIAL PRIMARY KEY,

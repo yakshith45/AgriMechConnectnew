@@ -2009,8 +2009,8 @@ async function loadFarmerBookings() {
                 const countdown = document.createElement("span");
                 countdown.className = "cancellation-countdown";
                 countdown.textContent = booking.cancellation_allowed && remaining > 0
-                    ? `${formatRemaining(remaining)} left to cancel`
-                    : "Cancellation period expired";
+                    ? `${formatRemaining(remaining)} remaining to cancel`
+                    : (window.AgriMachI18n ? AgriMachI18n.t("myBookings.cancellationTimeExpired", "Cancellation time expired. You can no longer cancel this booking.") : "Cancellation time expired. You can no longer cancel this booking.");
                 item.append(countdown);
                 const cancelButton = document.createElement("button");
                 cancelButton.type = "button";

@@ -5,6 +5,9 @@
   "scripts": {
     "start": "npm --prefix \"Agri Mech Connect/backend\" start",
     "dev": "npm --prefix \"Agri Mech Connect/backend\" run dev",
+    "smartfarm:dev": "npm --prefix \"Agri Mech Connect/smartfarm\" run dev",
+    "smartfarm:build": "npm --prefix \"Agri Mech Connect/smartfarm\" run build",
+    "smartfarm:preview": "npm --prefix \"Agri Mech Connect/smartfarm\" run preview",
     "test": "npm --prefix \"Agri Mech Connect/backend\" test",
     "health": "node -e \"fetch('http://127.0.0.1:5000/api/health').then(r=>r.json()).then(d=>console.log(JSON.stringify(d,null,2))).catch(e=>console.error('Backend offline:',e.message))\""
   }

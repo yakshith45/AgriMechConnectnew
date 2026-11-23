@@ -32,7 +32,7 @@ mockedDatabaseModule.exports = {
             return { rows: user ? [{ ...user }] : [] };
         }
         if (sql.includes("INSERT INTO users (")) {
-            const [name, email, phone, password, role, location, latitude, longitude] = values;
+            const [name, email, phone, password, role, location, latitude, longitude, termsAcceptedAt, termsVersion] = values;
             const user = {
                 id: users.size + 1,
                 name,
@@ -46,7 +46,9 @@ mockedDatabaseModule.exports = {
                 farm_longitude: longitude,
                 selected_location: location,
                 selected_latitude: latitude,
-                selected_longitude: longitude
+                selected_longitude: longitude,
+                terms_accepted_at: termsAcceptedAt || null,
+                terms_version: termsVersion || null
             };
             users.set(user.id, user);
             const publicUser = { ...user };
@@ -215,8 +217,8 @@ mockedDatabaseModule.exports = {
                     .filter(item => item.farmer_id === values[0])
                     .map(item => ({
                         ...item,
-                        cancellation_deadline: new Date(Date.parse(item.created_at) + 6 * 60 * 60 * 1000).toISOString(),
-                        cancellation_allowed: Date.now() - Date.parse(item.created_at) < 6 * 60 * 60 * 1000,
+                        cancellation_deadline: new Date(Date.parse(item.created_at) + 2 * 60 * 60 * 1000).toISOString(),
+                        cancellation_allowed: Date.now() - Date.parse(item.created_at) < 2 * 60 * 60 * 1000,
                         machinery_name: machineryListings.get(item.machinery_id)?.name,
                         machinery_type: machineryListings.get(item.machinery_id)?.type,
                         owner_name: users.get(Number(machineryListings.get(item.machinery_id)?.owner_id))?.name,
@@ -345,7 +347,7 @@ mockedDatabaseModule.exports = {
                         availability_end_date: listing.availability_end_date,
                         availability_start_time: listing.availability_start_time,
                         availability_end_time: listing.availability_end_time,
-                        cancellation_allowed: Date.now() - Date.parse(booking.created_at) < 6 * 60 * 60 * 1000
+                        cancellation_allowed: Date.now() - Date.parse(booking.created_at) < 2 * 60 * 60 * 1000
                     }] : [] };
                 }
                 if (sql.includes("SELECT machinery_id")) {
@@ -1481,7 +1483,7 @@ test("marketplace search and booking flow use saved coordinates and enforce over
     });
     assert.equal(releasedSlotBooking.status, 201);
     const expiredBooking = (await releasedSlotBooking.json()).booking;
-    bookings.get(expiredBooking.id).created_at = new Date(Date.now() - 6 * 60 * 60 * 1000 - 1000).toISOString();
+    bookings.get(expiredBooking.id).created_at = new Date(Date.now() - 2 * 60 * 60 * 1000 - 1000).toISOString();
 
     const expiredCancellation = await fetch(`${baseUrl}/api/bookings/${expiredBooking.id}/status`, {
         method: "PUT",

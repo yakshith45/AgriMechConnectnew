@@ -1,6 +1,6 @@
 const express = require("express");
 const pool = require("../config/db");
-const { isWithinLocationRadius, LOCATION_RADIUS_KM } = require("../config/location");
+const { SULLIA_CENTER, isWithinLocationRadius, LOCATION_RADIUS_KM } = require("../config/location");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
 const { calculateListingAvailability, getIndiaToday } = require("../utils/dateAvailability");
 
@@ -65,6 +65,91 @@ function parseOptionalPrice(value, label) {
 function categoryTypes(category) {
     return CATEGORY_TYPES[category] || [];
 }
+
+// Public non-PII catalog endpoint for SmartFarm landing explorer (respects 25 km Sullia perimeter and Privacy Guard)
+router.get("/public", async (req, res) => {
+    try {
+        const requestedLat = Number(req.query.lat);
+        const requestedLng = Number(req.query.lng);
+        const centerLat = Number.isFinite(requestedLat) ? requestedLat : SULLIA_CENTER.latitude;
+        const centerLng = Number.isFinite(requestedLng) ? requestedLng : SULLIA_CENTER.longitude;
+        const requestedRadius = Number(req.query.radius ?? LOCATION_RADIUS_KM);
+        const radius = Number.isFinite(requestedRadius)
+            ? Math.min(Math.max(requestedRadius, 1), LOCATION_RADIUS_KM)
+            : LOCATION_RADIUS_KM;
+
+        const result = await pool.query(
+            `WITH nearby_public AS (
+                SELECT
+                    m.id, m.owner_id, m.name, m.type, m.brand, m.model,
+                    m.description, m.price, m.price_unit, m.specifications,
+                    m.location, m.latitude, m.longitude, m.image_url,
+                    m.availability,
+                    m.availability_start_date::TEXT AS availability_start_date,
+                    m.availability_end_date::TEXT AS availability_end_date,
+                    m.availability_start_time::TEXT AS availability_start_time,
+                    m.availability_end_time::TEXT AS availability_end_time,
+                    m.created_at,
+                    u.name AS owner_name,
+                    (
+                        SELECT COUNT(*)::INT
+                        FROM bookings b
+                        WHERE b.machinery_id = m.id
+                          AND b.status IN ('accepted', 'completed')
+                    ) AS completed_rentals_count,
+                    (
+                        SELECT COALESCE(json_agg(json_build_object(
+                            'booking_date', b.booking_date::TEXT,
+                            'booking_end_date', COALESCE(b.booking_end_date, b.booking_date)::TEXT,
+                            'start_time', b.start_time::TEXT,
+                            'end_time', b.end_time::TEXT
+                        )), '[]'::json)
+                        FROM bookings b
+                        WHERE b.machinery_id = m.id
+                          AND b.status = 'accepted'
+                          AND COALESCE(b.booking_end_date, b.booking_date) >= CURRENT_DATE
+                    ) AS accepted_bookings,
+                    (
+                        6371 * 2 * ASIN(SQRT(LEAST(1, GREATEST(0,
+                            POWER(SIN(RADIANS(m.latitude - $1) / 2), 2) +
+                            COS(RADIANS($1)) * COS(RADIANS(m.latitude)) *
+                            POWER(SIN(RADIANS(m.longitude - $2) / 2), 2)
+                        ))))
+                    ) AS distance_km
+                FROM machinery m
+                JOIN users u ON u.id = m.owner_id
+                WHERE m.availability = TRUE
+                  AND COALESCE(m.admin_active, TRUE) = TRUE
+                  AND COALESCE(u.is_suspended, FALSE) = FALSE
+                  AND m.latitude IS NOT NULL
+                  AND m.longitude IS NOT NULL
+                  AND (m.availability_end_date IS NULL OR m.availability_end_date >= CURRENT_DATE)
+            )
+            SELECT *
+            FROM nearby_public
+            WHERE distance_km <= $3
+            ORDER BY distance_km ASC, created_at DESC
+            LIMIT 40`,
+            [centerLat, centerLng, radius]
+        );
+
+        const listings = result.rows
+            .map(row => {
+                const availabilityInfo = calculateListingAvailability(row, row.accepted_bookings || []);
+                return {
+                    ...row,
+                    ...availabilityInfo,
+                    verified_owner: true
+                };
+            })
+            .filter(item => item.status === "active");
+
+        res.json(listings);
+    } catch (error) {
+        console.error("Public machinery catalog error:", error.message);
+        res.status(500).json({ message: "Failed to load machinery catalog" });
+    }
+});
 
 // GET /api/machinery?radius=25&category=tractor&booking_date=YYYY-MM-DD&start_time=08:00&end_time=17:00
 router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
@@ -168,7 +253,7 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
         try {
             [diagnosticResult, diagnosticListingsResult] = await Promise.all([
                 pool.query(
-                `SELECT
+                    `SELECT
                     COUNT(*)::INT AS total_count,
                     COUNT(*) FILTER (
                         WHERE COALESCE(admin_active, TRUE) = TRUE
@@ -180,7 +265,7 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                  FROM machinery`
                 ),
                 pool.query(
-                `SELECT
+                    `SELECT
                     m.id, m.name, m.type, m.owner_id, m.availability, m.admin_active,
                     m.latitude, m.longitude,
                     m.availability_start_date::TEXT AS availability_start_date, m.availability_end_date::TEXT AS availability_end_date,
@@ -204,7 +289,7 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                  FROM machinery m
                  ORDER BY m.created_at DESC
                  LIMIT 100`,
-                [latitude, longitude, bookingDate, bookingEndDate, startTime, endTime]
+                    [latitude, longitude, bookingDate, bookingEndDate, startTime, endTime]
                 )
             ]);
         } catch (error) {
