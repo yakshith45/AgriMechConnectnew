@@ -82,6 +82,7 @@
                     : `The API request was rejected (HTTP ${response.status}).`;
             const error = new Error(`${message} (HTTP ${response.status}).`);
             error.status = response.status;
+            error.data = data;
             if (typeof data?.code === "string") error.code = data.code;
             throw error;
         }

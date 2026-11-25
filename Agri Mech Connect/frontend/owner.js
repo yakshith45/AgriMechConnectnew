@@ -854,9 +854,16 @@ function renderFilteredListings() {
         const badgesContainer = document.createElement("div");
         badgesContainer.className = "owner-card-badges";
 
+        const verStatus = String(listing.verification_status || "approved").toLowerCase();
         // Status badge
         const statusBadge = document.createElement("span");
-        if (statusKey === "active") {
+        if (verStatus === "rejected") {
+            statusBadge.className = "owner-availability-badge is-rejected";
+            statusBadge.textContent = "Rejected (Non-Agricultural)";
+        } else if (verStatus === "manual_review" || verStatus === "pending_review") {
+            statusBadge.className = "owner-availability-badge is-pending-review";
+            statusBadge.textContent = "Pending Admin Verification";
+        } else if (statusKey === "active") {
             statusBadge.className = "owner-availability-badge is-available is-active";
             statusBadge.textContent = "Active Listing";
         } else if (statusKey === "fully_booked") {
@@ -870,6 +877,14 @@ function renderFilteredListings() {
             statusBadge.textContent = "Draft / Inactive";
         }
         badgesContainer.append(statusBadge);
+
+        if (verStatus === "approved" && listing.verification_confidence != null) {
+            const aiBadge = document.createElement("span");
+            aiBadge.className = "owner-ai-verified-pill";
+            const pct = Math.round(Number(listing.verification_confidence) * 100);
+            aiBadge.textContent = `✓ AI Verified (${pct}%)`;
+            badgesContainer.append(aiBadge);
+        }
 
         // Date breakdown info badge
         if (statusKey === "active" && Array.isArray(listing.remaining_available_ranges) && listing.remaining_available_ranges.length > 0) {
@@ -900,6 +915,12 @@ function renderFilteredListings() {
             .filter(([key, value]) => key !== "supported_features" && value != null && value !== "")
             .map(([key, value]) => `${key.replaceAll("_", " ")}: ${value}`).join(" · ");
         if (specSummary) details.textContent += ` · ${specSummary}`;
+        if (verStatus !== "approved" && (listing.verification_reason || listing.admin_verification_note)) {
+            const aiNote = document.createElement("p");
+            aiNote.className = `owner-ai-note ${verStatus === "rejected" ? "is-rejected" : "is-pending-review"}`;
+            aiNote.textContent = listing.admin_verification_note || listing.verification_reason;
+            card.append(aiNote);
+        }
 
         const actions = document.createElement("div");
         actions.className = "owner-machinery-card-actions";
@@ -1345,7 +1366,7 @@ if (machineryForm) {
             return;
         }
         submitButton.disabled = true;
-        setSubmitButtonLabel(editingListingId ? "Saving Changes…" : "Publishing Listing…", true);
+        setSubmitButtonLabel(editingListingId ? "Verifying & Saving…" : "Verifying with AI…", true);
         messageElement.textContent = "";
         let serverRequestStarted = false;
 
@@ -1406,23 +1427,43 @@ if (machineryForm) {
                 const allPhotos = window.getAllUploadedPhotosDataUrls();
                 if (allPhotos.length) payload.images = allPhotos;
             }
+            if (!editingListingId && !payload.image_url && !(payload.images && payload.images.length)) {
+                throw new Error("Upload a clear product photo of your agricultural machinery before publishing.");
+            }
             serverRequestStarted = true;
             const result = await AgriMachApi.request(
                 `/machinery-owner${editingListingId ? `/${editingListingId}` : ""}`,
                 {
                     method: editingListingId ? "PUT" : "POST",
                     headers: authHeaders(true),
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify(payload),
+                    timeoutMs: 45000
                 }
             );
-            setMessage(messageElement, result.message || "Machinery listing saved.");
-            showOwnerFormToast(result.message || "Machinery listing saved.");
+            const verStatus = result?.verification_status || "approved";
+            const reasonDetail = result?.verification?.reason ? ` (${result.verification.reason})` : "";
+            if (verStatus === "manual_review") {
+                const pendingMsg = `${result.message || "Your listing requires admin verification before publication."}${reasonDetail}`;
+                setMessage(messageElement, pendingMsg, false);
+                showOwnerFormToast(result.message || "Your listing requires admin verification before publication.");
+            } else {
+                const okMsg = result.message || "Your agricultural machinery listing has been verified successfully.";
+                setMessage(messageElement, okMsg);
+                showOwnerFormToast(okMsg);
+            }
             resetListingForm();
             await loadListings();
         } catch (error) {
             console.error("Machinery listing save failed:", error);
-            setMessage(messageElement, error.message || "Could not save the machinery listing.", true);
+            const reasonDetail = error?.data?.verification?.reason
+                ? ` — ${error.data.verification.reason}`
+                : "";
+            const fullMsg = `${error.message || "Could not save the machinery listing."}${reasonDetail}`;
+            setMessage(messageElement, fullMsg, true);
             if (serverRequestStarted) showOwnerFormToast(error.message || "The server could not save this listing.", true);
+            if (error?.status === 422) {
+                await loadListings();
+            }
         } finally {
             submitButton.disabled = false;
             setSubmitButtonLabel(editingListingId ? "Save Listing Changes" : "Publish Machinery Listing");

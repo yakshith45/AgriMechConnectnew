@@ -10,7 +10,7 @@
     <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
     <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
     <link rel="apple-touch-icon" href="images/agrimach-icon.png">
-    <link rel="preload" as="image" href="images/Golden%20Hour%20Tractor%20in%20Farmland.png">
+    <link rel="preload" as="image" href="images/hero-tractor-farmland.jpg">
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -19,6 +19,242 @@
     
     <!-- Base Stylesheet -->
     <link rel="stylesheet" href="css/style.css">
+
+    <!-- AgriMachConnect Splash Screen Pre-Render Session Guard & Critical Styles -->
+    <script>
+        (function () {
+            try {
+                if (sessionStorage.getItem('agrimach_splash_seen') === 'true') {
+                    document.documentElement.classList.add('no-splash');
+                }
+            } catch (e) {}
+        })();
+    </script>
+    <style id="agrimachSplashStyles">
+        /* Splash Screen Critical Styles - Zero Latency Immediate Paint */
+        html.no-splash #agrimachSplashScreen {
+            display: none !important;
+        }
+
+        #agrimachSplashScreen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            background-color: #062B1E;
+            background: #062B1E radial-gradient(circle at 50% 45%, #0B3F2E 0%, #062B1E 65%, #031810 100%);
+            z-index: 9999999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            pointer-events: auto;
+            opacity: 1;
+            visibility: visible;
+            transition: opacity 0.45s cubic-bezier(0.4, 0, 0.2, 1), visibility 0.45s cubic-bezier(0.4, 0, 0.2, 1);
+            contain: strict;
+        }
+
+        #agrimachSplashScreen.splash-dismiss {
+            opacity: 0 !important;
+            visibility: hidden !important;
+            pointer-events: none !important;
+        }
+
+        .splash-content {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            padding: 24px;
+        }
+
+        /* 1, 3 & 4. Logo Container with Smooth Fade-in, Subtle Zoom, and Thin Emerald Circular Ring */
+        .splash-logo-container {
+            position: relative;
+            width: clamp(100px, 16vw, 126px);
+            height: clamp(100px, 16vw, 126px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            animation: splashLogoEnter 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+            will-change: transform, opacity;
+        }
+
+        @keyframes splashLogoEnter {
+            0% {
+                opacity: 0;
+                transform: scale(0.85);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1);
+            }
+        }
+
+        .splash-ring-svg {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+            animation: splashRingSpin 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+            will-change: transform;
+        }
+
+        @keyframes splashRingSpin {
+            0% {
+                transform: rotate(0deg);
+            }
+            100% {
+                transform: rotate(360deg);
+            }
+        }
+
+        .splash-logo-img {
+            width: clamp(68px, 11vw, 86px);
+            height: clamp(68px, 11vw, 86px);
+            object-fit: contain;
+            border-radius: 50%;
+            display: block;
+            position: relative;
+            z-index: 2;
+            filter: drop-shadow(0 4px 18px rgba(0, 0, 0, 0.45));
+        }
+
+        /* 5. Display "AgriMachConnect" below the logo in elegant typography */
+        .splash-brand-block {
+            margin-top: 22px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            animation: splashTextEnter 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.12s both;
+            will-change: transform, opacity;
+        }
+
+        @keyframes splashTextEnter {
+            0% {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .splash-brand-title {
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            font-size: clamp(24px, 4.5vw, 32px);
+            font-weight: 800;
+            letter-spacing: -0.015em;
+            color: #FFFFFF;
+            line-height: 1.15;
+            text-shadow: 0 2px 16px rgba(0, 0, 0, 0.5);
+        }
+
+        .splash-brand-highlight {
+            color: #34D399;
+            font-weight: 800;
+        }
+
+        .splash-brand-tagline {
+            margin: 6px 0 0 0;
+            padding: 0;
+            font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+            font-size: clamp(11px, 2vw, 13px);
+            font-weight: 500;
+            letter-spacing: 0.08em;
+            text-transform: uppercase;
+            color: rgba(255, 255, 255, 0.78);
+        }
+
+        /* 6. Small gold (#D4AF37) loading indicator below brand name */
+        .splash-gold-indicator {
+            margin-top: 18px;
+            width: clamp(112px, 22vw, 138px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            animation: splashGoldEnter 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0.22s both;
+            will-change: transform, opacity;
+        }
+
+        @keyframes splashGoldEnter {
+            0% {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .splash-gold-track {
+            width: 100%;
+            height: 2.5px;
+            background: rgba(212, 175, 55, 0.2);
+            border-radius: 999px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
+        }
+
+        .splash-gold-thumb {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 100%;
+            width: 40%;
+            background: linear-gradient(90deg, #D4AF37 0%, #FFDF73 50%, #D4AF37 100%);
+            border-radius: 999px;
+            box-shadow: 0 0 12px rgba(212, 175, 55, 0.75);
+            animation: splashGoldSlide 1.35s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+            will-change: transform;
+        }
+
+        @keyframes splashGoldSlide {
+            0% {
+                transform: translateX(-120%);
+            }
+            100% {
+                transform: translateX(330%);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .splash-logo-container,
+            .splash-brand-block,
+            .splash-gold-indicator {
+                animation: none !important;
+                opacity: 1 !important;
+                transform: none !important;
+            }
+            .splash-ring-svg {
+                animation: none !important;
+            }
+            .splash-gold-thumb {
+                animation: none !important;
+                width: 100% !important;
+                transform: none !important;
+            }
+            #agrimachSplashScreen {
+                transition: opacity 0.2s linear !important;
+            }
+        }
+    </style>
 
     <style>
         :root {
@@ -40,17 +276,21 @@
 
         html {
             scroll-behavior: smooth;
+            overflow-x: clip;
+            max-width: 100%;
         }
 
         body.home-page {
             margin: 0;
             padding: 0;
+            width: 100%;
+            max-width: 100%;
             background-color: var(--home-bg);
             color: var(--home-text-main);
             font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
             line-height: 1.6;
             -webkit-font-smoothing: antialiased;
-            overflow-x: hidden;
+            overflow-x: clip;
         }
 
         h1, h2, h3, h4, .display-font {
@@ -137,6 +377,7 @@
         }
 
         .home-nav a {
+            position: relative;
             display: inline-flex;
             align-items: center;
             gap: 7px;
@@ -146,17 +387,48 @@
             font-size: 0.88rem;
             font-weight: 600;
             text-decoration: none;
-            transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+            transition: color 220ms ease, background 220ms ease, border-color 220ms ease, box-shadow 220ms ease, transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
             white-space: nowrap;
             border: 1px solid transparent;
             flex-shrink: 0;
         }
 
+        .home-nav a::after {
+            content: "";
+            position: absolute;
+            left: 14px;
+            right: 14px;
+            bottom: 4px;
+            height: 2px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, #FFD768 0%, #EAB308 100%);
+            box-shadow: 0 0 8px rgba(234, 179, 8, 0.45);
+            transform: scaleX(0);
+            transform-origin: center;
+            opacity: 0;
+            transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), opacity 220ms ease;
+            pointer-events: none;
+        }
+
         .home-nav a:hover {
             color: #ffffff;
             background: rgba(255, 255, 255, 0.12);
-            border-color: rgba(52, 211, 153, 0.3);
+            border-color: rgba(52, 211, 153, 0.35);
             transform: translateY(-1px);
+        }
+
+        .home-nav a:hover::after,
+        .home-nav a:focus-visible::after {
+            transform: scaleX(1);
+            opacity: 1;
+        }
+
+        .home-nav a.active,
+        .home-nav a[aria-current="page"] {
+            color: #ffffff;
+            background: rgba(16, 185, 129, 0.18);
+            border-color: rgba(52, 211, 153, 0.55);
+            box-shadow: 0 0 16px rgba(16, 185, 129, 0.34), inset 0 0 10px rgba(52, 211, 153, 0.12);
         }
 
         .home-nav .home-nav-icon {
@@ -252,10 +524,10 @@
             font-weight: 800;
             padding: 8px 20px;
             border-radius: 999px;
-            box-shadow: 0 4px 16px rgba(234, 179, 8, 0.4);
+            box-shadow: 0 4px 16px rgba(234, 179, 8, 0.34), 0 0 18px rgba(255, 215, 104, 0.28);
             border: 1px solid rgba(255, 255, 255, 0.45);
             text-decoration: none;
-            transition: all 180ms cubic-bezier(0.16, 1, 0.3, 1);
+            transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 260ms ease, background 220ms ease, color 220ms ease;
             white-space: nowrap;
             flex-shrink: 0 !important;
         }
@@ -263,7 +535,7 @@
         .home-register:hover {
             background: linear-gradient(135deg, #FFE082 0%, #FACC15 100%);
             transform: translateY(-2px) scale(1.02);
-            box-shadow: 0 6px 22px rgba(234, 179, 8, 0.58);
+            box-shadow: 0 6px 22px rgba(234, 179, 8, 0.48), 0 0 28px rgba(255, 215, 104, 0.46);
             color: #022C22;
         }
 
@@ -409,135 +681,154 @@
         }
 
         /* =========================================================
-           2. 3D HERO SECTION & INTERACTIVE STAGE
+           2. PREMIUM AGRICULTURAL HERO SECTION
            ========================================================= */
         .home-hero {
             position: relative;
             isolation: isolate;
-            min-height: 92vh;
-            min-height: 92svh;
+            width: 100%;
+            max-width: 100%;
+            min-height: clamp(460px, 41.7vw, 680px);
             display: flex;
             align-items: center;
             overflow: hidden;
-            background: radial-gradient(circle at 75% 30%, #084d38 0%, #063B2E 50%, #02241b 100%);
+            background-color: #03261C;
+            background-image: url('images/hero-tractor-farmland.jpg');
+            background-size: cover;
+            background-position: center center;
+            background-repeat: no-repeat;
             color: #ffffff;
-            padding: clamp(60px, 8vw, 100px) clamp(20px, 5vw, 64px);
-            border-bottom: 3px solid rgba(234, 179, 8, 0.6);
+            padding: clamp(40px, 4.5vw, 68px) clamp(20px, 5vw, 64px);
+            border-bottom: 3px solid rgba(234, 179, 8, 0.65);
             box-sizing: border-box;
         }
 
-        /* 3D WebGL Canvas Layer */
-        #home3dCanvas {
+        /* Dark-green directional gradient overlay & subtle emerald ambient glow around tractor */
+        .home-hero::before {
+            content: "";
             position: absolute;
             inset: 0;
-            width: 100%;
-            height: 100%;
-            z-index: 0;
-            pointer-events: none;
-            opacity: 0.9;
-        }
-
-        /* Cinematic Background Overlay */
-        .home-hero-bg-overlay {
-            position: absolute;
-            inset: 0;
-            background: 
-                radial-gradient(circle at 18% 45%, rgba(6, 59, 46, 0.92) 0%, rgba(3, 37, 28, 0.75) 55%, rgba(2, 24, 18, 0.94) 100%),
-                linear-gradient(180deg, rgba(6, 59, 46, 0.3) 0%, rgba(2, 28, 21, 0.85) 100%);
+            background:
+                radial-gradient(
+                    ellipse 38% 54% at 73% 52%,
+                    rgba(16, 185, 129, 0.25) 0%,
+                    rgba(52, 211, 153, 0.12) 40%,
+                    rgba(5, 150, 105, 0.04) 65%,
+                    rgba(5, 150, 105, 0) 82%
+                ),
+                linear-gradient(
+                    95deg,
+                    rgba(2, 34, 24, 0.90) 0%,
+                    rgba(4, 48, 34, 0.76) 40%,
+                    rgba(6, 59, 46, 0.34) 70%,
+                    rgba(2, 30, 21, 0.14) 100%
+                ),
+                linear-gradient(
+                    180deg,
+                    rgba(2, 30, 21, 0.30) 0%,
+                    rgba(2, 30, 21, 0.08) 52%,
+                    rgba(2, 30, 21, 0.44) 100%
+                );
             z-index: 1;
             pointer-events: none;
         }
 
+        /* Soft moving golden sunlight sweep passing horizontally across the green farmland */
+        .home-hero::after {
+            content: "";
+            position: absolute;
+            top: -25%;
+            bottom: -25%;
+            left: 0;
+            width: 56%;
+            background: linear-gradient(
+                105deg,
+                rgba(255, 215, 104, 0) 0%,
+                rgba(255, 224, 130, 0.05) 26%,
+                rgba(255, 215, 104, 0.17) 50%,
+                rgba(16, 185, 129, 0.07) 72%,
+                rgba(255, 215, 104, 0) 100%
+            );
+            filter: blur(42px);
+            transform: translate3d(-135%, 0, 0);
+            will-change: transform, opacity;
+            animation: heroSunlightSweep 10.5s ease-in-out infinite;
+            z-index: 2;
+            pointer-events: none;
+        }
+
+        @keyframes heroSunlightSweep {
+            0% {
+                transform: translate3d(-135%, 0, 0);
+                opacity: 0;
+            }
+            12% {
+                opacity: 0.90;
+            }
+            50% {
+                opacity: 1;
+            }
+            86% {
+                opacity: 0.85;
+            }
+            100% {
+                transform: translate3d(215%, 0, 0);
+                opacity: 0;
+            }
+        }
+
         .home-hero-container {
             position: relative;
-            z-index: 2;
+            z-index: 3;
             max-width: 1320px;
             width: 100%;
             margin: 0 auto;
-            display: grid;
-            grid-template-columns: 1.15fr 0.95fr;
-            gap: clamp(32px, 5vw, 64px);
+            display: flex;
             align-items: center;
         }
 
         /* Left Column: Hero Content */
         .home-hero-text {
-            max-width: 680px;
-        }
-
-        .home-eyebrow {
-            display: inline-flex;
-            align-items: center;
-            gap: 10px;
-            padding: 6px 16px;
-            border-radius: 999px;
-            background: rgba(52, 211, 153, 0.14);
-            border: 1px solid rgba(52, 211, 153, 0.35);
-            color: #86EFAC;
-            font-size: 0.82rem;
-            font-weight: 700;
-            letter-spacing: 0.09em;
-            text-transform: uppercase;
-            margin-bottom: 20px;
-            backdrop-filter: blur(8px);
+            max-width: 650px;
         }
 
         .home-title {
-            margin: 0 0 16px;
-            font-size: clamp(3rem, 6.5vw, 5.2rem);
+            margin: 0 0 18px;
+            font-size: clamp(2.65rem, 5.6vw, 4.5rem);
             font-weight: 800;
-            line-height: 1.02;
-            letter-spacing: -0.04em;
+            line-height: 1.06;
+            letter-spacing: -0.035em;
             color: #ffffff;
-            text-shadow: 0 4px 20px rgba(0, 0, 0, 0.45);
+            text-shadow: 0 4px 24px rgba(0, 0, 0, 0.52);
         }
 
-        .home-title span {
+        .home-title span[data-i18n="home.titleMain"] {
+            display: block;
+            color: #ffffff;
+            -webkit-text-fill-color: #ffffff;
+            background: none;
+            filter: none;
+        }
+
+        .home-title span[data-i18n="home.titleHighlight"] {
             display: inline-block;
-            background: linear-gradient(135deg, #FFE082 0%, #FFC857 50%, #EAB308 100%);
+            color: #FBBF24;
+            background: linear-gradient(135deg, #FFE082 0%, #FBBF24 50%, #F59E0B 100%);
             -webkit-background-clip: text;
             -webkit-text-fill-color: transparent;
-            filter: drop-shadow(0 2px 14px rgba(234, 179, 8, 0.4));
+            filter: drop-shadow(0 2px 16px rgba(2, 24, 18, 0.55));
         }
 
         .home-tagline {
-            margin: 0 0 24px;
-            font-size: clamp(1.1rem, 2vw, 1.35rem);
+            margin: 0 0 32px;
+            font-size: clamp(1.08rem, 2vw, 1.35rem);
             font-weight: 500;
-            color: rgba(236, 253, 245, 0.9);
+            color: rgba(240, 253, 244, 0.94);
             line-height: 1.55;
-            text-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+            text-shadow: 0 2px 12px rgba(0, 0, 0, 0.48);
         }
 
-        /* Hero Trust Pills */
-        .home-trust-pills {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 10px;
-            margin-bottom: 32px;
-        }
-
-        .home-trust-pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            padding: 6px 14px;
-            border-radius: 999px;
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.18);
-            color: #e2f8ec;
-            font-size: 0.84rem;
-            font-weight: 600;
-            backdrop-filter: blur(6px);
-        }
-
-        .home-trust-pill-gold {
-            border-color: rgba(234, 179, 8, 0.4);
-            color: #ffd768;
-            background: rgba(234, 179, 8, 0.12);
-        }
-
-        /* Hero Action Buttons */
+        /* Hero & CTA Action Buttons */
         .home-actions {
             display: flex;
             flex-wrap: wrap;
@@ -550,33 +841,37 @@
             justify-content: center;
             gap: 10px;
             min-height: 52px;
+            max-width: 100%;
             padding: 0 28px;
             border-radius: 999px;
             font-size: 1rem;
             font-weight: 800;
             text-decoration: none;
             cursor: pointer;
-            transition: all 200ms cubic-bezier(0.16, 1, 0.3, 1);
+            transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 260ms ease, background 220ms ease, border-color 220ms ease, color 220ms ease;
             border: none;
+            box-sizing: border-box;
         }
 
         .home-btn-primary {
             background: linear-gradient(135deg, #FFD768 0%, #EAB308 100%);
             color: #063B2E;
-            box-shadow: 0 8px 26px rgba(234, 179, 8, 0.45);
+            box-shadow: 0 6px 22px rgba(234, 179, 8, 0.34), 0 0 22px rgba(255, 215, 104, 0.28);
         }
 
         .home-btn-primary:hover {
             background: linear-gradient(135deg, #FFE082 0%, #FACC15 100%);
-            transform: translateY(-2px) scale(1.02);
-            box-shadow: 0 12px 32px rgba(234, 179, 8, 0.6);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 28px rgba(234, 179, 8, 0.50), 0 0 34px rgba(255, 215, 104, 0.48);
         }
 
         .home-btn-secondary {
-            background: rgba(255, 255, 255, 0.12);
-            border: 1.5px solid rgba(255, 255, 255, 0.4);
+            background: rgba(6, 48, 37, 0.62);
+            border: 1.5px solid rgba(255, 255, 255, 0.68);
             color: #ffffff;
-            backdrop-filter: blur(8px);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
         }
 
         .home-btn-secondary:hover {
@@ -584,234 +879,6 @@
             color: #063B2E;
             border-color: #ffffff;
             transform: translateY(-2px);
-        }
-
-        /* Right Column: 3D Interactive Machinery Showcase Stage */
-        .home-stage-wrap {
-            position: relative;
-            perspective: 1200px;
-        }
-
-        .home-3d-stage {
-            position: relative;
-            background: linear-gradient(145deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.04) 100%);
-            border: 1px solid rgba(255, 255, 255, 0.25);
-            border-radius: 32px;
-            padding: 24px;
-            box-shadow: 
-                0 24px 60px rgba(0, 0, 0, 0.4),
-                inset 0 1px 0 rgba(255, 255, 255, 0.3);
-            backdrop-filter: blur(20px);
-            -webkit-backdrop-filter: blur(20px);
-            transform-style: preserve-3d;
-            transition: transform 200ms ease-out, box-shadow 200ms ease;
-        }
-
-        .home-3d-stage:hover {
-            box-shadow: 
-                0 32px 75px rgba(0, 0, 0, 0.5),
-                0 0 35px rgba(52, 211, 153, 0.25),
-                inset 0 1px 0 rgba(255, 255, 255, 0.4);
-        }
-
-        .stage-badge-top {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            margin-bottom: 16px;
-        }
-
-        .stage-live-badge {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            background: rgba(6, 78, 59, 0.7);
-            border: 1px solid rgba(52, 211, 153, 0.4);
-            color: #6EE7B7;
-            padding: 5px 12px;
-            border-radius: 999px;
-            font-size: 0.78rem;
-            font-weight: 700;
-        }
-
-        .stage-live-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: #34D399;
-            box-shadow: 0 0 8px #34D399;
-            animation: pulseGlow 1.8s infinite;
-        }
-
-        @keyframes pulseGlow {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.5; transform: scale(0.85); }
-        }
-
-        .stage-rating-badge {
-            color: #FFD768;
-            font-size: 0.85rem;
-            font-weight: 700;
-        }
-
-        /* 3D Visual Card Window */
-        .stage-visual-card {
-            position: relative;
-            height: 250px;
-            border-radius: 20px;
-            overflow: hidden;
-            background: #04251c;
-            border: 1px solid rgba(255, 255, 255, 0.15);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            transition: transform 300ms cubic-bezier(0.16, 1, 0.3, 1);
-        }
-
-        .stage-visual-card img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            transition: transform 400ms ease, opacity 250ms ease;
-        }
-
-        .home-3d-stage.is-switching .stage-visual-card img {
-            opacity: 0.3;
-            transform: scale(0.96) rotateY(15deg);
-        }
-
-        .stage-visual-card::after {
-            content: "";
-            position: absolute;
-            inset: 0;
-            background: linear-gradient(0deg, rgba(6, 42, 24, 0.85) 0%, transparent 55%);
-            pointer-events: none;
-        }
-
-        .stage-card-spec-overlay {
-            position: absolute;
-            bottom: 14px;
-            left: 14px;
-            right: 14px;
-            z-index: 2;
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-        }
-
-        .stage-spec-pill {
-            background: rgba(0, 0, 0, 0.65);
-            backdrop-filter: blur(8px);
-            padding: 5px 12px;
-            border-radius: 999px;
-            border: 1px solid rgba(255, 255, 255, 0.2);
-            font-size: 0.78rem;
-            font-weight: 700;
-            color: #ffffff;
-        }
-
-        .stage-rate-pill {
-            background: #EAB308;
-            color: #063B2E;
-            padding: 6px 14px;
-            border-radius: 999px;
-            font-size: 0.95rem;
-            font-weight: 800;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-        }
-
-        /* Card Meta Information */
-        .stage-meta {
-            margin-top: 18px;
-        }
-
-        .stage-title {
-            margin: 0 0 4px;
-            font-size: 1.25rem;
-            font-weight: 800;
-            color: #ffffff;
-        }
-
-        .stage-category {
-            font-size: 0.88rem;
-            color: #A7F3D0;
-            margin: 0 0 16px;
-        }
-
-        /* 4 Machinery Switcher Buttons */
-        .stage-selector {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 8px;
-            background: rgba(0, 0, 0, 0.25);
-            padding: 6px;
-            border-radius: 14px;
-            border: 1px solid rgba(255, 255, 255, 0.1);
-        }
-
-        .hero-mach-btn {
-            background: transparent;
-            border: none;
-            color: rgba(255, 255, 255, 0.75);
-            padding: 8px 4px;
-            border-radius: 10px;
-            font-size: 0.76rem;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 180ms ease;
-            text-align: center;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 3px;
-        }
-
-        .hero-mach-btn:hover {
-            color: #ffffff;
-            background: rgba(255, 255, 255, 0.12);
-        }
-
-        .hero-mach-btn.active {
-            background: #EAB308;
-            color: #063B2E;
-            box-shadow: 0 4px 12px rgba(234, 179, 8, 0.35);
-        }
-
-        /* Floating 3D Badges */
-        .floating-badge {
-            position: absolute;
-            background: rgba(6, 59, 46, 0.92);
-            border: 1px solid rgba(52, 211, 153, 0.35);
-            box-shadow: 0 10px 24px rgba(0, 0, 0, 0.3);
-            border-radius: 16px;
-            padding: 10px 16px;
-            backdrop-filter: blur(12px);
-            z-index: 5;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            font-size: 0.84rem;
-            font-weight: 700;
-            animation: floatSlow 5s ease-in-out infinite alternate;
-        }
-
-        .badge-pos-1 {
-            top: -24px;
-            right: -20px;
-            color: #FFD768;
-            border-color: rgba(234, 179, 8, 0.5);
-        }
-
-        .badge-pos-2 {
-            bottom: -20px;
-            left: -24px;
-            color: #86EFAC;
-            animation-delay: -2.5s;
-        }
-
-        @keyframes floatSlow {
-            0% { transform: translateY(0px) rotate(0deg); }
-            100% { transform: translateY(-10px) rotate(1deg); }
         }
 
         /* =========================================================
@@ -913,19 +980,19 @@
         .home-fleet-card {
             background: #FFFFFF;
             border-radius: 24px;
-            border: 1px solid var(--home-border);
+            border: 1px solid rgba(16, 185, 129, 0.22);
             overflow: hidden;
-            box-shadow: 0 8px 24px rgba(6, 78, 59, 0.06);
-            transition: all 260ms cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 8px 24px rgba(6, 78, 59, 0.06), 0 0 12px rgba(16, 185, 129, 0.06);
+            transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 260ms ease, border-color 260ms ease;
             display: flex;
             flex-direction: column;
             position: relative;
         }
 
         .home-fleet-card:hover {
-            transform: translateY(-8px);
-            border-color: rgba(5, 150, 105, 0.4);
-            box-shadow: 0 18px 42px rgba(6, 78, 59, 0.14);
+            transform: translateY(-6px);
+            border-color: rgba(16, 185, 129, 0.58);
+            box-shadow: 0 16px 38px rgba(6, 78, 59, 0.14), 0 0 22px rgba(16, 185, 129, 0.20), 0 0 0 1px rgba(16, 185, 129, 0.24);
         }
 
         .fleet-img-wrap {
@@ -975,27 +1042,11 @@
         }
 
         .fleet-card-desc {
-            margin: 0 0 16px;
+            margin: 0;
             font-size: 0.88rem;
             color: var(--home-text-muted);
             line-height: 1.55;
             flex: 1;
-        }
-
-        .fleet-card-link {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            font-size: 0.92rem;
-            font-weight: 700;
-            color: #059669;
-            text-decoration: none;
-            transition: all 160ms ease;
-        }
-
-        .fleet-card-link:hover {
-            color: #064E3B;
-            transform: translateX(4px);
         }
 
         /* =========================================================
@@ -1020,15 +1071,15 @@
             border: 1px solid rgba(6, 78, 59, 0.12);
             border-radius: 24px;
             padding: 32px 24px;
-            transition: all 240ms cubic-bezier(0.16, 1, 0.3, 1);
+            transition: transform 240ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 260ms ease, border-color 240ms ease, background 240ms ease;
             position: relative;
         }
 
         .home-feat-card:hover {
             background: #FFFFFF;
-            border-color: #059669;
+            border-color: rgba(16, 185, 129, 0.50);
             transform: translateY(-6px);
-            box-shadow: 0 16px 36px rgba(6, 78, 59, 0.1);
+            box-shadow: 0 16px 36px rgba(6, 78, 59, 0.10), 0 0 22px rgba(16, 185, 129, 0.18);
         }
 
         .feat-icon-wrap {
@@ -1042,6 +1093,11 @@
             justify-content: center;
             margin-bottom: 20px;
             box-shadow: 0 6px 16px rgba(6, 59, 46, 0.25);
+            transition: box-shadow 240ms ease, transform 240ms ease;
+        }
+
+        .home-feat-card:hover .feat-icon-wrap {
+            box-shadow: 0 8px 20px rgba(6, 59, 46, 0.28), 0 0 16px rgba(16, 185, 129, 0.28);
         }
 
         .feat-title {
@@ -1172,7 +1228,7 @@
         }
 
         .home-cta-subtitle {
-            margin: 0 auto 36px;
+            margin: 0 auto 32px;
             font-size: 1.1rem;
             color: rgba(236, 253, 245, 0.85);
             line-height: 1.65;
@@ -1182,8 +1238,14 @@
         .home-cta-actions {
             display: flex;
             justify-content: center;
-            flex-wrap: wrap;
-            gap: 16px;
+            align-items: center;
+            width: 100%;
+            margin: 0 auto;
+        }
+
+        .home-cta-actions .home-btn-primary {
+            min-width: 240px;
+            padding: 0 34px;
         }
 
         /* =========================================================
@@ -1355,16 +1417,31 @@
            9. RESPONSIVE BREAKPOINTS
            ========================================================= */
         @media (max-width: 1024px) {
+            .home-hero {
+                min-height: clamp(460px, 52vw, 560px);
+                background-position: center center;
+            }
+            .home-hero::before {
+                background:
+                    radial-gradient(
+                        ellipse 60% 48% at 62% 52%,
+                        rgba(16, 185, 129, 0.18) 0%,
+                        rgba(5, 150, 105, 0) 74%
+                    ),
+                    linear-gradient(
+                        180deg,
+                        rgba(2, 34, 24, 0.82) 0%,
+                        rgba(4, 48, 34, 0.72) 55%,
+                        rgba(2, 30, 21, 0.84) 100%
+                    );
+            }
             .home-hero-container {
-                grid-template-columns: 1fr;
-                gap: 48px;
+                justify-content: center;
             }
             .home-hero-text {
                 max-width: 100%;
                 text-align: center;
             }
-            .home-eyebrow,
-            .home-trust-pills,
             .home-actions {
                 justify-content: center;
             }
@@ -1387,6 +1464,30 @@
         }
 
         @media (max-width: 768px) {
+            .home-hero {
+                min-height: 440px;
+                background-position: center center;
+                padding: 44px 20px;
+            }
+            .home-hero::after {
+                width: 72%;
+                filter: blur(32px);
+            }
+            .home-actions {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .home-actions .home-button {
+                width: 100%;
+            }
+            .home-cta-subtitle {
+                margin-bottom: 28px;
+            }
+            .home-cta-actions .home-btn-primary {
+                width: min(100%, 320px);
+                min-width: 0;
+                padding: 0 24px;
+            }
             .home-header {
                 padding: 10px 18px;
             }
@@ -1409,9 +1510,6 @@
             .home-footer-main {
                 grid-template-columns: 1fr;
             }
-            .stage-selector {
-                grid-template-columns: repeat(2, 1fr);
-            }
         }
 
         @media (prefers-reduced-motion: reduce) {
@@ -1423,10 +1521,48 @@
                 transition-duration: 0.01ms !important;
                 scroll-behavior: auto !important;
             }
+            .home-hero::after {
+                animation: none !important;
+                opacity: 0 !important;
+            }
         }
     </style>
 </head>
 <body class="home-page">
+
+    <!-- Premium AgriMachConnect Opening Splash Screen -->
+    <div id="agrimachSplashScreen" class="agrimach-splash" role="status" aria-live="polite" aria-label="Loading AgriMachConnect">
+        <div class="splash-content">
+            <!-- Center Logo with Thin Emerald Circular Ring -->
+            <div class="splash-logo-container">
+                <svg class="splash-ring-svg" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+                    <circle cx="60" cy="60" r="54" stroke="rgba(16, 185, 129, 0.16)" stroke-width="2" />
+                    <circle cx="60" cy="60" r="54" stroke="url(#splashEmeraldGrad)" stroke-width="2.2" stroke-linecap="round" stroke-dasharray="88 260" />
+                    <defs>
+                        <linearGradient id="splashEmeraldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stop-color="#10B981" />
+                            <stop offset="50%" stop-color="#34D399" />
+                            <stop offset="100%" stop-color="#059669" />
+                        </linearGradient>
+                    </defs>
+                </svg>
+                <img class="splash-logo-img" src="images/agrimach-icon.png" alt="AgriMachConnect Official Logo" width="84" height="84">
+            </div>
+
+            <!-- Elegant Typography Below Logo -->
+            <div class="splash-brand-block">
+                <div class="splash-brand-title">AgriMach<span class="splash-brand-highlight">Connect</span></div>
+                <div class="splash-brand-tagline">Rent | Farm | Grow Together.</div>
+            </div>
+
+            <!-- Small Gold (#D4AF37) Loading Indicator Below Brand Name -->
+            <div class="splash-gold-indicator" aria-hidden="true">
+                <div class="splash-gold-track">
+                    <div class="splash-gold-thumb"></div>
+                </div>
+            </div>
+        </div>
+    </div>
 
     <!-- Top Sticky Translucent Navigation Bar -->
     <header class="home-header" role="banner">
@@ -1480,20 +1616,10 @@
     </header>
 
     <main>
-        <!-- 3D Interactive Hero Section -->
+        <!-- Premium Agricultural Hero Section -->
         <section class="home-hero" aria-labelledby="home-title">
-            <!-- Three.js 3D WebGL Canvas -->
-            <canvas id="home3dCanvas" aria-hidden="true"></canvas>
-            <div class="home-hero-bg-overlay" aria-hidden="true"></div>
-
             <div class="home-hero-container">
-                <!-- Left: Editorial Typography & Actions -->
                 <div class="home-hero-text">
-                    <div class="home-eyebrow" data-i18n="home.eyebrow">
-                        <span>⚡</span>
-                        <span>Shared equipment. Stronger harvests.</span>
-                    </div>
-
                     <h1 class="home-title display-font" id="home-title">
                         <span data-i18n="home.titleMain">Smart Farming</span>
                         <span data-i18n="home.titleHighlight">Starts Here</span>
@@ -1503,92 +1629,20 @@
                         Rent Machinery. Save Money. Grow More.
                     </p>
 
-                    <!-- Trust Pills -->
-                    <div class="home-trust-pills">
-                        <div class="home-trust-pill home-trust-pill-gold">
-                            <span>⏱️</span>
-                            <span data-i18n="home.heroPillCancel">&lt; 2 Hr Cancellation Window</span>
-                        </div>
-                        <div class="home-trust-pill">
-                            <span>📍</span>
-                            <span data-i18n="home.heroPillRadius">25 KM Sullia Service Radius</span>
-                        </div>
-                        <div class="home-trust-pill">
-                            <span>💰</span>
-                            <span data-i18n="home.heroPillFee">₹0 Platform Booking Fee</span>
-                        </div>
-                        <div class="home-trust-pill">
-                            <span>🛡️</span>
-                            <span data-i18n="home.heroPillVerified">100% Verified Local Owners</span>
-                        </div>
-                    </div>
-
-                    <!-- Hero Actions -->
                     <div class="home-actions">
-                        <a class="home-button home-btn-primary" href="farmer-dashboard.html" data-i18n="home.heroCtaBrowse">
-                            Explore Available Machinery 🚜
+                        <a class="home-button home-btn-primary" href="farmer-dashboard.html">
+                            <span data-i18n="home.heroCtaBrowse">Explore Available Machinery</span>
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+                            </svg>
                         </a>
-                        <a class="home-button home-btn-secondary" href="login.html" data-i18n="home.heroCtaOwner">
-                            List Your Machinery ↗
+                        <a class="home-button home-btn-secondary" href="login.html">
+                            <span data-i18n="home.heroCtaOwner">List Your Machinery</span>
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="7" y1="17" x2="17" y2="7"></line>
+                                <polyline points="7 7 17 7 17 17"></polyline>
+                            </svg>
                         </a>
-                    </div>
-                </div>
-
-                <!-- Right: 3D Interactive Holographic Machinery Showcase Stage -->
-                <div class="home-stage-wrap">
-                    <div class="home-3d-stage" id="heroShowcaseCard" data-3d-tilt>
-                        <!-- Floating 3D Pills -->
-                        <div class="floating-badge badge-pos-1">
-                            <span>🛡️</span>
-                            <span>Verified Sullia Owner</span>
-                        </div>
-                        <div class="floating-badge badge-pos-2">
-                            <span>⚡</span>
-                            <span>GPS Road Navigation</span>
-                        </div>
-
-                        <div class="stage-badge-top">
-                            <span class="stage-live-badge">
-                                <span class="stage-live-dot"></span>
-                                <span>LIVE IN SULLIA</span>
-                            </span>
-                            <span class="stage-rating-badge">★ 4.9 (42 Rentals)</span>
-                        </div>
-
-                        <!-- 3D Card Window -->
-                        <div class="stage-visual-card">
-                            <img id="heroShowcaseImg" src="images/Mahindra Tractor in Sunny Fields.png" alt="Mahindra Tractor in Sunny Fields">
-                            <div class="stage-card-spec-overlay">
-                                <span class="stage-spec-pill" id="heroShowcasePower">45 HP Diesel</span>
-                                <span class="stage-rate-pill" id="heroShowcaseRate">₹1,200</span>
-                            </div>
-                        </div>
-
-                        <!-- Meta Info -->
-                        <div class="stage-meta">
-                            <h3 class="stage-title display-font" id="heroShowcaseTitle">Mahindra 575 DI Heavy-Duty Tractor</h3>
-                            <p class="stage-category" id="heroShowcaseCategory">High-Power Utility Tractor · 3.8 km from Sullia Center</p>
-                        </div>
-
-                        <!-- 4 Machine Switcher Tabs -->
-                        <div class="stage-selector" role="tablist">
-                            <button type="button" class="hero-mach-btn active" data-mach="tractor" role="tab" aria-selected="true">
-                                <span>🚜</span>
-                                <span>Tractor</span>
-                            </button>
-                            <button type="button" class="hero-mach-btn" data-mach="tiller" role="tab" aria-selected="false">
-                                <span>⚙️</span>
-                                <span>Tiller</span>
-                            </button>
-                            <button type="button" class="hero-mach-btn" data-mach="sprayer" role="tab" aria-selected="false">
-                                <span>🌴</span>
-                                <span>Sprayer</span>
-                            </button>
-                            <button type="button" class="hero-mach-btn" data-mach="drone" role="tab" aria-selected="false">
-                                <span>🛸</span>
-                                <span>Drone</span>
-                            </button>
-                        </div>
                     </div>
                 </div>
             </div>
@@ -1642,7 +1696,6 @@
                     <div class="fleet-card-body">
                         <h3 class="fleet-card-title display-font" data-i18n="home.fleetTractorTitle">High-Power Tractors</h3>
                         <p class="fleet-card-desc" data-i18n="home.fleetTractorDesc">Mahindra &amp; John Deere 40-55 HP utility tractors equipped with rotary tillers and trailers.</p>
-                        <a href="farmer-dashboard.html" class="fleet-card-link" data-i18n="home.rentNow">Rent Now ↗</a>
                     </div>
                 </article>
 
@@ -1655,7 +1708,6 @@
                     <div class="fleet-card-body">
                         <h3 class="fleet-card-title display-font" data-i18n="home.fleetTillerTitle">Walk-Behind Power Tillers</h3>
                         <p class="fleet-card-desc" data-i18n="home.fleetTillerDesc">Compact, agile rotary tillers ideal for wet paddy puddling and tight arecanut plantations.</p>
-                        <a href="farmer-dashboard.html" class="fleet-card-link" data-i18n="home.rentNow">Rent Now ↗</a>
                     </div>
                 </article>
 
@@ -1668,7 +1720,6 @@
                     <div class="fleet-card-body">
                         <h3 class="fleet-card-title display-font" data-i18n="home.fleetSprayerTitle">Adike &amp; Orchard Sprayers</h3>
                         <p class="fleet-card-desc" data-i18n="home.fleetSprayerDesc">High-pressure mist sprayers calibrated specifically for Dakshina Kannada areca palm orchards.</p>
-                        <a href="farmer-dashboard.html" class="fleet-card-link" data-i18n="home.rentNow">Rent Now ↗</a>
                     </div>
                 </article>
 
@@ -1681,7 +1732,6 @@
                     <div class="fleet-card-body">
                         <h3 class="fleet-card-title display-font" data-i18n="home.fleetDroneTitle">16L Crop Dusting Drones</h3>
                         <p class="fleet-card-desc" data-i18n="home.fleetDroneDesc">Precision GPS aerial spraying for uniform pesticide and fertilizer delivery across steep terrains.</p>
-                        <a href="farmer-dashboard.html" class="fleet-card-link" data-i18n="home.rentNow">Rent Now ↗</a>
                     </div>
                 </article>
             </div>
@@ -1790,8 +1840,10 @@
                 <h2 class="home-cta-title display-font" id="ctaHeading" data-i18n="home.ctaTitle">Modern Machinery Sharing is Now in Sullia</h2>
                 <p class="home-cta-subtitle" data-i18n="home.ctaSubtitle">Join over 150+ farmers and equipment owners across Dakshina Kannada. Save on heavy machinery capital while maximizing yields.</p>
                 <div class="home-cta-actions">
-                    <a class="home-button home-btn-primary" href="register.html" data-i18n="nav.register">Register Free Today 🚀</a>
-                    <a class="home-button home-btn-secondary" href="farmer-dashboard.html" data-i18n="home.heroCtaBrowse">Browse Available Fleet 🚜</a>
+                    <a class="home-button home-btn-primary" href="register.html">
+                        <span data-i18n="nav.register">Register Free Today</span>
+                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                    </a>
                 </div>
             </div>
         </section>
@@ -1845,5 +1897,53 @@
     <script src="translations.js"></script>
     <script src="i18n.js"></script>
     <script src="index-3d.js"></script>
+
+    <!-- AgriMachConnect Splash Screen Controller (Zero artificial delay, session-cached, smooth fade-out) -->
+    <script>
+        (function() {
+            var splash = document.getElementById('agrimachSplashScreen');
+            if (!splash) return;
+
+            // Session check: do not repeat within the same browser session
+            try {
+                if (sessionStorage.getItem('agrimach_splash_seen') === 'true') {
+                    if (splash.parentNode) {
+                        splash.parentNode.removeChild(splash);
+                    }
+                    return;
+                }
+            } catch (e) {}
+
+            var dismissed = false;
+            function dismissSplash() {
+                if (dismissed) return;
+                dismissed = true;
+
+                try {
+                    sessionStorage.setItem('agrimach_splash_seen', 'true');
+                } catch (e) {}
+
+                splash.classList.add('splash-dismiss');
+
+                // Cleanly remove from DOM after CSS fade-out finishes to liberate GPU/CPU resources
+                setTimeout(function() {
+                    if (splash && splash.parentNode) {
+                        splash.parentNode.removeChild(splash);
+                    }
+                }, 480);
+            }
+
+            // Immediately dismiss once page resources are ready (never artificial delay)
+            if (document.readyState === 'complete') {
+                dismissSplash();
+            } else {
+                window.addEventListener('load', dismissSplash, { once: true });
+                // Safety timeout if an external CDN/asset stalls
+                document.addEventListener('DOMContentLoaded', function() {
+                    setTimeout(dismissSplash, 2500);
+                }, { once: true });
+            }
+        })();
+    </script>
 </body>
 </html>

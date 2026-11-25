@@ -7,13 +7,22 @@ export function classicPortalUrl(page) {
 }
 
 async function apiRequest(path, options = {}) {
-  const res = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers: {
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...(options.headers || {}),
-    },
-  });
+  const controller = new AbortController();
+  const timeoutMs = options.timeoutMs ?? 45000;
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      signal: controller.signal,
+      headers: {
+        ...(options.body ? { "Content-Type": "application/json" } : {}),
+        ...(options.headers || {}),
+      },
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 
   const text = await res.text();
   let data = null;
@@ -29,6 +38,7 @@ async function apiRequest(path, options = {}) {
     const err = new Error(data?.message || `Request failed (${res.status})`);
     err.status = res.status;
     err.code = data?.code;
+    err.data = data;
     throw err;
   }
 

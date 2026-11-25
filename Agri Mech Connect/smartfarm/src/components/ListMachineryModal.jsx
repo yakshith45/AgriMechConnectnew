@@ -11,6 +11,7 @@ const OWNER_TYPES = [
   "Harvester",
   "Tiller / Rotavator",
   "Trailer",
+  "Other Machinery",
 ];
 
 export default function ListMachineryModal({
@@ -32,6 +33,7 @@ export default function ListMachineryModal({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [createdListing, setCreatedListing] = useState(null);
+  const [pendingNotice, setPendingNotice] = useState(null);
 
   if (!isOpen) return null;
 
@@ -72,6 +74,10 @@ export default function ListMachineryModal({
 
     // Persist directly to PostgreSQL backend if authenticated as owner/farmer with valid session
     if (token && currentUser?.role === "owner") {
+      if (!photoPreview) {
+        setErrorMsg("Upload a genuine machinery photo for AI agricultural verification.");
+        return;
+      }
       setSubmitting(true);
       try {
         const res = await createMachineryListing(token, {
@@ -89,6 +95,16 @@ export default function ListMachineryModal({
           image_url: effectiveImage,
           availability: true,
         });
+
+        const verStatus = res?.verification_status || "approved";
+        if (verStatus !== "approved" || res?.machinery?.admin_active === false) {
+          setPendingNotice({
+            name: name.trim(),
+            message: res?.message || "Your listing requires admin verification before publication.",
+            reason: res?.verification?.reason || "",
+          });
+          return;
+        }
 
         const newItem = {
           id: `db-${res?.machinery?.id || Date.now()}`,
@@ -116,14 +132,17 @@ export default function ListMachineryModal({
           description:
             description.trim() ||
             `Well-maintained ${type} ready for immediate booking around ${selectedHub.name}.`,
-          highlights: ["Verified Sullia Hub", "₹0 Fee", "Zero Deposit"],
+          highlights: ["Verified Sullia Hub", "AI Verified", "Zero Deposit"],
           isLiveDb: true,
         };
         onMachineryAdded(newItem);
         setCreatedListing(newItem);
         return;
       } catch (err) {
-        setErrorMsg(err.message || "Could not publish listing.");
+        const reasonDetail = err?.data?.verification?.reason
+          ? ` — ${err.data.verification.reason}`
+          : "";
+        setErrorMsg(`${err.message || "Could not publish listing."}${reasonDetail}`);
         setSubmitting(false);
         return;
       } finally {
@@ -165,6 +184,7 @@ export default function ListMachineryModal({
 
   const resetAndClose = () => {
     setCreatedListing(null);
+    setPendingNotice(null);
     setName("");
     setDescription("");
     setPhotoPreview("");
@@ -193,7 +213,33 @@ export default function ListMachineryModal({
           <X className="h-4.5 w-4.5" />
         </button>
 
-        {createdListing ? (
+        {pendingNotice ? (
+          <div className="py-8 text-center">
+            <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-amber-100 text-amber-700">
+              <BadgeCheck className="h-8 w-8" />
+            </span>
+            <h3 className="mt-4 font-display text-2xl font-extrabold text-[#072617]">
+              {pendingNotice.name} Queued for Review
+            </h3>
+            <p className="mt-2 text-sm font-semibold text-amber-800">
+              {pendingNotice.message}
+            </p>
+            {pendingNotice.reason && (
+              <p className="mt-2 rounded-2xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                {pendingNotice.reason}
+              </p>
+            )}
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={resetAndClose}
+                className="rounded-full bg-[#FACC15] px-6 py-2.5 text-sm font-extrabold text-[#052E16] cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        ) : createdListing ? (
           <div className="py-8 text-center">
             <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-2xl bg-[#DCFCE7] text-[#16A34A]">
               <CheckCircle2 className="h-8 w-8" />
@@ -401,7 +447,7 @@ export default function ListMachineryModal({
               disabled={submitting}
               className="w-full rounded-full bg-[#FACC15] py-3.5 text-sm font-extrabold text-[#052E16] shadow-md transition hover:bg-[#FDE047] cursor-pointer disabled:opacity-60"
             >
-              {submitting ? "Publishing Listing..." : "Publish Machinery to SmartFarm"}
+              {submitting ? "Verifying with AI..." : "Verify & Publish Machinery"}
             </button>
           </form>
         )}

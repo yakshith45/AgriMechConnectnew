@@ -119,7 +119,8 @@ router.get("/public", async (req, res) => {
                 FROM machinery m
                 JOIN users u ON u.id = m.owner_id
                 WHERE m.availability = TRUE
-                  AND COALESCE(m.admin_active, TRUE) = TRUE
+                  AND COALESCE(m.admin_active, FALSE) = TRUE
+                  AND COALESCE(m.verification_status, 'pending_review') = 'approved'
                   AND COALESCE(u.is_suspended, FALSE) = FALSE
                   AND m.latitude IS NOT NULL
                   AND m.longitude IS NOT NULL
@@ -256,17 +257,20 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                     `SELECT
                     COUNT(*)::INT AS total_count,
                     COUNT(*) FILTER (
-                        WHERE COALESCE(admin_active, TRUE) = TRUE
+                        WHERE COALESCE(admin_active, FALSE) = TRUE
+                          AND COALESCE(verification_status, 'pending_review') = 'approved'
                     )::INT AS published_count,
                     COUNT(*) FILTER (
                         WHERE availability = TRUE
-                          AND COALESCE(admin_active, TRUE) = TRUE
+                          AND COALESCE(admin_active, FALSE) = TRUE
+                          AND COALESCE(verification_status, 'pending_review') = 'approved'
                     )::INT AS published_available_count
                  FROM machinery`
                 ),
                 pool.query(
                     `SELECT
                     m.id, m.name, m.type, m.owner_id, m.availability, m.admin_active,
+                    m.verification_status,
                     m.latitude, m.longitude,
                     m.availability_start_date::TEXT AS availability_start_date, m.availability_end_date::TEXT AS availability_end_date,
                     m.availability_start_time::TEXT AS availability_start_time, m.availability_end_time::TEXT AS availability_end_time,
@@ -303,6 +307,7 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
             const distance = Number(listing.distance_km);
             if (listing.availability !== true) reasons.push("unavailable");
             if (listing.admin_active === false) reasons.push("admin_inactive");
+            if (listing.verification_status && listing.verification_status !== "approved") reasons.push("unverified");
             if (!hasCoordinates) reasons.push("missing_coordinates");
             if (hasCoordinates && (!Number.isFinite(distance) || distance > radius)) reasons.push("outside_radius");
             if (!APPROVED_CATEGORY_TYPES.includes(normalizedType) && !normalizedType) reasons.push("unsupported_category");
@@ -383,7 +388,8 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                 FROM machinery m
                 JOIN users u ON u.id = m.owner_id
                 WHERE m.availability = TRUE
-                  AND COALESCE(m.admin_active, TRUE) = TRUE
+                  AND COALESCE(m.admin_active, FALSE) = TRUE
+                  AND COALESCE(m.verification_status, 'pending_review') = 'approved'
                   AND m.latitude IS NOT NULL
                   AND m.longitude IS NOT NULL
                   AND ($18::TEXT[] IS NULL OR LOWER(TRIM(m.type)) = ANY($18::TEXT[]) OR NOT (LOWER(TRIM(m.type)) = ANY($20::TEXT[])))

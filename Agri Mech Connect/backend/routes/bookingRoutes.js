@@ -141,7 +141,7 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
         transactionOpen = true;
 
         const listingResult = await client.query(
-            `SELECT id, availability, admin_active, price, price_unit,
+            `SELECT id, availability, admin_active, verification_status, price, price_unit,
                     availability_start_date::TEXT, availability_end_date::TEXT,
                     availability_start_time::TEXT, availability_end_time::TEXT
              FROM machinery
@@ -149,7 +149,12 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
              FOR UPDATE`,
             [machineryId]
         );
-        if (!listingResult.rows.length || !listingResult.rows[0].availability || !listingResult.rows[0].admin_active) {
+        if (
+            !listingResult.rows.length ||
+            !listingResult.rows[0].availability ||
+            !listingResult.rows[0].admin_active ||
+            (listingResult.rows[0].verification_status && listingResult.rows[0].verification_status !== "approved")
+        ) {
             await client.query("ROLLBACK");
             transactionOpen = false;
             return res.status(404).json({ message: "Machinery is not currently available." });

@@ -149,6 +149,7 @@
                 ["Owner accounts", ["ownerAccounts"]],
                 ["Pending owner requests", ["pendingOwnerRequests", "ownerRequests", "pendingRequests"], "owner-requests"],
                 ["Machinery listings", ["totalMachinery", "machinery", "machineryCount", "activeMachinery"], "machinery"],
+                ["Pending AI reviews", ["pendingVerificationMachinery"], "machinery-review"],
                 ["Available machinery", ["availableMachinery"], "machinery"],
                 ["Total bookings", ["totalBookings", "bookings", "bookingCount"], "bookings"],
                 ["Pending bookings", ["pendingBookings"], "bookings"]
@@ -156,9 +157,16 @@
                 const card = node("article", undefined, "admin-stat-card");
                 card.append(node("span", label), node("strong", displayValue(summaryValue(summary, keys), "0")));
                 if (targetSection) {
+                    const resolvedSection = targetSection === "machinery-review" ? "machinery" : targetSection;
                     card.style.cursor = "pointer";
-                    card.setAttribute("title", `Click to open ${labels[targetSection] || targetSection}`);
-                    card.addEventListener("click", () => renderSection(targetSection));
+                    card.setAttribute("title", `Click to open ${labels[resolvedSection] || resolvedSection}`);
+                    card.addEventListener("click", () => {
+                        if (targetSection === "machinery-review") {
+                            ensureState("machinery").verification_status = "needs_review";
+                            ensureState("machinery").page = 1;
+                        }
+                        renderSection(resolvedSection);
+                    });
                 }
                 stats.append(card);
             });
@@ -330,7 +338,17 @@
     }
 
     function ensureState(section) {
-        if (!viewState[section]) viewState[section] = { page: 1, search: "", status: "", role: "", sort: "created", order: "desc" };
+        if (!viewState[section]) {
+            viewState[section] = {
+                page: 1,
+                search: "",
+                status: "",
+                verification_status: "",
+                role: "",
+                sort: "created",
+                order: "desc"
+            };
+        }
         return viewState[section];
     }
 
@@ -433,6 +451,9 @@
         params.set("page", String(state.page));
         if (section === "owner-requests" || section === "bookings" || section === "machinery") {
             if (state.status) params.set("status", state.status);
+        }
+        if (section === "machinery" && state.verification_status) {
+            params.set("verification_status", state.verification_status);
         }
         if (section === "users") {
             if (state.role) params.set("role", state.role);
@@ -709,68 +730,149 @@
         }
     }
 
+    function safeAdminImageSrc(imageUrl) {
+        if (typeof imageUrl !== "string" || !imageUrl.trim()) return "";
+        const raw = imageUrl.trim();
+        if (/^data:image\/(?:png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/.test(raw)) return raw;
+        if (/^images\/[^\s<>"]+$/.test(raw)) return raw;
+        try {
+            const parsed = new URL(raw, window.location.href);
+            if (["http:", "https:"].includes(parsed.protocol)) return parsed.href;
+        } catch {
+            // ignore invalid URL
+        }
+        return "";
+    }
+
     async function renderMachinery() {
         const section = "machinery";
         const state = ensureState(section);
         showState("Loading machinery…");
         try {
-            const data = await api(`/admin/machinery?${queryFor(section, state)}`);
+            const [data, aiHealth] = await Promise.all([
+                api(`/admin/machinery?${queryFor(section, state)}`),
+                api("/admin/ai-health").catch(() => ({ online: false, status: "offline", model: "openai/clip-vit-large-patch14" }))
+            ]);
             const items = getItems(data);
             const pagination = getPagination(data, items.length, state.page);
             const root = document.createDocumentFragment();
-            root.append(pageHeading("Machinery", "Review marketplace listings and manage their visibility."));
+            const aiPillText = aiHealth?.online
+                ? `AI Verifier Online (${aiHealth.model || "CLIP ViT-L/14"})`
+                : "AI Verifier Offline — Flagged items queued for manual review";
+            const aiPill = badge(aiPillText);
+            aiPill.className = `admin-badge ${aiHealth?.online ? "is-approved" : "is-pending"}`;
+            root.append(pageHeading("Machinery & AI Verification", "Review AI image verification decisions, inspect flagged uploads, and approve or reject listings.", aiPill));
             const toolbarRoot = document.createElement("div");
             setToolbar(toolbarRoot, section, state, renderMachinery, {
                 searchPlaceholder: "Listing, owner, brand or category",
-                filters: [{ key: "status", label: "Listing status", choices: [["", "All statuses"], ["active", "Active"], ["inactive", "Inactive"]] }]
+                filters: [
+                    {
+                        key: "verification_status",
+                        label: "AI Verification",
+                        choices: [
+                            ["", "All verification states"],
+                            ["needs_review", "Needs Admin Review"],
+                            ["manual_review", "AI Flagged (Manual Review)"],
+                            ["pending_review", "Pending Review"],
+                            ["rejected", "Rejected (Blocked)"],
+                            ["approved", "Verified & Approved"]
+                        ]
+                    },
+                    { key: "status", label: "Visibility", choices: [["", "All visibility"], ["active", "Published"], ["inactive", "Hidden"]] }
+                ]
             });
             root.append(toolbarRoot);
-            root.append(tablePanel(["ID", "Listing", "Category", "Owner", "Price", "Location", "Availability", "Listed", "Status", "Actions"], items, (row, item) => {
+            root.append(tablePanel(["ID", "Listing", "Category", "Owner", "Price", "Location", "AI Verification", "Status", "Actions"], items, (row, item) => {
                 const id = pick(item, ["id", "machineryId"], "");
                 const title = pick(item, ["name", "title", "model"], "Machinery listing");
                 const listingCell = document.createElement("td");
                 textCell(row, id);
-                const imageUrl = pick(item, ["image_url", "imageUrl"], "");
-                if (typeof imageUrl === "string" && imageUrl) {
-                    try {
-                        const parsedImageUrl = new URL(imageUrl, window.location.href);
-                        if (["http:", "https:"].includes(parsedImageUrl.protocol)) {
-                            const image = document.createElement("img");
-                            image.src = parsedImageUrl.href;
-                            image.alt = "";
-                            image.loading = "lazy";
-                            image.className = "admin-listing-thumbnail";
-                            listingCell.append(image);
-                        }
-                    } catch {
-                        console.warn("Skipping invalid machinery listing image URL.");
-                    }
+                const safeSrc = safeAdminImageSrc(pick(item, ["image_url", "imageUrl"], ""));
+                if (safeSrc) {
+                    const image = document.createElement("img");
+                    image.src = safeSrc;
+                    image.alt = title;
+                    image.loading = "lazy";
+                    image.className = "admin-listing-thumbnail";
+                    listingCell.append(image);
                 }
                 listingCell.append(node("span", title, "admin-cell-primary"));
                 listingCell.append(node("span", pick(item, ["brand", "registrationNumber"], id), "admin-cell-secondary"));
                 row.append(listingCell);
                 textCell(row, pick(item, ["type", "category"], "—"));
                 textCell(row, `${displayValue(pick(item, ["owner_name", "ownerName", "owner", "owner_email"], "—"))} (#${displayValue(item.owner_id, "—")})`);
-                textCell(row, pick(item, ["price"], "—"));
+                textCell(row, `${pick(item, ["price"], "—")}/${item.price_unit || "day"}`);
                 const coordinates = item.latitude == null || item.longitude == null
                     ? "Coordinates unavailable"
                     : `${item.latitude}, ${item.longitude}`;
                 textCell(row, `${displayValue(item.location, "—")} · ${coordinates}`);
-                textCell(row, item.availability === true ? "Available" : "Unavailable");
-                textCell(row, formatDate(pick(item, ["created_at", "createdAt"], "")));
+
+                const aiCell = document.createElement("td");
+                const verStatus = String(item.verification_status || "approved").toLowerCase();
+                const verLabelMap = {
+                    approved: "AI Verified",
+                    rejected: "Rejected",
+                    manual_review: "Manual Review",
+                    pending_review: "Pending Review"
+                };
+                const verBadge = badge(verLabelMap[verStatus] || verStatus);
+                verBadge.className = `admin-badge is-${verStatus === "approved" ? "approved" : verStatus === "rejected" ? "rejected" : "pending"}`;
+                aiCell.append(verBadge);
+                if (item.ai_detected_category || item.verification_confidence != null) {
+                    const pct = item.verification_confidence != null ? ` (${Math.round(Number(item.verification_confidence) * 100)}%)` : "";
+                    aiCell.append(node("div", `${displayValue(item.ai_detected_category, "—")}${pct}`, "admin-ai-meta"));
+                }
+                const noteOrReason = item.admin_verification_note || item.verification_reason;
+                if (noteOrReason) {
+                    aiCell.append(node("div", noteOrReason, "admin-ai-reason"));
+                }
+                row.append(aiCell);
+
                 const active = item.admin_active !== false && item.active !== false &&
                     String(pick(item, ["status"], "active")).toLowerCase() !== "inactive";
                 const statusCell = document.createElement("td");
                 statusCell.append(badge(active ? "active" : "inactive"));
                 row.append(statusCell);
-                actionCell(row, [{
+
+                const rowActions = [];
+                if (verStatus !== "approved") {
+                    rowActions.push({
+                        label: "Approve",
+                        className: "admin-button-primary",
+                        handler: async () => {
+                            if (!window.confirm(`Approve "${title}" as genuine agricultural machinery and publish it?`)) return;
+                            await performAction(
+                                () => api(`/admin/machinery/${encodeURIComponent(id)}/verify`, sendJson("POST", { status: "approved" })),
+                                "Machinery listing approved and published.",
+                                renderMachinery
+                            );
+                        }
+                    });
+                }
+                if (verStatus !== "rejected") {
+                    rowActions.push({
+                        label: "Reject",
+                        className: "admin-button-danger",
+                        handler: async () => {
+                            const note = window.prompt("Enter rejection reason for the owner (leave blank for default non-agricultural message):", "");
+                            if (note === null) return;
+                            await performAction(
+                                () => api(`/admin/machinery/${encodeURIComponent(id)}/verify`, sendJson("POST", { status: "rejected", note: note.trim() })),
+                                "Machinery listing rejected and blocked.",
+                                renderMachinery
+                            );
+                        }
+                    });
+                }
+                rowActions.push({
                     label: active ? "Deactivate" : "Activate",
-                    className: active ? "admin-button-danger" : "admin-button-primary",
+                    className: "admin-button-secondary",
                     handler: async () => {
                         if (!window.confirm(`${active ? "Deactivate" : "Activate"} this machinery listing?`)) return;
                         await performAction(() => api(`/admin/machinery/${encodeURIComponent(id)}/status`, sendJson("PATCH", { active: !active })), `Listing ${active ? "deactivated" : "activated"}.`, renderMachinery);
                     }
-                }]);
+                });
+                actionCell(row, rowActions);
             }, pagination, renderMachinery));
             content.replaceChildren(root);
         } catch (error) {

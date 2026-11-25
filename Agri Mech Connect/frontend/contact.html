@@ -356,8 +356,8 @@
 
         .ct-channel-card:hover {
             transform: translateY(-5px);
-            border-color: rgba(5, 150, 105, 0.35);
-            box-shadow: 0 16px 36px rgba(6, 78, 59, 0.12);
+            border-color: rgba(16, 185, 129, 0.45);
+            box-shadow: 0 16px 36px rgba(6, 78, 59, 0.12), 0 0 20px rgba(16, 185, 129, 0.16);
         }
 
         .ct-channel-card:hover::before {
@@ -1156,6 +1156,15 @@
         }
         .ct-reset-btn:hover {
             color: #063B2E;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .ct-channel-card {
+                transition: none !important;
+            }
+            .ct-channel-card:hover {
+                transform: none !important;
+            }
         }
 
     </style>

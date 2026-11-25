@@ -4,6 +4,7 @@ const jwt = require("jsonwebtoken");
 const pool = require("../config/db");
 const { authenticateAdmin } = require("../middleware/adminAuthMiddleware");
 const { authenticateSelectionSession } = require("../middleware/authMiddleware");
+const { checkAiVerifierHealth, CLIP_MODEL_NAME } = require("../utils/aiVerifier");
 
 const router = express.Router();
 const VALID_ROLES = new Set(["farmer", "owner"]);
@@ -200,7 +201,11 @@ router.get("/overview", async (req, res) => {
             ),
             pool.query("SELECT COUNT(*)::INT AS total FROM owner_access_requests WHERE lower(status) = 'pending'"),
             pool.query(
-                "SELECT COUNT(*)::INT AS total, COUNT(*) FILTER (WHERE availability AND admin_active)::INT AS available FROM machinery"
+                `SELECT COUNT(*)::INT AS total,
+                        COUNT(*) FILTER (WHERE availability AND admin_active)::INT AS available,
+                        COUNT(*) FILTER (WHERE COALESCE(verification_status, 'approved') IN ('pending_review', 'manual_review'))::INT AS pending_verification,
+                        COUNT(*) FILTER (WHERE verification_status = 'rejected')::INT AS rejected_verification
+                 FROM machinery`
             ),
             pool.query("SELECT COUNT(*)::INT AS total FROM bookings"),
             pool.query("SELECT status, COUNT(*)::INT AS count FROM bookings GROUP BY status"),
@@ -221,6 +226,8 @@ router.get("/overview", async (req, res) => {
                 pendingOwnerRequests: requests.rows[0].total,
                 totalMachinery: machinery.rows[0].total,
                 availableMachinery: machinery.rows[0].available,
+                pendingVerificationMachinery: machinery.rows[0].pending_verification || 0,
+                rejectedMachinery: machinery.rows[0].rejected_verification || 0,
                 totalBookings: bookings.rows[0].total,
                 pendingBookings: byStatus.pending,
                 acceptedBookings: byStatus.accepted,
@@ -470,10 +477,19 @@ router.patch("/users/:id/status", async (req, res) => {
     }
 });
 
+router.get("/ai-health", async (req, res) => {
+    const health = await checkAiVerifierHealth();
+    res.json(health);
+});
+
 router.get("/machinery", async (req, res) => {
     const { page, limit, offset } = pagination(req.query);
     const search = searchTerm(req.query.search);
     const active = ["active", "inactive"].includes(req.query.status) ? req.query.status : "";
+    const verificationFilter = ["pending_review", "manual_review", "needs_review", "rejected", "approved"]
+        .includes(req.query.verification_status)
+        ? req.query.verification_status
+        : "";
     const params = [];
     const conditions = [];
     if (search) {
@@ -484,15 +500,28 @@ router.get("/machinery", async (req, res) => {
         params.push(active === "active");
         conditions.push(`m.admin_active = $${params.length}`);
     }
+    if (verificationFilter === "needs_review") {
+        conditions.push(`COALESCE(m.verification_status, 'approved') IN ('pending_review', 'manual_review')`);
+    } else if (verificationFilter) {
+        params.push(verificationFilter);
+        conditions.push(`COALESCE(m.verification_status, 'approved') = $${params.length}`);
+    }
     const where = conditions.length ? `WHERE ${conditions.join(" AND ")}` : "";
     const from = "FROM machinery m JOIN users u ON u.id = m.owner_id";
     try {
         const count = await pool.query(`SELECT COUNT(*)::INT AS total ${from} ${where}`, params);
         const result = await pool.query(
-            `SELECT m.id, m.name, m.type, m.price, m.price_unit, m.location, m.latitude,
+            `SELECT m.id, m.name, m.type, m.description, m.price, m.price_unit, m.location, m.latitude,
                     m.longitude, m.availability, m.admin_active, m.image_url, m.created_at,
-                    m.owner_id, u.name AS owner_name, u.email AS owner_email
-             ${from} ${where} ORDER BY m.created_at DESC
+                    m.owner_id, u.name AS owner_name, u.email AS owner_email,
+                    COALESCE(m.verification_status, 'approved') AS verification_status,
+                    m.verification_confidence, m.verification_reason,
+                    m.ai_detected_category, m.ai_raw_scores, m.verified_at,
+                    m.verified_by_admin_id, m.admin_verification_note
+             ${from} ${where}
+             ORDER BY
+                CASE WHEN COALESCE(m.verification_status, 'approved') IN ('manual_review', 'pending_review') THEN 0 ELSE 1 END,
+                m.created_at DESC
              LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
             [...params, limit, offset]
         );
@@ -501,6 +530,83 @@ router.get("/machinery", async (req, res) => {
         errorResponse(res, error, "Machinery listings could not be loaded.");
     }
 });
+
+async function handleAdminVerifyMachinery(req, res) {
+    if (!validId(req.params.id)) return res.status(400).json({ message: "Invalid machinery ID." });
+    const status = String(req.body?.status || "").trim().toLowerCase();
+    if (!["approved", "rejected"].includes(status)) {
+        return res.status(400).json({ message: "Choose whether to approve or reject this listing." });
+    }
+    const rawNote = typeof req.body?.note === "string" ? req.body.note.trim() : "";
+    if (rawNote.length > 500) {
+        return res.status(400).json({ message: "Admin review note must be 500 characters or fewer." });
+    }
+    const note = rawNote || (status === "approved"
+        ? "Verified and approved by Admin review."
+        : "Rejected by Admin: not an eligible agricultural machinery listing.");
+    const isApproved = status === "approved";
+
+    try {
+        const machinery = await withTransaction(async client => {
+            const result = await client.query(
+                `UPDATE machinery
+                 SET verification_status = $1,
+                     admin_active = $2,
+                     availability = CASE WHEN $2 THEN availability ELSE FALSE END,
+                     verified_at = CASE WHEN $2 THEN NOW() ELSE NULL END,
+                     verified_by_admin_id = $3,
+                     admin_verification_note = $4
+                 WHERE id = $5
+                 RETURNING id, owner_id, name, type, image_url, availability, admin_active,
+                           verification_status, verification_confidence, verification_reason,
+                           ai_detected_category, admin_verification_note, verified_at`,
+                [status, isApproved, req.admin.id, note, req.params.id]
+            );
+            if (!result.rows.length) return null;
+            const row = result.rows[0];
+            await client.query(
+                `INSERT INTO machinery_verifications
+                    (machinery_id, owner_id, image_url, listing_name, selected_category,
+                     verification_status, confidence, ai_detected_category, reason, model_name, raw_scores)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11::JSONB)`,
+                [
+                    row.id,
+                    row.owner_id,
+                    row.image_url || null,
+                    String(row.name || "").slice(0, 200),
+                    String(row.type || "").slice(0, 100),
+                    isApproved ? "admin_approved" : "admin_rejected",
+                    row.verification_confidence ?? 1.0,
+                    row.ai_detected_category || row.type,
+                    note,
+                    CLIP_MODEL_NAME,
+                    JSON.stringify({ admin_decision: status, admin_id: req.admin.id })
+                ]
+            );
+            await writeAudit(
+                client,
+                req.admin.id,
+                isApproved ? "machinery.ai_approved" : "machinery.ai_rejected",
+                "machinery",
+                req.params.id,
+                { note }
+            );
+            return row;
+        });
+        if (!machinery) return res.status(404).json({ message: "Machinery listing was not found." });
+        res.json({
+            message: isApproved
+                ? "Machinery listing approved and published."
+                : "Machinery listing rejected and blocked from publication.",
+            machinery
+        });
+    } catch (error) {
+        errorResponse(res, error, "Machinery verification review could not be saved.");
+    }
+}
+
+router.post("/machinery/:id/verify", handleAdminVerifyMachinery);
+router.patch("/machinery/:id/verify", handleAdminVerifyMachinery);
 
 router.patch("/machinery/:id/status", async (req, res) => {
     if (!validId(req.params.id)) return res.status(400).json({ message: "Invalid machinery ID." });
