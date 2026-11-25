@@ -13,12 +13,23 @@ test('aboutus.html exists and contains world-class high-level architecture', () 
 
     // Branding and header
     assert.match(html, /images\/agrimachconnect-logo-dark\.png/, 'Header must feature the official logo');
+    assert.match(html, /class="ab-brand-tagline"/, 'Header must feature the brand tagline');
     assert.match(html, /id="langSelectorMount"/, 'Header must mount the multilingual language selector');
-    assert.match(html, /href="index\.html"/, 'Header must link to home');
-    assert.match(html, /href="farmer-dashboard\.html"/, 'Header must link to machinery marketplace');
+    const navMatch = html.match(/<nav class="ab-nav-links"[\s\S]*?<\/nav>/);
+    assert.ok(navMatch, 'Header must contain ab-nav-links navbar');
+    assert.match(navMatch[0], /href="index\.html"/, 'Header must link to home');
+    assert.match(navMatch[0], /href="aboutus\.html"/, 'Header must link to about us');
+    assert.match(navMatch[0], /href="terms-and-conditions\.html"/, 'Header must link to terms and conditions');
+    assert.match(navMatch[0], /href="contact\.html"/, 'Header must link to contact us');
+    assert.match(navMatch[0], /href="login\.html"/, 'Header must contain login button');
+    assert.doesNotMatch(navMatch[0], /farmer-dashboard\.html|nav\.availableMachinery|Available Machinery|Machinery/, 'About Us navbar must not contain Available Machinery link');
 
     // Hero section
     assert.match(html, /ab-hero/, 'Must contain hero section');
+    const heroActionsMatch = html.match(/<div class="ab-hero-actions">[\s\S]*?<\/div>/);
+    assert.ok(heroActionsMatch, 'Hero must contain action button container');
+    assert.match(heroActionsMatch[0], /href="#our-story"[\s\S]*data-i18n="about\.discoverMission"/, 'Hero must retain Discover our mission button');
+    assert.doesNotMatch(heroActionsMatch[0], /ab-hero-btn-secondary|farmer-dashboard\.html|nav\.availableMachinery|Browse Machinery|Available Machinery/, 'About Us hero must not contain Available Machinery button');
     assert.match(html, /data-i18n="about\.titleMain"/, 'Must translate hero title');
     assert.match(html, /data-i18n="about\.stat1Num"/, 'Must display live metrics (25 km)');
     assert.match(html, /data-i18n="about\.stat2Num"/, 'Must display commission stat (₹0)');
