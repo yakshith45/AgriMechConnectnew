@@ -2,14 +2,101 @@ const API_BASE =
   (import.meta.env.VITE_API_BASE_URL || "").replace(/\/+$/, "") ||
   "/api";
 
+const SAFE_METHODS = new Set(["GET", "HEAD"]);
+const RETRYABLE_STATUSES = new Set([408, 429, 502, 503, 504]);
+const CACHE_PREFIX = "amc_sf_cache_v1:";
+const networkListeners = new Set();
+let activeSlowRequests = 0;
+
 export function classicPortalUrl(page) {
   return `/classic/${page}`;
 }
 
-async function apiRequest(path, options = {}) {
+export function subscribeNetworkEvents(listener) {
+  if (typeof listener !== "function") return () => {};
+  networkListeners.add(listener);
+  return () => networkListeners.delete(listener);
+}
+
+function emitNetworkEvent(event) {
+  for (const fn of networkListeners) {
+    try {
+      fn(event);
+    } catch {
+      // Ignore listener errors
+    }
+  }
+}
+
+function markSlowStart() {
+  activeSlowRequests += 1;
+  emitNetworkEvent({ type: "slow", active: activeSlowRequests > 0 });
+  let closed = false;
+  return () => {
+    if (closed) return;
+    closed = true;
+    activeSlowRequests = Math.max(0, activeSlowRequests - 1);
+    emitNetworkEvent({ type: "slow", active: activeSlowRequests > 0 });
+  };
+}
+
+const PHONE_CACHE_KEYS = new Set([
+  "phone",
+  "owner_phone",
+  "ownerPhone",
+  "farmer_phone",
+  "farmerPhone",
+]);
+
+function sanitizeCacheValue(value) {
+  if (Array.isArray(value)) return value.map(sanitizeCacheValue);
+  if (value && typeof value === "object") {
+    const out = {};
+    for (const [k, v] of Object.entries(value)) {
+      if (PHONE_CACHE_KEYS.has(k)) continue;
+      out[k] = sanitizeCacheValue(v);
+    }
+    return out;
+  }
+  return value;
+}
+
+function writeCache(key, data) {
+  try {
+    if (typeof localStorage === "undefined") return;
+    localStorage.setItem(
+      `${CACHE_PREFIX}${key}`,
+      JSON.stringify({ cachedAt: Date.now(), data: sanitizeCacheValue(data) })
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function readCache(key) {
+  try {
+    if (typeof localStorage === "undefined") return null;
+    const raw = localStorage.getItem(`${CACHE_PREFIX}${key}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && "data" in parsed ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function waitMs(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function singleFetch(path, options, timeoutMs) {
   const controller = new AbortController();
-  const timeoutMs = options.timeoutMs ?? 45000;
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
+
   let res;
   try {
     res = await fetch(`${API_BASE}${path}`, {
@@ -20,6 +107,23 @@ async function apiRequest(path, options = {}) {
         ...(options.headers || {}),
       },
     });
+  } catch (err) {
+    if (timedOut) {
+      const timeoutErr = new Error("Request timed out while waiting for AgriMachConnect.");
+      timeoutErr.isTimeout = true;
+      timeoutErr.status = 408;
+      throw timeoutErr;
+    }
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      const offErr = new Error("You're currently offline. Please check your internet connection and try again.");
+      offErr.isOffline = true;
+      offErr.status = 0;
+      throw offErr;
+    }
+    const netErr = new Error(err?.message || "Could not connect to server.");
+    netErr.isNetworkError = true;
+    netErr.status = 0;
+    throw netErr;
   } finally {
     clearTimeout(timer);
   }
@@ -43,6 +147,54 @@ async function apiRequest(path, options = {}) {
   }
 
   return data;
+}
+
+async function apiRequest(path, options = {}) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    emitNetworkEvent({ type: "offline", offline: true });
+    const offErr = new Error("You're currently offline. Please check your internet connection and try again.");
+    offErr.isOffline = true;
+    offErr.status = 0;
+    throw offErr;
+  }
+
+  const method = String(options.method || "GET").toUpperCase();
+  const isSafeMethod = SAFE_METHODS.has(method);
+  const timeoutMs = options.timeoutMs ?? 20000;
+  const slowThresholdMs = options.slowThresholdMs ?? 2800;
+  const maxRetries = isSafeMethod && !options.noRetry ? 2 : 0;
+
+  let stopSlow = null;
+  const slowTimer = slowThresholdMs > 0
+    ? setTimeout(() => {
+        stopSlow = markSlowStart();
+      }, slowThresholdMs)
+    : null;
+
+  try {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
+      try {
+        const result = await singleFetch(path, { ...options, method }, timeoutMs);
+        emitNetworkEvent({ type: "offline", offline: false });
+        return result;
+      } catch (err) {
+        if (err?.isOffline) {
+          emitNetworkEvent({ type: "offline", offline: true });
+          throw err;
+        }
+        const retryable =
+          isSafeMethod &&
+          attempt < maxRetries &&
+          (typeof navigator === "undefined" || navigator.onLine !== false) &&
+          (err?.isTimeout || err?.isNetworkError || RETRYABLE_STATUSES.has(err?.status));
+        if (!retryable) throw err;
+        await waitMs(650 * Math.pow(2, attempt));
+      }
+    }
+  } finally {
+    if (slowTimer) clearTimeout(slowTimer);
+    if (stopSlow) stopSlow();
+  }
 }
 
 export function getSavedSession() {
@@ -70,7 +222,20 @@ export function clearSession() {
 }
 
 export async function fetchPublicMachinery() {
-  return apiRequest("/machinery/public");
+  try {
+    const data = await apiRequest("/machinery/public");
+    writeCache("public_machinery", data);
+    return data;
+  } catch (err) {
+    const cached = readCache("public_machinery");
+    if (cached && Array.isArray(cached.data)) {
+      const wrapped = [...cached.data];
+      wrapped.__fromCache = true;
+      wrapped.__cachedAt = cached.cachedAt;
+      return wrapped;
+    }
+    throw err;
+  }
 }
 
 export async function fetchAuthenticatedMachinery(token) {
@@ -84,7 +249,6 @@ export async function loginAccount({ email, password }) {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
-  // Attempt to issue active session token seamlessly if user has valid confirmed location
   try {
     const selectRes = await apiRequest("/auth/select-role", {
       method: "POST",
@@ -124,10 +288,23 @@ export async function createBookingRequest(token, payload) {
   });
 }
 
+export async function fetchFarmerBookings(token) {
+  return apiRequest("/bookings/farmer", {
+    headers: { Authorization: `Bearer ${token}` },
+    noRetry: true,
+  });
+}
+
+export async function fetchAuthorizedOwnerContact(token, bookingId) {
+  return apiRequest(`/bookings/${encodeURIComponent(bookingId)}/owner-contact`, {
+    headers: { Authorization: `Bearer ${token}` },
+    noRetry: true,
+  });
+}
+
 export async function submitContactInquiry(payload) {
   return apiRequest("/contact", {
     method: "POST",
     body: JSON.stringify(payload),
   });
 }
-

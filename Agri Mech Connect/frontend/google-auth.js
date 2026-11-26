@@ -265,7 +265,16 @@
 
         displayAuthMessage(`Google sign-in successful! Redirecting as ${roleLabel}...`, "success");
 
-        const targetUrl = data.redirectUrl || (isOwner ? "owner-dashboard.html" : "farmer-dashboard.html");
+        const safeRedirect = window.AgriMachApi?.getSafeRedirectTarget?.() || null;
+        let targetUrl = data.redirectUrl || (isOwner ? "owner-dashboard.html" : "farmer-dashboard.html");
+        if (safeRedirect) {
+            if (targetUrl.startsWith("select-role-location.html")) {
+                const sep = targetUrl.includes("?") ? "&" : "?";
+                targetUrl = `${targetUrl}${sep}redirect=${encodeURIComponent(safeRedirect)}`;
+            } else if (!isOwner && targetUrl === "farmer-dashboard.html") {
+                targetUrl = safeRedirect;
+            }
+        }
         window.setTimeout(() => {
             window.location.assign(targetUrl);
         }, 800);

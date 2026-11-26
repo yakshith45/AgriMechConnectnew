@@ -16,15 +16,17 @@
         href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/owner-dashboard.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="css/theme-system.css">
 </head>
 
 <body class="owner-dashboard-page">
     <header class="owner-header">
-        <a href="index.html" class="logo-wrap site-brand site-brand--light" aria-label="AgriMachConnect home">
+        <a href="index.html" class="logo-wrap site-brand site-brand--dark" aria-label="AgriMachConnect home">
             <picture class="brand-picture">
                 <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
-                <img src="images/agrimachconnect-logo-light.png" alt="AgriMachConnect" class="logo-svg logo-light">
+                <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg logo-dark">
             </picture>
             <span class="site-brand-tagline" data-i18n="brand.tagline">Rent | Farm | Grow Together.</span>
         </a>
@@ -49,7 +51,7 @@
                         <path d="M16 2v4M8 2v4M3 10h18"></path>
                     </svg><span data-i18n="nav.bookingRequests">Booking Requests</span><span class="owner-nav-count"
                         id="ownerPendingNavCount" hidden>0</span></a>
-                <a href="messages.html"><svg class="owner-nav-icon" 1 aria-hidden="true" viewBox="0 0 24 24"
+                <a href="messages.html"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24"
                         focusable="false">
                         <path
                             d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.8-.9L4 20l1.1-3.5A7.3 7.3 0 0 1 4 12a7.5 7.5 0 0 1 8-7.5 7.5 7.5 0 0 1 8 7Z">
@@ -83,7 +85,46 @@
                         id="ownerWelcomeName">Machinery Owner</span></h1>
                 <p data-i18n="ownerDashboard.subheading">Keep your machinery up to date and respond to local farmers in
                     one place.</p>
+                <div class="owner-hero-actions">
+                    <a href="add-machinery.html" class="owner-hero-primary-btn">
+                        <svg class="owner-hero-btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <path d="M12 5v14M5 12h14"></path>
+                        </svg>
+                        <span data-i18n="ownerDashboard.addNewBtn">Add New Machinery</span>
+                    </a>
+                    <a href="#bookingRequests" class="owner-hero-secondary-btn">
+                        <svg class="owner-hero-btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <rect x="3" y="4" width="18" height="17" rx="2"></rect>
+                            <path d="M16 2v4M8 2v4M3 10h18"></path>
+                        </svg>
+                        <span data-i18n="nav.bookingRequests">Booking Requests</span>
+                    </a>
+                    <a href="messages.html" class="owner-hero-secondary-btn">
+                        <svg class="owner-hero-btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <path
+                                d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.8-.9L4 20l1.1-3.5A7.3 7.3 0 0 1 4 12a7.5 7.5 0 0 1 8-7.5 7.5 7.5 0 0 1 8 7Z">
+                            </path>
+                        </svg>
+                        <span data-i18n="nav.messages">Messages</span>
+                    </a>
+                </div>
             </div>
+            <aside class="owner-hero-status-card" aria-label="Owner service summary">
+                <div class="owner-hero-status-top">
+                    <span class="owner-live-pill"><span class="owner-live-dot" aria-hidden="true"></span>Owner Portal</span>
+                    <span class="owner-zone-badge">25 km Sullia Zone</span>
+                </div>
+                <div class="owner-hero-loc-row">
+                    <svg class="owner-hero-loc-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path>
+                        <circle cx="12" cy="10" r="2.5"></circle>
+                    </svg>
+                    <div class="owner-hero-loc-copy">
+                        <small data-i18n="nav.confirmedLocation">Confirmed Location</small>
+                        <strong id="ownerHeroLocation">Loading your confirmed location…</strong>
+                    </div>
+                </div>
+            </aside>
         </section>
 
         <section class="owner-summary-grid" aria-label="Machinery, booking, and message summary">
@@ -142,9 +183,9 @@
                             focusable="false">
                             <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path>
                             <circle cx="12" cy="10" r="2.5"></circle>
-                        </svg data-i18n="ownerDashboard.machineryLocations">Your Machinery Locations</h2>
+                        </svg><span data-i18n="ownerDashboard.machineryLocations">Your Machinery Locations</span></h2>
                 </div>
-                <p id="ownerSelectedLocation" data-i18n="ownerDashboard.loadingConfirmedLoc">Loading your confirmed
+                <p id="ownerSelectedLocation" class="owner-location-meta-pill" data-i18n="ownerDashboard.loadingConfirmedLoc">Loading your confirmed
                     location…</p>
             </div>
             <div id="ownerMap" class="owner-map" role="application" aria-label="Map of your machinery pickup locations">
@@ -163,9 +204,9 @@
                                 d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z">
                             </path>
                             <path d="M17 8h3l2 3"></path>
-                        </svg>My Machinery</h2>
+                        </svg><span data-i18n="nav.myMachinery">My Machinery</span></h2>
                 </div>
-                <a class="btn btn-accent" href="add-machinery.html" id="addMachinerySectionButton"
+                <a class="btn owner-section-cta-btn" href="add-machinery.html" id="addMachinerySectionButton"
                     data-i18n="ownerDashboard.addNewBtn">＋ Add Machinery</a>
             </div>
 
@@ -409,10 +450,9 @@
                             <path d="M8 12h.01M12 12h.01M16 12h.01"></path>
                         </svg>Recent Messages</h2>
                 </div>
-                <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+                <div class="owner-section-header-actions">
                     <span id="ownerMessagesUnreadSummary" class="owner-messages-unread-summary">Loading messages…</span>
-                    <a href="messages.html" class="btn btn-sm btn-accent" style="text-decoration:none;">Open
-                        Messenger</a>
+                    <a href="messages.html" class="owner-messenger-cta-btn">Open Messenger →</a>
                 </div>
             </div>
             <p id="ownerMessagesStatus" class="form-feedback" role="status" aria-live="polite">Loading your recent
@@ -421,27 +461,35 @@
         </section>
 
         <section class="owner-profile-panel" id="ownerProfile" aria-labelledby="ownerProfileTitle">
-            <div>
-                <span class="owner-eyebrow">ACCOUNT</span>
-                <h2 id="ownerProfileTitle"><svg class="owner-heading-icon" viewBox="0 0 24 24" aria-hidden="true"
-                        focusable="false">
-                        <circle cx="12" cy="8" r="4"></circle>
-                        <path d="M4 21a8 8 0 0 1 16 0"></path>
-                    </svg>Your Profile</h2>
-                <p id="ownerProfileDetails">Loading your owner account…</p>
+            <div class="owner-profile-card-left">
+                <div class="owner-profile-avatar-badge" id="ownerProfileAvatar" aria-hidden="true">M</div>
+                <div>
+                    <span class="owner-eyebrow">ACCOUNT</span>
+                    <h2 id="ownerProfileTitle"><svg class="owner-heading-icon" viewBox="0 0 24 24" aria-hidden="true"
+                            focusable="false">
+                            <circle cx="12" cy="8" r="4"></circle>
+                            <path d="M4 21a8 8 0 0 1 16 0"></path>
+                        </svg>Your Profile</h2>
+                    <p id="ownerProfileDetails">Loading your owner account…</p>
+                </div>
             </div>
-            <a class="btn btn-outline" href="select-role-location.html">Update profile &amp; location</a>
+            <a class="owner-profile-cta" href="select-role-location.html">Update profile &amp; location →</a>
         </section>
     </main>
 
-    <footer class="owner-footer" style="background:#022C22; color:#ffffff; padding:24px 20px; text-align:center; font-size:0.86rem; border-top:1px solid rgba(52,211,153,0.2); margin-top:40px;">
-        <div style="margin-bottom: 10px;">
-            <a href="aboutus.html" style="color:#34D399; text-decoration:none; margin:0 10px; font-weight:600;" data-i18n="nav.aboutUs">About Us</a>
-            <a href="contact.html" style="color:#34D399; text-decoration:none; margin:0 10px; font-weight:600;" data-i18n="nav.contactUs">Contact Us</a>
-            <a href="terms-and-conditions.html" style="color:#34D399; text-decoration:none; margin:0 10px; font-weight:600;" data-i18n="footer.terms">Terms &amp; Conditions</a>
-            <a href="privacy-policy.html" style="color:#34D399; text-decoration:none; margin:0 10px; font-weight:600;" data-i18n="footer.privacy">Privacy Policy</a>
+    <footer class="owner-footer">
+        <div class="owner-footer-inner">
+            <div class="owner-footer-links">
+                <a href="aboutus.html" data-i18n="nav.aboutUs">About Us</a>
+                <a href="contact.html" data-i18n="nav.contactUs">Contact Us</a>
+                <a href="terms-and-conditions.html" data-i18n="nav.terms">Terms &amp; Conditions</a>
+                <a href="privacy-policy.html" data-i18n="nav.privacyPolicy">Privacy Policy</a>
+            </div>
+            <div class="owner-footer-meta">
+                <span>&copy; 2026 AgriMachConnect. Modern Machinery Owner Portal.</span>
+                <span class="owner-footer-pill" data-i18n="brand.tagline">Rent | Farm | Grow Together.</span>
+            </div>
         </div>
-        <div style="color:rgba(255,255,255,0.7);">&copy; 2026 AgriMachConnect. Modern Machinery Owner Management Portal.</div>
     </footer>
 
 
@@ -520,16 +568,21 @@
         </form>
     </dialog>
 
-    <footer class="owner-dashboard-footer">
-        <div class="footer-bottom">&copy; 2026 AgriMachConnect. Renting equipment, growing together.</div>
-    </footer>
-
     <script>
         const mobileToggle = document.getElementById("mobileToggle");
         const mainNav = document.getElementById("mainNav");
         mobileToggle.addEventListener("click", () => {
             const isOpen = mainNav.classList.toggle("show");
             mobileToggle.setAttribute("aria-expanded", String(isOpen));
+        });
+        document.querySelectorAll('#mainNav a[href^="#"]').forEach((anchor) => {
+            anchor.addEventListener("click", () => {
+                mainNav.classList.remove("show");
+                mobileToggle.setAttribute("aria-expanded", "false");
+                document.querySelectorAll('#mainNav a[href^="#"]').forEach((item) => {
+                    item.classList.toggle("active", item === anchor);
+                });
+            });
         });
         document.getElementById("logoutLink").addEventListener("click", () => {
             localStorage.removeItem("token");
@@ -548,11 +601,18 @@
         });
         try {
             const user = JSON.parse(localStorage.getItem("user") || "null");
+            const heroLocation = document.getElementById("ownerHeroLocation");
+            const profileAvatar = document.getElementById("ownerProfileAvatar");
             if (user?.role === "owner") {
-                document.getElementById("ownerWelcomeName").textContent = user.name || "Machinery Owner";
-                document.getElementById("ownerSelectedLocation").textContent = user.selected_location || "Choose a pickup point for each machinery listing.";
+                const ownerName = user.name || "Machinery Owner";
+                const ownerLoc = user.selected_location || "Choose a pickup point for each machinery listing.";
+                document.getElementById("ownerWelcomeName").textContent = ownerName;
+                document.getElementById("ownerSelectedLocation").textContent = ownerLoc;
+                if (heroLocation) heroLocation.textContent = user.selected_location || "Sullia service region (25 km)";
+                if (profileAvatar) profileAvatar.textContent = ownerName.trim().charAt(0).toUpperCase() || "M";
                 document.getElementById("ownerProfileDetails").textContent = [user.name, user.email, user.phone, user.selected_location].filter(Boolean).join(" · ");
             } else {
+                if (heroLocation) heroLocation.textContent = "Sign in to confirm your location";
                 document.getElementById("ownerProfileDetails").textContent = "Confirm your Machinery Owner role and location to manage your account.";
             }
         } catch (error) {
@@ -562,6 +622,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="translations.js"></script>
     <script src="i18n.js"></script>
+    <script src="network-ui.js"></script>
     <script src="api.js"></script>
     <script src="owner.js"></script>
     <script src="booking-requests.js"></script>

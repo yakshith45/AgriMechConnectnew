@@ -2,6 +2,7 @@ const loginForm = document.getElementById("loginForm");
 const loginMessage = document.getElementById("loginMessage");
 const loginSuccess = document.getElementById("loginSuccess");
 let loginRedirectStarted = false;
+let isLoginSubmitting = false;
 
 const passwordToggle = document.getElementById("loginPasswordToggle");
 const passwordInput = document.getElementById("loginPassword");
@@ -20,13 +21,28 @@ if (new URLSearchParams(window.location.search).get("permissionsRefresh") === "r
     loginMessage.textContent = "Your backend could not refresh account permissions. Log in again to load your latest session.";
 }
 
+function normalizeLoginRole(role) {
+    const rawRole = typeof role === "string" ? role.trim().toLowerCase() : "";
+    if (rawRole === "owner" || rawRole === "machinery_owner") return "owner";
+    if (rawRole === "farmer") return "farmer";
+    return null;
+}
+
+function formatRoleLabel(role) {
+    const i18n = window.AgriMachI18n;
+    if (role === "owner") {
+        return i18n ? i18n.t("roles.owner", "Machinery Owner") : "Machinery Owner";
+    }
+    return i18n ? i18n.t("roles.farmer", "Farmer") : "Farmer";
+}
+
 function normalizeUserSession(user) {
     if (!user || typeof user !== "object") {
         return null;
     }
 
-    const rawRole = typeof user.role === "string" ? user.role.trim().toLowerCase() : "";
-    if (!["farmer", "owner"].includes(rawRole)) {
+    const rawRole = normalizeLoginRole(user.role);
+    if (!rawRole) {
         return null;
     }
 
@@ -36,6 +52,102 @@ function normalizeUserSession(user) {
         permitted_roles: [rawRole],
         allowed_roles: [rawRole]
     };
+}
+
+function getSelectedLoginRole() {
+    const farmerCard = document.getElementById("roleCardFarmer");
+    const ownerCard = document.getElementById("roleCardOwner");
+    const ownerActive = ownerCard && (
+        ownerCard.classList?.contains("is-active") ||
+        ownerCard.getAttribute?.("aria-checked") === "true"
+    );
+    const farmerActive = farmerCard && (
+        farmerCard.classList?.contains("is-active") ||
+        farmerCard.getAttribute?.("aria-checked") === "true"
+    );
+
+    if (ownerActive && !farmerActive) return "owner";
+    if (farmerActive && !ownerActive) return "farmer";
+
+    const activeCard = document.querySelector?.(".login-role-card.is-active");
+    return normalizeLoginRole(activeCard?.getAttribute?.("data-role"));
+}
+
+function setLoginFeedback(messageEl, text, isError = false) {
+    if (!messageEl) return;
+    messageEl.className = text ? `form-feedback ${isError ? "error" : "success"}` : "form-feedback";
+    messageEl.textContent = text;
+}
+
+function setLoginButtonLoading(submitButton, isLoading, fallbackLabel = "Log in") {
+    if (!submitButton) return;
+    submitButton.disabled = Boolean(isLoading);
+    submitButton.setAttribute?.("aria-busy", isLoading ? "true" : "false");
+    submitButton.classList?.toggle?.("is-loading", Boolean(isLoading));
+
+    if (isLoading) {
+        if (typeof document.createElement === "function" && typeof submitButton.replaceChildren === "function") {
+            const spinner = document.createElement("span");
+            spinner.className = "amc-btn-spinner";
+            spinner.setAttribute("aria-hidden", "true");
+            const label = document.createElement("span");
+            label.textContent = "Logging in...";
+            submitButton.replaceChildren(spinner, label);
+        } else {
+            submitButton.textContent = "Logging in...";
+        }
+        return;
+    }
+
+    submitButton.textContent = fallbackLabel;
+}
+
+function formatLoginErrorMessage(error) {
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+        return "You are currently offline. Check your internet connection and try again.";
+    }
+    if (error?.isOffline) {
+        return error.message || "You are currently offline. Check your internet connection and try again.";
+    }
+    if (error?.isTimeout) {
+        return "Login request timed out. Make sure the backend server and database are running, then try again.";
+    }
+    if (error?.isNetworkError) {
+        return error.message || "Unable to connect to the AgriMachConnect server. Ensure the backend server is running and try again.";
+    }
+    if (typeof error?.data?.message === "string" && error.data.message.trim()) {
+        return error.data.message.trim();
+    }
+    if (typeof error?.status === "number" && error.status >= 500) {
+        return "Server error while logging in. Please verify the backend and database connection and try again.";
+    }
+    if (error instanceof Error && error.message) {
+        return error.message;
+    }
+    return "Login could not be completed. Please try again.";
+}
+
+function resolvePostLoginRedirect(role) {
+    if (role === "owner") {
+        const ownerTarget = (pendingRedirect && (
+            pendingRedirect.startsWith("add-machinery.html") ||
+            pendingRedirect.startsWith("owner-dashboard.html") ||
+            pendingRedirect.startsWith("owner-booking-requests.html") ||
+            pendingRedirect.startsWith("messages.html")
+        ))
+            ? pendingRedirect
+            : "owner-dashboard.html";
+        return ownerTarget;
+    }
+
+    if (pendingRedirect && (
+        pendingRedirect.startsWith("owner-dashboard.html") ||
+        pendingRedirect.startsWith("add-machinery.html") ||
+        pendingRedirect.startsWith("owner-booking-requests.html")
+    )) {
+        return "farmer-dashboard.html";
+    }
+    return pendingRedirect || "farmer-dashboard.html";
 }
 
 /**
@@ -75,6 +187,9 @@ document.querySelectorAll(".login-role-card").forEach(card => {
         const role = card.getAttribute("data-role");
         if (role) {
             highlightLoginRole(role, true);
+            if (loginMessage?.classList?.contains("error")) {
+                setLoginFeedback(loginMessage, "");
+            }
         }
     });
 
@@ -84,10 +199,15 @@ document.querySelectorAll(".login-role-card").forEach(card => {
             const role = card.getAttribute("data-role");
             if (role) {
                 highlightLoginRole(role, true);
+                if (loginMessage?.classList?.contains("error")) {
+                    setLoginFeedback(loginMessage, "");
+                }
             }
         }
     });
 });
+
+const pendingRedirect = window.AgriMachApi?.getSafeRedirectTarget?.() || null;
 
 // Auto-detect role on initial page load from URL or saved session
 (function initRoleSelection() {
@@ -104,49 +224,81 @@ document.querySelectorAll(".login-role-card").forEach(card => {
             highlightLoginRole("farmer");
         }
     }
+
+    const registerSwitchLink = document.querySelector('.auth-switch a[href^="register.html"]');
+    if (registerSwitchLink && pendingRedirect) {
+        registerSwitchLink.href = `register.html?role=farmer&redirect=${encodeURIComponent(pendingRedirect)}`;
+    }
 })();
 
 if (loginForm) {
     loginForm.addEventListener("submit", async (event) => {
         event.preventDefault();
 
-        if (loginRedirectStarted) {
-            return;
-        }
-
         const message = loginMessage;
         const submitButton = document.getElementById("loginSubmitBtn");
         if (!message || !submitButton) {
             return;
         }
+        if (loginRedirectStarted || isLoginSubmitting || submitButton.disabled) {
+            return;
+        }
 
-        const originalButtonText = submitButton.textContent;
-        const email = document.getElementById("loginEmail").value.trim();
-        const password = document.getElementById("loginPassword").value;
+        const originalButtonText = (submitButton.textContent || "").trim() || "Log in";
+        const selectedRole = getSelectedLoginRole();
+        if (!selectedRole) {
+            setLoginFeedback(message, "Please select your role: Farmer or Machinery Owner.", true);
+            return;
+        }
 
-        submitButton.disabled = true;
-        submitButton.textContent = "Logging in...";
-        message.className = "form-feedback";
-        message.textContent = "";
+        const email = document.getElementById("loginEmail")?.value?.trim() || "";
+        const password = document.getElementById("loginPassword")?.value || "";
+        if (!email || !password) {
+            setLoginFeedback(message, "Please enter your email address and password.", true);
+            return;
+        }
+
+        const apiClient = window.AgriMachApi || (typeof AgriMachApi !== "undefined" ? AgriMachApi : null);
+        if (!apiClient || typeof apiClient.request !== "function") {
+            setLoginFeedback(message, "Authentication client failed to load. Please refresh the page and try again.", true);
+            return;
+        }
+
+        isLoginSubmitting = true;
+        setLoginFeedback(message, "");
+        setLoginButtonLoading(submitButton, true, originalButtonText);
 
         try {
-            const data = await AgriMachApi.request("/auth/login", {
+            const data = await apiClient.request("/auth/login", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ email, password })
+                body: JSON.stringify({ email, password, role: selectedRole }),
+                noRetry: true
             });
 
             const sessionUser = normalizeUserSession(data?.user);
             if (!data?.token || !sessionUser) {
-                message.className = "form-feedback error";
-                message.textContent = "The server returned an incomplete account session. Please try again.";
-                submitButton.disabled = false;
-                submitButton.textContent = originalButtonText;
+                setLoginFeedback(message, "The server returned an incomplete account session. Please try again.", true);
+                setLoginButtonLoading(submitButton, false, originalButtonText);
                 return;
             }
 
+            if (sessionUser.role !== selectedRole) {
+                const actualLabel = formatRoleLabel(sessionUser.role);
+                const selectedLabel = formatRoleLabel(selectedRole);
+                setLoginFeedback(
+                    message,
+                    `This account is registered as a ${actualLabel}, not ${selectedLabel}. Please select ${actualLabel} to log in.`,
+                    true
+                );
+                setLoginButtonLoading(submitButton, false, originalButtonText);
+                return;
+            }
+
+            apiClient.clearUserCache?.();
             localStorage.setItem("token", data.token);
             localStorage.setItem("user", JSON.stringify(sessionUser));
+            localStorage.setItem("preferred_role", selectedRole);
             localStorage.removeItem("rolePermissionsToken");
 
             loginRedirectStarted = true;
@@ -157,9 +309,7 @@ if (loginForm) {
 
             const i18n = window.AgriMachI18n;
             const isOwner = authenticatedRole === "owner";
-            const roleLabel = isOwner
-                ? (i18n ? i18n.t("roles.owner", "Machinery Owner") : "Machinery Owner")
-                : (i18n ? i18n.t("roles.farmer", "Farmer") : "Farmer");
+            const roleLabel = formatRoleLabel(authenticatedRole);
 
             submitButton.textContent = `Logged in as ${roleLabel}! Redirecting...`;
 
@@ -187,21 +337,16 @@ if (loginForm) {
                 loginSuccess.hidden = false;
             }
 
+            const destination = resolvePostLoginRedirect(authenticatedRole);
             window.setTimeout(() => {
-                if (sessionUser.role === "owner") {
-                    window.location.assign("owner-dashboard.html");
-                } else {
-                    window.location.assign("farmer-dashboard.html");
-                }
-            }, 900);
+                window.location.assign(destination);
+            }, 650);
         } catch (error) {
             console.error("Login request failed:", error);
-            message.className = "form-feedback error";
-            message.textContent = error instanceof Error
-                ? error.message
-                : "Login could not be completed.";
-            submitButton.disabled = false;
-            submitButton.textContent = originalButtonText;
+            setLoginFeedback(message, formatLoginErrorMessage(error), true);
+            setLoginButtonLoading(submitButton, false, originalButtonText);
+        } finally {
+            isLoginSubmitting = false;
         }
     });
 }

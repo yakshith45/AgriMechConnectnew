@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-[#F3F6F3]">
+<html lang="en" class="h-full bg-[#F6F8F5]">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -27,28 +27,28 @@
                     },
                     colors: {
                         forest: {
-                            900: '#061D12',
-                            850: '#082316',
-                            800: '#0B291A',
-                            700: '#133D27',
-                            600: '#1B4F33'
+                            900: '#103D30',
+                            850: '#0C3126',
+                            800: '#165241',
+                            700: '#1B614C',
+                            600: '#217159'
                         },
                         sage: {
-                            50: '#F8FAF8',
-                            100: '#F3F6F3',
+                            50: '#F6F8F5',
+                            100: '#F6F8F5',
                             200: '#E5EBE5',
                             300: '#D1DDD1',
                             400: '#A8BEA8'
                         },
                         emerald: {
-                            500: '#10B981',
-                            600: '#059669',
-                            700: '#047857'
+                            500: '#087F5B',
+                            600: '#087F5B',
+                            700: '#066749'
                         },
                         gold: {
-                            400: '#FBBF24',
-                            500: '#F59E0B',
-                            600: '#D97706'
+                            400: '#F2C14E',
+                            500: '#F2C14E',
+                            600: '#D49E2A'
                         }
                     },
                     boxShadow: {
@@ -88,8 +88,9 @@
             font-family: 'Noto Sans Kannada', 'Plus Jakarta Sans', system-ui, sans-serif !important;
         }
     </style>
+    <link rel="stylesheet" href="css/theme-system.css">
 </head>
-<body class="h-full flex flex-col bg-[#F3F6F3] text-gray-900 antialiased selection:bg-emerald-500 selection:text-white">
+<body class="h-full flex flex-col bg-[#F6F8F5] text-[#24352F] antialiased selection:bg-[#087F5B] selection:text-white">
 
     <!-- ========================================================================= -->
     <!-- 1. TOP HEADER & NAVIGATION BAR (Deep Forest Pine #061D12)                 -->
@@ -486,15 +487,10 @@
                     <span class="text-xs text-amber-700 bg-amber-100/70 px-2 py-0.5 rounded font-medium">Free cancellation until 18 Nov</span>
                 </div>
 
-                <!-- DIRECT OWNER ACTIONS (CALL + WHATSAPP) -->
-                <div class="mt-3.5 grid grid-cols-2 gap-2">
-                    <a href="tel:+918732554389" class="flex items-center justify-center gap-1.5 bg-forest-900 hover:bg-forest-800 text-white font-bold py-2 px-3 rounded-xl text-xs transition-colors shadow-sm">
-                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
-                        <span>Call Owner</span>
-                    </a>
-                    <a href="https://wa.me/918732554389?text=Hello%20Owner,%20regarding%20my%20AgriMachConnect%20booking%20for%20the%20DJI%20Agras%20T40" target="_blank" rel="noreferrer" class="flex items-center justify-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2 px-3 rounded-xl text-xs transition-colors shadow-sm">
-                        <span>💬 WhatsApp</span>
-                    </a>
+                <!-- DIRECT OWNER ACTIONS (Privacy-guarded until accepted) -->
+                <div class="mt-3.5 flex items-center justify-between gap-2 bg-emerald-50 border border-emerald-200 rounded-xl py-2 px-3 text-xs text-emerald-800">
+                    <span class="font-semibold">Owner Contact:</span>
+                    <span class="font-bold">Contact details available after booking acceptance</span>
                 </div>
             </div>
 
@@ -749,7 +745,7 @@
                 </div>
                 <div>
                     <label class="block font-bold text-gray-700 mb-1">Phone Number for Farmer Booking *</label>
-                    <input type="tel" id="newListPhone" required value="+91 94812 77412" class="w-full px-3 py-2.5 bg-sage-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 font-mono">
+                    <input type="tel" id="newListPhone" required placeholder="Enter 10-digit mobile number" class="w-full px-3 py-2.5 bg-sage-50 border border-gray-200 rounded-xl focus:ring-2 focus:ring-emerald-500 font-mono">
                 </div>
                 <div class="p-3 bg-emerald-50 rounded-xl border border-emerald-200 text-xs text-emerald-800">
                     ✓ Verified listings within 25 km of Sullia receive instant booking notifications via SMS/WhatsApp.
@@ -823,7 +819,6 @@
                     category: "drone",
                     model: "Agras T40 Plantation Edition",
                     ownerName: "Anand Gowda",
-                    ownerPhone: "+91 87325 54389",
                     village: "Bellare",
                     landmark: "Near Bellare Market Road",
                     lat: 12.5870,
@@ -852,7 +847,6 @@
                     category: "adikeSprayer",
                     model: "HTP 200L High-Pressure Power Sprayer",
                     ownerName: "Chandrashekar Sullia",
-                    ownerPhone: "+91 94812 77412",
                     village: "Mani-Mysuru Road, Sullia",
                     landmark: "4.8 km from Bellare",
                     lat: 12.5670,
@@ -881,7 +875,6 @@
                     category: "tractor",
                     model: "Mahindra 575 DI SP Plus 4WD",
                     ownerName: "Naveen Bellare",
-                    ownerPhone: "+91 98450 33219",
                     village: "Bellare Grama",
                     landmark: "Opposite Primary Co-op Society",
                     lat: 12.5840,
@@ -910,7 +903,6 @@
                     category: "powerTiller",
                     model: "Shakti 13 HP Rotary Tiller",
                     ownerName: "Bhojaraja Panja",
-                    ownerPhone: "+91 97412 88914",
                     village: "Panja Village",
                     landmark: "8.5 km from Bellare",
                     lat: 12.6200,
@@ -939,7 +931,6 @@
                     category: "rotavator",
                     model: "Semi Champion 5ft Series",
                     ownerName: "Harish Sullia",
-                    ownerPhone: "+91 94481 66201",
                     village: "Sullia Town",
                     landmark: "Gandhinagar, Sullia",
                     lat: 12.5620,
@@ -968,7 +959,6 @@
                     category: "harvester",
                     model: "DC-68G Rubber Crawler",
                     ownerName: "Keshava Gowda",
-                    ownerPhone: "+91 89712 44502",
                     village: "Guttigar",
                     landmark: "14 km from Bellare",
                     lat: 12.5100,
@@ -997,7 +987,6 @@
                     category: "trailer",
                     model: "Heavy Duty Farm Tipper",
                     ownerName: "Prashanth Bellare",
-                    ownerPhone: "+91 94801 22894",
                     village: "Bellare",
                     landmark: "Near Bellare Petrol Pump",
                     lat: 12.5890,
@@ -1026,7 +1015,6 @@
                     category: "tractor",
                     model: "5050D 50HP Power Steering",
                     ownerName: "Devadas Sullia",
-                    ownerPhone: "+91 99014 55320",
                     village: "Sullia",
                     landmark: "Jalsoor Road, Sullia",
                     lat: 12.5690,
@@ -1438,7 +1426,6 @@
                     startDate: startVal,
                     endDate: endVal,
                     total: finalTotal,
-                    ownerPhone: machine.ownerPhone,
                     ownerName: machine.ownerName
                 });
 
@@ -1554,9 +1541,12 @@
                                 <p class="text-[11px] text-gray-500">Member since 2024 • 100% on-time dispatch</p>
                             </div>
                         </div>
-                        <a href="tel:${machine.ownerPhone}" class="text-xs font-bold text-emerald-700 bg-white px-3 py-1.5 rounded-lg border border-emerald-300 hover:bg-emerald-100 transition-colors">
-                            📞 Call
-                        </a>
+                        <span class="text-xs font-semibold text-emerald-700 bg-white px-3 py-1.5 rounded-lg border border-emerald-200">
+                            Contact details available after booking acceptance
+                        </span>
+                        <span class="text-xs font-semibold text-emerald-700 bg-white px-3 py-1.5 rounded-lg border border-emerald-200">
+                            Contact details available after booking acceptance
+                        </span>
                     </div>
 
                     <div class="pt-4 border-t border-gray-200 flex justify-end gap-3">
@@ -1809,7 +1799,6 @@
                     category: category,
                     model: "Farmer Direct Listing",
                     ownerName: "Ramesh Gowda",
-                    ownerPhone: "+91 94812 77412",
                     village: village,
                     landmark: "Bellare Cluster",
                     lat: BELLARE_COORDS.lat + 0.005,
@@ -1931,6 +1920,7 @@
 
         })();
     </script>
+    <script src="network-ui.js"></script>
 </body>
 </html>
 

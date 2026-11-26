@@ -3,14 +3,15 @@
 .admin-login-page,
 .admin-dashboard-page {
     min-height: 100vh;
-    background: #f3f7f2;
-    color: #173526;
+    background: #F6F8F5;
+    color: #24352F;
 }
 
 .admin-login-page {
     background:
-        radial-gradient(ellipse at 14% 8%, rgb(250 198 57 / 20%), transparent 32%),
-        linear-gradient(135deg, #edf5ee, #f8f8f1 55%, #e7f1e9);
+        radial-gradient(ellipse at 14% 8%, rgba(242, 193, 78, 0.2), transparent 34%),
+        linear-gradient(135deg, #103D30, #0C3126 58%, #08231B);
+    color: #FFFFFF;
 }
 
 .admin-login-shell {
@@ -215,7 +216,7 @@
 
 .admin-login-footnote {
     margin: 3px 0 0;
-    color: #738075;
+    color: rgba(232, 245, 240, 0.8);
     font-size: .76rem;
 }
 
@@ -232,7 +233,7 @@
     height: 100vh;
     flex-direction: column;
     padding: 24px 16px 16px;
-    background: linear-gradient(180deg, #0b3c27, #082d1d);
+    background: linear-gradient(180deg, #103D30, #0B2C22);
     color: #eff8f0;
 }
 
@@ -285,8 +286,19 @@
     color: #fff;
 }
 
+.admin-nav-link svg.admin-nav-svg {
+    width: 18px;
+    height: 18px;
+    stroke: #F2C14E;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+}
+
 .admin-nav-link.is-active {
-    box-shadow: inset 3px 0 #f0c642;
+    box-shadow: inset 3.5px 0 #F2C14E;
 }
 
 .admin-sidebar-bottom {

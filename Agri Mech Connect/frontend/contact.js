@@ -226,7 +226,18 @@ document.addEventListener("DOMContentLoaded", () => {
                 return;
             }
 
-            // Valid form -> Trigger loading state
+            // Valid form -> Check offline state first so we never falsely claim inquiry was sent
+            if (typeof navigator !== "undefined" && navigator.onLine === false) {
+                window.AgriMachNetwork?.markOffline?.();
+                if (contactFeedback) {
+                    contactFeedback.style.display = "block";
+                    contactFeedback.className = "ct-feedback error";
+                    contactFeedback.textContent = "You're currently offline. Please check your internet connection and try again. Your form details have been preserved.";
+                }
+                return;
+            }
+
+            // Trigger loading state cleanly
             const originalBtnHtml = submitBtn ? submitBtn.innerHTML : "";
             if (submitBtn) {
                 submitBtn.disabled = true;
@@ -253,11 +264,15 @@ document.addEventListener("DOMContentLoaded", () => {
             };
 
             let inquiryId = `AMC-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-${Math.floor(1000 + Math.random() * 9000)}`;
+            let deliveryFailedError = null;
+            const slowTimer = window.setTimeout(() => {
+                window._ctStopSlow = window.AgriMachNetwork?.trackSlowStart?.() || null;
+            }, 2500);
 
-            // Call backend API /api/contact with timeout
+            // Call backend API /api/contact with explicit timeout & honest failure handling
             try {
                 const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 4500);
+                const timeoutId = setTimeout(() => controller.abort(), 10000);
 
                 const response = await fetch("/api/contact", {
                     method: "POST",
@@ -268,14 +283,37 @@ document.addEventListener("DOMContentLoaded", () => {
 
                 clearTimeout(timeoutId);
 
-                if (response.ok) {
-                    const data = await response.json();
-                    if (data && data.inquiryId) {
-                        inquiryId = data.inquiryId;
-                    }
+                const resData = await response.json().catch(() => null);
+                if (!response.ok) {
+                    deliveryFailedError = resData?.message || `Server returned an error (HTTP ${response.status}). Please retry.`;
+                } else if (resData && resData.inquiryId) {
+                    inquiryId = resData.inquiryId;
                 }
             } catch (err) {
-                console.warn("[Contact] Backend submission note (using resilient fallback ticket):", err.message);
+                console.warn("[Contact] Backend submission error:", err.message);
+                deliveryFailedError = err.name === "AbortError"
+                    ? "The request timed out. Please check your connection and try again — your message has been kept intact."
+                    : "Unable to reach AgriMachConnect servers right now. Your details are preserved so you can retry.";
+            } finally {
+                window.clearTimeout(slowTimer);
+                if (typeof window._ctStopSlow === "function") {
+                    window._ctStopSlow();
+                    window._ctStopSlow = null;
+                }
+            }
+
+            if (deliveryFailedError) {
+                if (submitBtn) {
+                    submitBtn.disabled = false;
+                    submitBtn.classList.remove("is-loading");
+                    submitBtn.innerHTML = originalBtnHtml;
+                }
+                if (contactFeedback) {
+                    contactFeedback.style.display = "block";
+                    contactFeedback.className = "ct-feedback error";
+                    contactFeedback.textContent = deliveryFailedError;
+                }
+                return;
             }
 
             // Construct formatted email body

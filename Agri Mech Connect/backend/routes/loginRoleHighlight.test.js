@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
 const { test } = require("node:test");
+const vm = require("node:vm");
 
 const frontendDir = path.resolve(__dirname, "../../frontend");
 
@@ -44,5 +45,376 @@ test("login.js dynamically highlights Farmer or Machinery Owner role at login ti
   assert.match(code, /loginSuccessRoleBadge/, "Must update role badge on successful login");
   assert.match(code, /owner-dashboard\.html/, "Must redirect owner to owner-dashboard.html");
   assert.match(code, /farmer-dashboard\.html/, "Must redirect farmer to farmer-dashboard.html");
+});
+
+function createLoginTestHarness({ search = "", requestHandler } = {}) {
+  const loginJsCode = fs.readFileSync(path.join(frontendDir, "login.js"), "utf8");
+  const formListeners = [];
+  const docListeners = {};
+  const storageMap = new Map();
+  const scheduledTimers = [];
+  const assignedUrls = [];
+
+  function makeClassList(initial = []) {
+    const set = new Set(initial);
+    return {
+      contains: (c) => set.has(c),
+      add: (...cs) => cs.forEach((c) => set.add(c)),
+      remove: (...cs) => cs.forEach((c) => set.delete(c)),
+      toggle: (c, force) => {
+        if (force === undefined) {
+          if (set.has(c)) {
+            set.delete(c);
+            return false;
+          }
+          set.add(c);
+          return true;
+        }
+        if (force) set.add(c);
+        else set.delete(c);
+        return Boolean(force);
+      }
+    };
+  }
+
+  function makeEl(id, extra = {}) {
+    const attrs = { ...(extra.attrs || {}) };
+    const listeners = {};
+    return {
+      id,
+      textContent: extra.textContent ?? "",
+      value: extra.value ?? "",
+      type: extra.type ?? "text",
+      disabled: false,
+      hidden: Boolean(extra.hidden),
+      className: extra.className ?? "",
+      classList: makeClassList(extra.classes || []),
+      children: [],
+      offsetWidth: 100,
+      getAttribute: (name) => (name in attrs ? attrs[name] : null),
+      setAttribute: (name, val) => { attrs[name] = String(val); },
+      addEventListener: (evt, fn) => {
+        (listeners[evt] ||= []).push(fn);
+        if (id === "loginForm" && evt === "submit") formListeners.push(fn);
+      },
+      dispatchEvent: async (evt, payload = {}) => {
+        for (const fn of listeners[evt] || []) {
+          await fn(payload);
+        }
+      },
+      replaceChildren: (...nodes) => { },
+      focus: () => { }
+    };
+  }
+
+  const elements = {
+    loginForm: makeEl("loginForm"),
+    loginMessage: makeEl("loginMessage", { className: "form-feedback" }),
+    loginSuccess: makeEl("loginSuccess", { hidden: true }),
+    loginEmail: makeEl("loginEmail"),
+    loginPassword: makeEl("loginPassword", { type: "password" }),
+    loginPasswordToggle: makeEl("loginPasswordToggle"),
+    loginSubmitBtn: makeEl("loginSubmitBtn", { textContent: "Log in" }),
+    roleCardFarmer: makeEl("roleCardFarmer", {
+      classes: ["login-role-card", "is-active"],
+      attrs: { "data-role": "farmer", "aria-checked": "true" }
+    }),
+    roleCardOwner: makeEl("roleCardOwner", {
+      classes: ["login-role-card"],
+      attrs: { "data-role": "owner", "aria-checked": "false" }
+    }),
+    loginSuccessRoleBadge: makeEl("loginSuccessRoleBadge"),
+    loginSuccessRoleIcon: makeEl("loginSuccessRoleIcon"),
+    loginSuccessRoleText: makeEl("loginSuccessRoleText"),
+    loginSuccessSubtitle: makeEl("loginSuccessSubtitle")
+  };
+
+  const context = vm.createContext({
+    console: { log: () => {}, warn: () => {}, error: () => {} },
+    URLSearchParams,
+    JSON,
+    String,
+    Boolean,
+    Error,
+    Promise,
+    navigator: { onLine: true },
+    localStorage: {
+      getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+      setItem: (k, v) => storageMap.set(k, String(v)),
+      removeItem: (k) => storageMap.delete(k)
+    },
+    setTimeout: (fn, delay) => {
+      scheduledTimers.push({ fn, delay });
+      return scheduledTimers.length;
+    },
+    clearTimeout: () => {},
+    location: {
+      search,
+      assign: (url) => assignedUrls.push(url),
+      replace: (url) => assignedUrls.push(url)
+    },
+    document: {
+      getElementById: (id) => elements[id] || null,
+      querySelector: (selector) => {
+        if (selector === ".login-role-card.is-active") {
+          return elements.roleCardOwner.classList.contains("is-active")
+            ? elements.roleCardOwner
+            : elements.roleCardFarmer.classList.contains("is-active")
+              ? elements.roleCardFarmer
+              : null;
+        }
+        return null;
+      },
+      querySelectorAll: (selector) => (
+        selector === ".login-role-card"
+          ? [elements.roleCardFarmer, elements.roleCardOwner]
+          : []
+      ),
+      createElement: (tag) => makeEl(tag),
+      addEventListener: (evt, fn) => {
+        (docListeners[evt] ||= []).push(fn);
+      }
+    },
+    AgriMachApi: {
+      getSafeRedirectTarget: () => null,
+      clearUserCache: () => {},
+      request: requestHandler
+    }
+  });
+  context.window = context;
+
+  vm.runInContext(loginJsCode, context, { filename: "login.js" });
+
+  return {
+    elements,
+    storageMap,
+    assignedUrls,
+    scheduledTimers,
+    async submit() {
+      let prevented = false;
+      for (const fn of formListeners) {
+        await fn({ preventDefault: () => { prevented = true; } });
+      }
+      return prevented;
+    },
+    flushRedirects() {
+      while (scheduledTimers.length) {
+        const timer = scheduledTimers.shift();
+        timer.fn();
+      }
+    }
+  };
+}
+
+test("login.js submits selected role, prevents duplicate submission, shows errors cleanly, and navigates Farmer/Owner to their dashboards", async () => {
+  // 1. Farmer login succeeds and redirects to farmer-dashboard.html
+  const farmerRequests = [];
+  let resolveLogin;
+  const farmerHarness = createLoginTestHarness({
+    requestHandler: async (route, options) => {
+      farmerRequests.push({ route, body: JSON.parse(options.body) });
+      return new Promise((resolve) => { resolveLogin = resolve; });
+    }
+  });
+  farmerHarness.elements.loginEmail.value = "farmer@example.com";
+  farmerHarness.elements.loginPassword.value = "secret123";
+
+  const firstSubmitPromise = farmerHarness.submit();
+  assert.equal(farmerHarness.elements.loginSubmitBtn.disabled, true, "Button must disable immediately while logging in");
+  assert.equal(farmerHarness.elements.loginSubmitBtn.getAttribute("aria-busy"), "true");
+
+  // Duplicate submit while request in flight must be ignored
+  await farmerHarness.submit();
+  assert.equal(farmerRequests.length, 1, "Duplicate submission while in-flight must be ignored");
+
+  resolveLogin({
+    token: "farmer-jwt",
+    user: { id: 10, name: "Ravi Farmer", email: "farmer@example.com", role: "farmer" }
+  });
+  await firstSubmitPromise;
+
+  assert.equal(farmerRequests[0].route, "/auth/login");
+  assert.equal(farmerRequests[0].body.role, "farmer");
+  assert.equal(farmerHarness.storageMap.get("token"), "farmer-jwt");
+  assert.equal(farmerHarness.elements.loginSuccess.hidden, false);
+  farmerHarness.flushRedirects();
+  assert.deepEqual(farmerHarness.assignedUrls, ["farmer-dashboard.html"]);
+
+  // 2. Owner card click selects owner role and redirects to owner-dashboard.html
+  const ownerRequests = [];
+  const ownerHarness = createLoginTestHarness({
+    requestHandler: async (_route, options) => {
+      ownerRequests.push(JSON.parse(options.body));
+      return {
+        token: "owner-jwt",
+        user: { id: 20, name: "Meena Owner", email: "owner@example.com", role: "owner" }
+      };
+    }
+  });
+  await ownerHarness.elements.roleCardOwner.dispatchEvent("click");
+  ownerHarness.elements.loginEmail.value = "owner@example.com";
+  ownerHarness.elements.loginPassword.value = "ownerpass";
+  await ownerHarness.submit();
+  assert.equal(ownerRequests[0].role, "owner");
+  assert.equal(ownerHarness.storageMap.get("token"), "owner-jwt");
+  ownerHarness.flushRedirects();
+  assert.deepEqual(ownerHarness.assignedUrls, ["owner-dashboard.html"]);
+
+  // 3. Role mismatch error stops redirect, leaves localStorage clear, and re-enables Log in button
+  const mismatchHarness = createLoginTestHarness({
+    requestHandler: async () => {
+      const err = new Error("This account is registered as a Farmer, not Machinery Owner. Please select Farmer to log in. (HTTP 403).");
+      err.status = 403;
+      err.code = "ROLE_MISMATCH";
+      err.data = { message: "This account is registered as a Farmer, not Machinery Owner. Please select Farmer to log in." };
+      throw err;
+    }
+  });
+  await mismatchHarness.elements.roleCardOwner.dispatchEvent("click");
+  mismatchHarness.elements.loginEmail.value = "farmer@example.com";
+  mismatchHarness.elements.loginPassword.value = "secret123";
+  await mismatchHarness.submit();
+  mismatchHarness.flushRedirects();
+
+  assert.deepEqual(mismatchHarness.assignedUrls, [], "Failed login must not redirect");
+  assert.equal(mismatchHarness.storageMap.get("token"), undefined, "Failed login must not store token");
+  assert.equal(mismatchHarness.elements.loginSubmitBtn.disabled, false, "Button must re-enable after error");
+  assert.equal(mismatchHarness.elements.loginSubmitBtn.textContent, "Log in");
+  assert.match(mismatchHarness.elements.loginMessage.className, /\berror\b/);
+  assert.match(mismatchHarness.elements.loginMessage.textContent, /registered as a Farmer/i);
+});
+
+test("api.js and login.js load together in browser context without syntax/init failure and authenticate cleanly", async () => {
+  const apiCode = fs.readFileSync(path.join(frontendDir, "api.js"), "utf8");
+  const loginCode = fs.readFileSync(path.join(frontendDir, "login.js"), "utf8");
+
+  const storageMap = new Map();
+  const sessionMap = new Map();
+  const fetchCalls = [];
+  const formListeners = [];
+  const assignedUrls = [];
+  const timers = [];
+
+  const makeEl = (id, attrs = {}, classes = []) => {
+    const classSet = new Set(classes);
+    return {
+      id,
+      value: "",
+      textContent: id === "loginSubmitBtn" ? "Log in" : "",
+      disabled: false,
+      hidden: id === "loginSuccess",
+      className: "",
+      offsetWidth: 100,
+      classList: {
+        contains: (c) => classSet.has(c),
+        add: (...cs) => cs.forEach((c) => classSet.add(c)),
+        remove: (...cs) => cs.forEach((c) => classSet.delete(c)),
+        toggle: (c, f) => { if (f) classSet.add(c); else classSet.delete(c); }
+      },
+      getAttribute: (k) => attrs[k] ?? null,
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      addEventListener: (evt, fn) => {
+        if (id === "loginForm" && evt === "submit") formListeners.push(fn);
+      },
+      replaceChildren: () => {},
+      focus: () => {}
+    };
+  };
+
+  const elements = {
+    loginForm: makeEl("loginForm"),
+    loginMessage: makeEl("loginMessage"),
+    loginSuccess: makeEl("loginSuccess"),
+    loginEmail: makeEl("loginEmail"),
+    loginPassword: makeEl("loginPassword"),
+    loginPasswordToggle: makeEl("loginPasswordToggle"),
+    loginSubmitBtn: makeEl("loginSubmitBtn"),
+    roleCardFarmer: makeEl("roleCardFarmer", { "data-role": "farmer", "aria-checked": "true" }, ["login-role-card", "is-active"]),
+    roleCardOwner: makeEl("roleCardOwner", { "data-role": "owner", "aria-checked": "false" }, ["login-role-card"]),
+    loginSuccessRoleBadge: makeEl("loginSuccessRoleBadge"),
+    loginSuccessRoleIcon: makeEl("loginSuccessRoleIcon"),
+    loginSuccessRoleText: makeEl("loginSuccessRoleText"),
+    loginSuccessSubtitle: makeEl("loginSuccessSubtitle")
+  };
+
+  const ctx = vm.createContext({
+    console: { log: () => {}, warn: () => {}, error: () => {} },
+    URL,
+    URLSearchParams,
+    AbortController,
+    Promise,
+    JSON,
+    String,
+    Number,
+    Boolean,
+    Object,
+    Array,
+    Math,
+    Date,
+    Set,
+    Map,
+    Error,
+    navigator: { onLine: true },
+    localStorage: {
+      getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+      setItem: (k, v) => storageMap.set(k, String(v)),
+      removeItem: (k) => storageMap.delete(k),
+      get length() { return storageMap.size; },
+      key: (i) => Array.from(storageMap.keys())[i] || null
+    },
+    sessionStorage: {
+      getItem: (k) => (sessionMap.has(k) ? sessionMap.get(k) : null),
+      setItem: (k, v) => sessionMap.set(k, String(v)),
+      removeItem: (k) => sessionMap.delete(k),
+      get length() { return sessionMap.size; },
+      key: (i) => Array.from(sessionMap.keys())[i] || null
+    },
+    setTimeout: (fn) => { timers.push(fn); return timers.length; },
+    clearTimeout: () => {},
+    location: {
+      hostname: "127.0.0.1",
+      protocol: "http:",
+      href: "http://127.0.0.1:5500/login.html",
+      origin: "http://127.0.0.1:5500",
+      pathname: "/login.html",
+      search: "",
+      assign: (url) => assignedUrls.push(url),
+      replace: (url) => assignedUrls.push(url)
+    },
+    document: {
+      getElementById: (id) => elements[id] || null,
+      querySelector: (sel) => sel === ".login-role-card.is-active" ? elements.roleCardFarmer : null,
+      querySelectorAll: (sel) => sel === ".login-role-card" ? [elements.roleCardFarmer, elements.roleCardOwner] : [],
+      createElement: (tag) => makeEl(tag),
+      addEventListener: () => {}
+    },
+    fetch: async (url, options) => {
+      fetchCalls.push({ url, options });
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({
+          token: "real-api-jwt",
+          user: { id: 1, name: "Asha Farmer", email: "asha@example.com", role: "farmer" }
+        })
+      };
+    }
+  });
+  ctx.window = ctx;
+
+  vm.runInContext(apiCode, ctx, { filename: "api.js" });
+  assert.equal(typeof ctx.window.AgriMachApi?.request, "function", "api.js must initialize window.AgriMachApi cleanly");
+
+  vm.runInContext(loginCode, ctx, { filename: "login.js" });
+  elements.loginEmail.value = "asha@example.com";
+  elements.loginPassword.value = "pass1234";
+  for (const fn of formListeners) {
+    await fn({ preventDefault: () => {} });
+  }
+  assert.doesNotMatch(elements.loginMessage.textContent, /Authentication client failed to load/);
+  assert.equal(fetchCalls.length, 1);
+  assert.match(fetchCalls[0].url, /\/api\/auth\/login$/);
+  while (timers.length) timers.shift()();
+  assert.deepEqual(assignedUrls, ["farmer-dashboard.html"]);
 });
 

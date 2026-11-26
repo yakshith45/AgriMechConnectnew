@@ -89,7 +89,33 @@
     }
 
     function showState(message, isError = false) {
+        if (isError && window.AgriMachNetwork?.createErrorCard) {
+            content.replaceChildren(
+                window.AgriMachNetwork.createErrorCard({
+                    title: "Administrator view unavailable",
+                    message,
+                    onRetry: () => renderSection(currentSection)
+                })
+            );
+            return;
+        }
         content.replaceChildren(node("div", message, `admin-state${isError ? " admin-error" : ""}`));
+    }
+
+    function showSectionSkeleton(section = "table") {
+        if (!window.AgriMachNetwork?.createSkeletonMarkup) {
+            showState("Loading…");
+            return;
+        }
+        if (section === "overview") {
+            content.setAttribute("aria-busy", "true");
+            content.innerHTML =
+                window.AgriMachNetwork.createSkeletonMarkup("stats", 4) +
+                '<div style="height:18px;"></div>' +
+                window.AgriMachNetwork.createSkeletonMarkup("table", 4);
+            return;
+        }
+        window.AgriMachNetwork.renderSkeleton(content, "table", 5);
     }
 
     function displayValue(value, fallback = "—") {
@@ -134,7 +160,7 @@
     }
 
     async function renderOverview() {
-        showState("Loading overview…");
+        showSectionSkeleton("overview");
         try {
             const data = await api("/admin/overview");
             const summary = data?.summary || data?.counts || {};
@@ -518,7 +544,7 @@
     async function renderOwnerRequests() {
         const section = "owner-requests";
         const state = ensureState(section);
-        showState("Loading owner requests…");
+        showSectionSkeleton("table");
         try {
             const data = await api(`/admin/owner-requests?${queryFor(section, state)}`);
             const items = getItems(data);
@@ -658,7 +684,7 @@
     async function loadUsers(preserveDetails = false) {
         const section = "users";
         const state = ensureState(section);
-        showState("Loading users…");
+        showSectionSkeleton("table");
         try {
             const data = await api(`/admin/users?${queryFor(section, state)}`);
             const items = getItems(data);
@@ -747,7 +773,7 @@
     async function renderMachinery() {
         const section = "machinery";
         const state = ensureState(section);
-        showState("Loading machinery…");
+        showSectionSkeleton("table");
         try {
             const [data, aiHealth] = await Promise.all([
                 api(`/admin/machinery?${queryFor(section, state)}`),
@@ -883,7 +909,7 @@
     async function renderBookings() {
         const section = "bookings";
         const state = ensureState(section);
-        showState("Loading bookings…");
+        showSectionSkeleton("table");
         try {
             const data = await api(`/admin/bookings?${queryFor(section, state)}`);
             const items = getItems(data);
@@ -943,7 +969,7 @@
     async function renderAudit() {
         const section = "audit";
         const state = ensureState(section);
-        showState("Loading audit events…");
+        showSectionSkeleton("table");
         try {
             const data = await api(`/admin/audit?${queryFor(section, state)}`);
             const items = getItems(data);
@@ -1118,4 +1144,5 @@
 
     setAdminIdentity(readAdmin());
     start();
+    window.AgriMachNetwork?.registerRefresh?.("admin-dashboard", () => renderSection(currentSection));
 })();

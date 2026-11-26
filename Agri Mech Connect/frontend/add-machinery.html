@@ -13,18 +13,20 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
+    <link rel="stylesheet" href="css/owner-dashboard.css">
     <link rel="stylesheet" href="css/add-machinery.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="css/theme-system.css">
 </head>
 
 <body class="owner-dashboard-page add-machinery-page">
 
     <!-- Unified Machinery Owner Navigation Bar -->
     <header class="owner-header">
-        <a href="index.html" class="logo-wrap site-brand site-brand--light" aria-label="AgriMachConnect home">
+        <a href="index.html" class="logo-wrap site-brand site-brand--dark" aria-label="AgriMachConnect home">
             <picture class="brand-picture">
                 <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
-                <img src="images/agrimachconnect-logo-light.png" alt="AgriMachConnect" class="logo-svg logo-light">
+                <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg logo-dark">
             </picture>
             <span class="site-brand-tagline" data-i18n="brand.tagline">Rent | Farm | Grow Together.</span>
         </a>
@@ -81,7 +83,9 @@
         <!-- Draft Resume Notice Banner -->
         <div id="draftNoticeBanner" class="draft-notice-banner" hidden>
             <div class="draft-notice-content">
-                <span class="draft-notice-icon">📝</span>
+                <span class="draft-notice-icon" aria-hidden="true">
+                    <svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
+                </span>
                 <div>
                     <strong>Unsaved draft found</strong>
                     <span>You have an unpublished machinery draft saved from <span id="draftSavedTime">recently</span>. Would you like to restore it?</span>
@@ -96,7 +100,9 @@
         <!-- Hero Card -->
         <section class="listing-hero-card">
             <div class="listing-hero-badge">
-                <span aria-hidden="true">🚜</span>
+                <span class="hero-badge-icon" aria-hidden="true">
+                    <svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"></path><path d="M17 8h3l2 3"></path></svg>
+                </span>
                 <span data-i18n="addMachinery.portalTitle">MACHINERY OWNER LISTING PORTAL</span>
             </div>
             <h1 class="listing-hero-title" id="formTitle" data-i18n="addMachinery.heroTitle">List Your Machinery for Rent</h1>
@@ -104,10 +110,10 @@
                 Connect with verified local farmers within 25 km of Sullia. Publish accurate specifications, transparent pricing, and instant availability.
             </p>
             <div class="listing-hero-features">
-                <span class="hero-feature-pill"><span class="pill-icon">✓</span> Direct Farmer Bookings</span>
-                <span class="hero-feature-pill"><span class="pill-icon">✓</span> 0% Hidden Platform Fee</span>
-                <span class="hero-feature-pill"><span class="pill-icon">✓</span> 25 km Sullia Taluk Radius</span>
-                <span class="hero-feature-pill"><span class="pill-icon">✓</span> Real-Time In-App Chat</span>
+                <span class="hero-feature-pill"><span class="pill-icon" aria-hidden="true"><svg class="mach-svg-icon mach-svg-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span> Direct Farmer Bookings</span>
+                <span class="hero-feature-pill"><span class="pill-icon" aria-hidden="true"><svg class="mach-svg-icon mach-svg-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span> 0% Hidden Platform Fee</span>
+                <span class="hero-feature-pill"><span class="pill-icon" aria-hidden="true"><svg class="mach-svg-icon mach-svg-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span> 25 km Sullia Taluk Radius</span>
+                <span class="hero-feature-pill"><span class="pill-icon" aria-hidden="true"><svg class="mach-svg-icon mach-svg-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span> Real-Time In-App Chat</span>
             </div>
         </section>
 
@@ -164,7 +170,7 @@
                             <span class="field-hint">e.g. Tractor, Rotavator</span>
                         </label>
                         <div class="input-with-icon">
-                            <span class="field-icon" aria-hidden="true">🚜</span>
+                            <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"></path><path d="M17 8h3l2 3"></path></svg></span>
                             <input id="name" class="custom-input" maxlength="200" placeholder="e.g. Mahindra 575 DI Sarpanch Tractor" required>
                         </div>
                         <span id="nameError" class="field-error-text">Please enter the machinery name.</span>
@@ -176,7 +182,7 @@
                             <span class="field-hint">Select standard equipment type</span>
                         </label>
                         <div class="input-with-icon">
-                            <span class="field-icon" aria-hidden="true">⚙️</span>
+                            <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg></span>
                             <select id="type" class="custom-select" required>
                                 <option value="" disabled selected>Choose a category</option>
                                 <option value="Tractor">Tractor</option>
@@ -200,7 +206,7 @@
                             <span class="field-hint">Optional</span>
                         </label>
                         <div class="input-with-icon">
-                            <span class="field-icon" aria-hidden="true">🏷️</span>
+                            <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg></span>
                             <input id="brand" class="custom-input" maxlength="100" placeholder="e.g. Mahindra, Kubota, VST, John Deere">
                         </div>
                     </div>
@@ -211,7 +217,7 @@
                             <span class="field-hint">Optional</span>
                         </label>
                         <div class="input-with-icon">
-                            <span class="field-icon" aria-hidden="true">🔢</span>
+                            <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><line x1="4" y1="9" x2="20" y2="9"></line><line x1="4" y1="15" x2="20" y2="15"></line><line x1="10" y1="3" x2="8" y2="21"></line><line x1="16" y1="3" x2="14" y2="21"></line></svg></span>
                             <input id="model" class="custom-input" maxlength="100" placeholder="e.g. 575 DI XP Plus, B2741">
                         </div>
                     </div>
@@ -246,7 +252,7 @@
                             <span class="field-hint">Current operational state</span>
                         </label>
                         <div class="input-with-icon">
-                            <span class="field-icon" aria-hidden="true">🛡️</span>
+                            <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg></span>
                             <input id="condition" class="custom-input" list="conditionSuggestions" maxlength="100" placeholder="e.g. Excellent Working Condition">
                             <datalist id="conditionSuggestions">
                                 <option value="Like New (Under 1 Year)"></option>
@@ -263,7 +269,7 @@
                             <span class="field-hint">Comma-separated</span>
                         </label>
                         <div class="input-with-icon">
-                            <span class="field-icon" aria-hidden="true">✨</span>
+                            <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg></span>
                             <input id="supportedFeatures" class="custom-input" maxlength="600" placeholder="e.g. 4WD Drive, Power Steering, AC Cabin">
                         </div>
                     </div>
@@ -342,7 +348,7 @@
                 <!-- Photo Gallery Toolbar & Header (Image Count & Quick Actions) -->
                 <div id="photoGalleryHeader" class="photo-gallery-header" style="display: none;">
                     <div class="photo-count-badge">
-                        <span aria-hidden="true">📸</span>
+                        <span class="photo-count-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg></span>
                         <span id="photoCountText">0 Photos Uploaded</span>
                     </div>
                     <div class="photo-gallery-actions">
@@ -401,7 +407,7 @@
                             <span class="field-hint">Billing cycle</span>
                         </label>
                         <div class="input-with-icon">
-                            <span class="field-icon" aria-hidden="true">⏱️</span>
+                            <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span>
                             <select id="priceUnit" class="custom-select" required>
                                 <option value="day" selected>Per day (Most popular)</option>
                                 <option value="hour">Per hour</option>
@@ -413,7 +419,7 @@
 
                 <!-- Dynamic Pricing Insight Box -->
                 <div id="pricingInsightCard" class="pricing-insight-card">
-                    <span class="pricing-insight-icon" aria-hidden="true">💡</span>
+                    <span class="pricing-insight-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path></svg></span>
                     <div class="pricing-insight-content">
                         <strong>Pricing Guidance & Projections</strong>
                         <p id="pricingInsightText">Enter your rental price to see estimated farmer bookings and standard revenue projections.</p>
@@ -434,11 +440,11 @@
                 <!-- Search Input Row -->
                 <div class="location-search-bar">
                     <div class="input-with-icon" style="flex: 1;">
-                        <span class="field-icon" aria-hidden="true">📍</span>
+                        <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg></span>
                         <input id="location" class="custom-input" maxlength="200" placeholder="Search village, Gram Panchayat or address near Sullia" autocomplete="off" aria-describedby="pickupSearchHelp" required>
                     </div>
                     <button type="button" class="btn-current-location" id="useCurrentPickupLocation">
-                        <span aria-hidden="true">🎯</span>
+                        <span class="mach-btn-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path><circle cx="12" cy="12" r="8"></circle></svg></span>
                         <span>Use My Location</span>
                     </button>
                 </div>
@@ -465,7 +471,7 @@
                     <!-- Live Coordinate & Radius Status Bar -->
                     <div class="location-status-bar">
                         <div class="location-address-summary">
-                            <span aria-hidden="true">📌</span>
+                            <span class="mach-inline-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg></span>
                             <span id="pickupLocationMessage" role="status" aria-live="polite">Map centered on Sullia, Karnataka (25 km service circle).</span>
                         </div>
                         <span id="radiusStatusBadge" class="radius-badge valid">
@@ -478,7 +484,7 @@
                 <div id="locationSummaryCard" class="location-summary-card">
                     <div class="location-summary-header">
                         <div class="location-summary-title">
-                            <span aria-hidden="true">📍</span>
+                            <span class="mach-inline-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg></span>
                             <span>Confirmed Pickup Summary</span>
                         </div>
                         <span style="font-size: 0.8rem; font-weight: 600; color: #047857;">OpenStreetMap Verified</span>
@@ -564,7 +570,7 @@
 
                 <!-- Availability Live Summary -->
                 <div class="availability-summary-card">
-                    <span aria-hidden="true" style="font-size: 1.2rem;">📅</span>
+                    <span class="mach-inline-icon availability-cal-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg></span>
                     <div id="availabilitySummaryText">
                         <strong>Status:</strong> <span style="color:#059669;">Available for Instant Booking</span> · <strong>Hours:</strong> Standard Daytime Operations
                     </div>
@@ -579,18 +585,18 @@
             <div class="listing-action-bar">
                 <div class="action-bar-left">
                     <button type="button" id="saveDraftBtn" class="btn-draft">
-                        <span aria-hidden="true">💾</span>
+                        <span class="mach-btn-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg></span>
                         <span>Save as Draft</span>
                     </button>
                     <button type="button" id="cancelEdit" class="btn btn-outline" hidden>Cancel Edit</button>
                 </div>
                 <div class="action-bar-right">
                     <button type="button" id="previewListingBtn" class="btn-preview">
-                        <span aria-hidden="true">👁️</span>
+                        <span class="mach-btn-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></span>
                         <span>Preview Listing</span>
                     </button>
                     <button type="submit" id="submitListing" class="btn-publish">
-                        <span aria-hidden="true">🚜</span>
+                        <span class="mach-btn-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 2.5 2.5L16 9"></path></svg></span>
                         <span>Publish Machinery Listing</span>
                     </button>
                 </div>
@@ -645,9 +651,10 @@
                             </div>
                         </div>
 
-                        <p id="previewCardLocation" style="font-size: 0.86rem; color: #475569; margin: 12px 0 8px; display: flex; align-items: center; gap: 6px;">
-                            <span>📍</span> Sullia Town, Dakshina Kannada
-                        </p>
+                        <div class="preview-location-row">
+                            <span class="mach-inline-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg></span>
+                            <p id="previewCardLocation" style="font-size: 0.86rem; color: #475569; margin: 0;">Sullia Town, Dakshina Kannada</p>
+                        </div>
 
                         <p id="previewCardDesc" style="font-size: 0.88rem; color: #334155; line-height: 1.5; margin: 8px 0 16px; border-top: 1px solid #f1f5f9; padding-top: 12px;">
                             Field-ready tractor with rotavator attachment. Available for local paddy and areca farming.
@@ -704,9 +711,12 @@
     </div>
 
     <!-- Footer -->
-    <footer>
-        <div class="footer-bottom" style="margin: 0 auto; text-align: center;">
-            <div>&copy; 2026 AgriMachConnect. Modern Agricultural Equipment Sharing.</div>
+    <footer class="owner-footer add-machinery-footer">
+        <div class="owner-footer-inner">
+            <div class="owner-footer-meta">
+                <span>&copy; 2026 AgriMachConnect. Modern Agricultural Equipment Sharing.</span>
+            </div>
+            <span class="owner-footer-pill" data-i18n="brand.tagline">Rent | Farm | Grow Together.</span>
         </div>
     </footer>
 
@@ -714,13 +724,17 @@
         const mobileToggle = document.getElementById("mobileToggle");
         const mainNav = document.getElementById("mainNav");
         if (mobileToggle && mainNav) {
-            mobileToggle.addEventListener("click", () => mainNav.classList.toggle("show"));
+            mobileToggle.addEventListener("click", () => {
+                const isOpen = mainNav.classList.toggle("show");
+                mobileToggle.setAttribute("aria-expanded", String(isOpen));
+            });
         }
     </script>
 
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="translations.js"></script>
     <script src="i18n.js"></script>
+    <script src="network-ui.js"></script>
     <script src="api.js"></script>
     <script src="owner.js"></script>
     <script src="add-machinery.js"></script>

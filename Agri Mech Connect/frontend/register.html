@@ -97,6 +97,7 @@
             text-shadow: 0 0 8px rgba(255, 215, 104, 0.6);
         }
     </style>
+    <link rel="stylesheet" href="css/theme-system.css">
 </head>
 
 <body class="register-page">
@@ -341,6 +342,7 @@
     </section>
 </div>
 
+<script src="network-ui.js"></script>
 <script src="api.js"></script>
 <script src="translations.js"></script>
 <script src="i18n.js"></script>
@@ -415,6 +417,7 @@
 
     registrationForm.addEventListener("submit", async event => {
         event.preventDefault();
+        if (submitButton.disabled) return;
         feedback.textContent = "";
         feedback.className = "form-feedback";
 
@@ -535,8 +538,16 @@
         syncRoleCardSelection();
     }
 
+    const pendingRedirect = window.AgriMachApi?.getSafeRedirectTarget?.() || null;
+    const loginSwitchLink = document.querySelector('.auth-switch a[href^="login.html"]');
+    if (loginSwitchLink && pendingRedirect) {
+        loginSwitchLink.href = `login.html?redirect=${encodeURIComponent(pendingRedirect)}`;
+    }
+
     document.getElementById("registrationSuccessOk").addEventListener("click", () => {
-        window.location.href = "login.html";
+        window.location.href = pendingRedirect
+            ? `login.html?redirect=${encodeURIComponent(pendingRedirect)}`
+            : "login.html";
     });
 
 </script>

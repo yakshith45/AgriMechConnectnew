@@ -1575,3 +1575,103 @@ mockedDatabaseModule.exports = {
             });
             assert.equal(completedCancellation.status, 409);
         });
+
+        test("login validates role selection, rejects unknown email and wrong password, and matches email case-insensitively", async () => {
+            const unknownEmail = await fetch(`${baseUrl}/api/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: "missing-user@example.invalid",
+                    password: "test-password",
+                    role: "farmer"
+                })
+            });
+            assert.equal(unknownEmail.status, 401);
+            const unknownData = await unknownEmail.json();
+            assert.equal(unknownData.code, "ACCOUNT_NOT_FOUND");
+            assert.match(unknownData.message, /No account found/i);
+
+            const wrongPassword = await fetch(`${baseUrl}/api/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: "farmer-test@example.invalid",
+                    password: "wrong-password",
+                    role: "farmer"
+                })
+            });
+            assert.equal(wrongPassword.status, 401);
+            const wrongData = await wrongPassword.json();
+            assert.equal(wrongData.code, "INVALID_PASSWORD");
+            assert.match(wrongData.message, /Incorrect password/i);
+
+            const invalidRole = await fetch(`${baseUrl}/api/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: "farmer-test@example.invalid",
+                    password: "test-password",
+                    role: "admin"
+                })
+            });
+            assert.equal(invalidRole.status, 400);
+            assert.equal((await invalidRole.json()).code, "INVALID_ROLE");
+
+            const farmerAsOwner = await fetch(`${baseUrl}/api/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: "farmer-test@example.invalid",
+                    password: "test-password",
+                    role: "owner"
+                })
+            });
+            assert.equal(farmerAsOwner.status, 403);
+            const farmerMismatch = await farmerAsOwner.json();
+            assert.equal(farmerMismatch.code, "ROLE_MISMATCH");
+            assert.equal(farmerMismatch.actualRole, "farmer");
+            assert.equal(farmerMismatch.token, undefined);
+
+            const ownerAsFarmer = await fetch(`${baseUrl}/api/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: "owner-only-test@example.invalid",
+                    password: "test-password",
+                    role: "farmer"
+                })
+            });
+            assert.equal(ownerAsFarmer.status, 403);
+            const ownerMismatch = await ownerAsFarmer.json();
+            assert.equal(ownerMismatch.code, "ROLE_MISMATCH");
+            assert.equal(ownerMismatch.actualRole, "owner");
+            assert.equal(ownerMismatch.token, undefined);
+
+            const caseInsensitiveFarmer = await fetch(`${baseUrl}/api/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: "  FARMER-TEST@EXAMPLE.INVALID ",
+                    password: "test-password",
+                    role: "farmer"
+                })
+            });
+            assert.equal(caseInsensitiveFarmer.status, 200);
+            const farmerSession = await caseInsensitiveFarmer.json();
+            assert.equal(farmerSession.user.role, "farmer");
+            assert.ok(farmerSession.token);
+
+            const ownerLogin = await fetch(`${baseUrl}/api/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: "owner-only-test@example.invalid",
+                    password: "test-password",
+                    role: "owner"
+                })
+            });
+            assert.equal(ownerLogin.status, 200);
+            const ownerSession = await ownerLogin.json();
+            assert.equal(ownerSession.user.role, "owner");
+            assert.ok(ownerSession.token);
+        });

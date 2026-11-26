@@ -51,7 +51,7 @@
 
     // State Variables
     let currentUser = null;
-    const selectedRole = "farmer"; // This page is strictly for farmers
+    let selectedRole = "farmer";
     let selectedLocation = "Sullia, Dakshina Kannada, Karnataka, India";
     let locationParts = {
         village: "Sullia",
@@ -141,6 +141,19 @@
         const stateCountry = segments.length > 2 ? segments.slice(2).join(", ") : "Karnataka, India";
 
         return { village, talukDistrict, stateCountry };
+    }
+
+    function locationPartsFromGeo(geo) {
+        const fallback = parseAddressComponents(geo?.displayName || "");
+        const talukDistrictList = [geo?.taluk, geo?.district]
+            .filter(Boolean)
+            .filter((v, i, a) => a.indexOf(v) === i);
+        const stateCountryList = [geo?.state, geo?.country].filter(Boolean);
+        return {
+            village: geo?.village || fallback.village,
+            talukDistrict: talukDistrictList.join(", ") || fallback.talukDistrict,
+            stateCountry: stateCountryList.join(", ") || fallback.stateCountry
+        };
     }
 
     function savedLocationFromUser(user) {
@@ -266,10 +279,18 @@
             leafletFallbackPromise = new Promise((resolve, reject) => {
                 const script = document.createElement("script");
                 script.src = "https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js";
-                script.onload = () => window.L
-                    ? resolve()
-                    : reject(new Error("The Leaflet map library did not initialize."));
-                script.onerror = () => reject(new Error("Leaflet could not load from either configured CDN."));
+                script.onload = () => {
+                    if (window.L) {
+                        resolve();
+                    } else {
+                        leafletFallbackPromise = null;
+                        reject(new Error("The Leaflet map library did not initialize."));
+                    }
+                };
+                script.onerror = () => {
+                    leafletFallbackPromise = null;
+                    reject(new Error("Leaflet could not load from either configured CDN."));
+                };
                 document.head.append(script);
             });
         }
@@ -475,7 +496,7 @@
             }
             return response.json();
         });
-        photonQueue = request.catch(() => {});
+        photonQueue = request.catch(() => { });
         return request;
     }
 
@@ -608,19 +629,13 @@
     function scheduleReverseGeocode(latitude, longitude) {
         clearTimeout(reverseTimer);
         reverseTimer = setTimeout(async () => {
-            const currentLang = window.AgriMachI18n ? AgriMachI18n.getLanguage() : "en";
+            const currentLang = window.AgriMachI18n?.getLanguage ? window.AgriMachI18n.getLanguage() : "en";
             if (window.AGRIMACHCONNECT_MAP_CONFIG?.reverseGeocodeLocalized) {
                 try {
                     const geo = await window.AGRIMACHCONNECT_MAP_CONFIG.reverseGeocodeLocalized(latitude, longitude, currentLang);
                     if (geo && geo.displayName) {
                         selectedLocation = geo.displayName;
-                        locationParts = {
-                            village: geo.village || "",
-                            taluk: geo.taluk || "",
-                            district: geo.district || "",
-                            state: geo.state || "",
-                            country: geo.country || ""
-                        };
+                        locationParts = locationPartsFromGeo(geo);
                         renderSelection();
                         return;
                     }
@@ -629,11 +644,11 @@
                 }
             }
 
-            const url = new URL(PHOTON_REVERSE_URL);
-            url.searchParams.set("lat", String(latitude));
-            url.searchParams.set("lon", String(longitude));
-            url.searchParams.set("lang", "en");
             try {
+                const url = new URL(PHOTON_REVERSE_URL);
+                url.searchParams.set("lat", String(latitude));
+                url.searchParams.set("lon", String(longitude));
+                url.searchParams.set("lang", "en");
                 const result = await photonRequest(url);
                 const feature = result.features?.[0];
                 if (feature) {
@@ -663,8 +678,8 @@
         mapCenter = config.center;
         radiusKm = config.radiusKm;
         if (
-            currentUser.farm_latitude == null &&
-            currentUser.selected_latitude == null
+            currentUser?.farm_latitude == null &&
+            currentUser?.selected_latitude == null
         ) {
             selectedCoordinates = { ...mapCenter };
         }
@@ -717,7 +732,7 @@
             }
             try {
                 currentUser = JSON.parse(localStorage.getItem("user") || "null");
-            } catch (_) {}
+            } catch (_) { }
             if (!currentUser && !isPreview) {
                 window.location.replace("login.html");
                 return;
@@ -725,6 +740,9 @@
         }
 
         if (currentUser) {
+            if (currentUser.role === "owner" || currentUser.role === "farmer") {
+                selectedRole = currentUser.role;
+            }
             savedLocationFromUser(currentUser);
         }
         updateOsmMapLocation();
@@ -771,7 +789,9 @@
         }
         searchTimer = setTimeout(() => {
             showSearchStatus(t("location.searchingVillages", "Searching nearby villages…"));
-            searchLocations(query);
+            searchLocations(query).catch(error => {
+                console.warn("Village search aborted or failed:", error);
+            });
         }, 450);
     });
 
@@ -878,13 +898,19 @@
             if (modalSummaryDistance) modalSummaryDistance.textContent = `${dist.toFixed(1)} km from Sullia`;
             if (modalSummaryCoords) modalSummaryCoords.textContent = `${selectedCoordinates.latitude.toFixed(6)}, ${selectedCoordinates.longitude.toFixed(6)}`;
 
+            const getPostConfirmRedirect = () => {
+                const safeTarget = window.AgriMachApi?.getSafeRedirectTarget?.();
+                if (safeTarget) return safeTarget;
+                return selectedRole === "owner" ? "owner-dashboard.html" : "farmer-dashboard.html";
+            };
+
             if (successModal) {
                 successModal.hidden = false;
                 successModal.classList.add("is-visible");
                 continueToDashboardBtn?.focus();
             } else {
                 // Fallback redirect if modal element missing
-                window.location.assign("farmer-dashboard.html");
+                window.location.assign(getPostConfirmRedirect());
             }
         } catch (error) {
             console.error("Farmer location confirmation failed:", error);
@@ -899,61 +925,57 @@
 
     // Continue to Dashboard button click
     continueToDashboardBtn?.addEventListener("click", () => {
-        window.location.assign("farmer-dashboard.html");
+        const safeTarget = window.AgriMachApi?.getSafeRedirectTarget?.();
+        window.location.assign(safeTarget || (selectedRole === "owner" ? "owner-dashboard.html" : "farmer-dashboard.html"));
     });
 
     // Close success modal on Escape or background click
     document.addEventListener("keydown", event => {
         if (event.key === "Enter" && successModal && !successModal.hidden) {
-            window.location.assign("farmer-dashboard.html");
+            const safeTarget = window.AgriMachApi?.getSafeRedirectTarget?.();
+            window.location.assign(safeTarget || (selectedRole === "owner" ? "owner-dashboard.html" : "farmer-dashboard.html"));
         }
     });
 
-    // Re-render strings when language changes
-    window.addEventListener("languageChanged", () => {
-        renderSelection();
-    });
-
-    // Initialize map and page state
-    if (document.readyState === "loading") {
-        document.addEventListener("DOMContentLoaded", () => {
-            initializeOsmMap();
-            void initializePage();
-        }, { once: true });
-    } else {
-        initializeOsmMap();
-        void initializePage();
-    }
-})();
-
-    // Refresh map strings and reverse geocoding on language change
+    // Re-render strings and refresh localized address when language changes
     window.addEventListener("languageChanged", async (e) => {
-        const newLang = e.detail?.language || "en";
-        if (villageSearchInput) {
-            villageSearchInput.placeholder = t("location.searchPlaceholder", "Search village or Gram Panchayat");
+        renderSelection();
+        const newLang = e?.detail?.language || "en";
+        if (searchInput) {
+            searchInput.placeholder = t("location.searchPlaceholder", "Search village or Gram Panchayat");
         }
-        if (selectedCoordinates && Number.isFinite(selectedCoordinates.latitude) && Number.isFinite(selectedCoordinates.longitude)) {
-            if (window.AGRIMACHCONNECT_MAP_CONFIG?.reverseGeocodeLocalized) {
-                try {
-                    const geo = await window.AGRIMACHCONNECT_MAP_CONFIG.reverseGeocodeLocalized(
-                        selectedCoordinates.latitude,
-                        selectedCoordinates.longitude,
-                        newLang
-                    );
-                    if (geo && geo.displayName) {
-                        selectedLocation = geo.displayName;
-                        locationParts = {
-                            village: geo.village || "",
-                            taluk: geo.taluk || "",
-                            district: geo.district || "",
-                            state: geo.state || "",
-                            country: geo.country || ""
-                        };
-                        renderSelection();
-                    }
-                } catch (err) {
-                    console.warn("Language changed geocode refresh failed:", err);
+        if (validCoordinates(selectedCoordinates?.latitude, selectedCoordinates?.longitude) &&
+            window.AGRIMACHCONNECT_MAP_CONFIG?.reverseGeocodeLocalized) {
+            try {
+                const geo = await window.AGRIMACHCONNECT_MAP_CONFIG.reverseGeocodeLocalized(
+                    selectedCoordinates.latitude,
+                    selectedCoordinates.longitude,
+                    newLang
+                );
+                if (geo && geo.displayName) {
+                    selectedLocation = geo.displayName;
+                    locationParts = locationPartsFromGeo(geo);
+                    renderSelection();
                 }
+            } catch (err) {
+                console.warn("Language changed geocode refresh failed:", err);
             }
         }
     });
+
+    // Initialize map and page state
+    window.AgriMachNetwork?.registerRefresh?.("select-role-location", () => loadLocationConfig().catch(() => {}));
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", () => {
+            initializeOsmMap();
+            initializePage().catch(error => {
+                console.error("Failed to initialize farming location page:", error);
+            });
+        }, { once: true });
+    } else {
+        initializeOsmMap();
+        initializePage().catch(error => {
+            console.error("Failed to initialize farming location page:", error);
+        });
+    }
+})();

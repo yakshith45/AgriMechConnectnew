@@ -1,0 +1,1912 @@
+/* ==========================================================================
+   AgriMachConnect — Redesigned Machinery Owner Dashboard Design System
+   Cohesive Forest-Green, Emerald, White & Gold Marketplace Theme
+   ========================================================================== */
+
+:root {
+    --od-forest-950: #03190f;
+    --od-forest-900: #062817;
+    --od-forest-850: #063B2E;
+    --od-emerald-700: #047857;
+    --od-emerald-600: #059669;
+    --od-emerald-500: #10B981;
+    --od-emerald-400: #34D399;
+    --od-emerald-100: #D1FAE5;
+    --od-emerald-50: #ECFDF5;
+    --od-gold-500: #EAB308;
+    --od-gold-400: #FACC15;
+    --od-gold-300: #FDE047;
+    --od-gold-soft: #FEFCE8;
+    --od-ink-900: #0C2318;
+    --od-ink-700: #284435;
+    --od-ink-600: #4B6356;
+    --od-ink-500: #64748B;
+    --od-surface: #FFFFFF;
+    --od-surface-soft: #F6FAF7;
+    --od-border: rgba(16, 185, 129, 0.2);
+    --od-border-strong: rgba(16, 185, 129, 0.45);
+    --od-shadow-sm: 0 4px 14px rgba(6, 40, 23, 0.05);
+    --od-shadow-md: 0 12px 32px rgba(6, 40, 23, 0.08);
+    --od-shadow-lg: 0 22px 50px rgba(6, 40, 23, 0.14);
+    --od-glow-emerald: 0 0 24px rgba(16, 185, 129, 0.22);
+    --od-glow-gold: 0 8px 24px rgba(234, 179, 8, 0.34);
+    --od-radius-xl: 24px;
+    --od-radius-lg: 20px;
+    --od-radius-md: 14px;
+    --od-radius-sm: 10px;
+}
+
+/* ==========================================================================
+   1. Ambient Background & Custom Scrollbar
+   ========================================================================== */
+body.owner-dashboard-page {
+    min-height: 100vh;
+    background:
+        radial-gradient(circle at 8% 4%, rgba(16, 185, 129, 0.1) 0%, transparent 32%),
+        radial-gradient(circle at 92% 16%, rgba(250, 204, 21, 0.08) 0%, transparent 28%),
+        radial-gradient(circle at 50% 82%, rgba(5, 150, 105, 0.06) 0%, transparent 40%),
+        #F4F8F5;
+    color: var(--od-ink-900);
+    font-family: var(--font-sans, 'Inter', system-ui, -apple-system, sans-serif);
+    display: flex;
+    flex-direction: column;
+    overflow-x: clip;
+}
+
+body.owner-dashboard-page::-webkit-scrollbar,
+.owner-stat-dialog-content::-webkit-scrollbar,
+.owner-booking-modal-card::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+}
+
+body.owner-dashboard-page::-webkit-scrollbar-track,
+.owner-stat-dialog-content::-webkit-scrollbar-track,
+.owner-booking-modal-card::-webkit-scrollbar-track {
+    background: #ECFDF5;
+}
+
+body.owner-dashboard-page::-webkit-scrollbar-thumb,
+.owner-stat-dialog-content::-webkit-scrollbar-thumb,
+.owner-booking-modal-card::-webkit-scrollbar-thumb {
+    background: rgba(16, 185, 129, 0.45);
+    border-radius: 999px;
+}
+
+body.owner-dashboard-page::-webkit-scrollbar-thumb:hover,
+.owner-stat-dialog-content::-webkit-scrollbar-thumb:hover,
+.owner-booking-modal-card::-webkit-scrollbar-thumb:hover {
+    background: rgba(5, 150, 105, 0.72);
+}
+
+/* ==========================================================================
+   2. Dark Forest-Green Top Navigation Bar with Animated Emerald Border
+   ========================================================================== */
+body.owner-dashboard-page .owner-header {
+    position: sticky;
+    top: 0;
+    z-index: 1000;
+    min-height: 88px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 18px;
+    padding: 12px clamp(16px, 3.8vw, 52px);
+    background: linear-gradient(135deg, #041D11 0%, #062817 55%, #073822 100%);
+    border-bottom: 1px solid rgba(52, 211, 153, 0.22);
+    box-shadow: 0 8px 28px rgba(3, 21, 11, 0.34);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+
+body.owner-dashboard-page .owner-header::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: linear-gradient(90deg,
+            rgba(16, 185, 129, 0.08) 0%,
+            rgba(52, 211, 153, 0.92) 45%,
+            rgba(250, 204, 21, 0.52) 56%,
+            rgba(16, 185, 129, 0.1) 100%);
+    background-size: 220% 100%;
+    box-shadow: 0 1px 12px rgba(16, 185, 129, 0.48);
+    animation: ownerNavGlowFlow 9s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes ownerNavGlowFlow {
+    0%, 100% {
+        background-position: 0% 50%;
+        opacity: 0.75;
+    }
+    50% {
+        background-position: 100% 50%;
+        opacity: 1;
+    }
+}
+
+body.owner-dashboard-page .owner-header .site-brand {
+    display: inline-flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 2px;
+    flex-shrink: 0;
+    text-decoration: none;
+    transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+body.owner-dashboard-page .owner-header .site-brand:hover {
+    transform: translateY(-1px);
+    filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.38));
+}
+
+body.owner-dashboard-page .owner-header .site-brand img {
+    width: min(210px, 52vw);
+    height: 38px;
+    max-width: 220px;
+    object-fit: contain;
+    object-position: left center;
+    display: block;
+}
+
+body.owner-dashboard-page .owner-header .site-brand-tagline {
+    margin-top: 2px;
+    color: #A7F3D0 !important;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+}
+
+body.owner-dashboard-page .owner-header .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: nowrap;
+}
+
+body.owner-dashboard-page .owner-header .nav-links > a:not(.btn) {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 13px;
+    border-radius: 999px;
+    color: rgba(236, 253, 245, 0.88);
+    font-size: 0.86rem;
+    font-weight: 600;
+    border: 1px solid transparent;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+body.owner-dashboard-page .owner-header .nav-links > a:not(.btn)::after {
+    content: "";
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 4px;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #FACC15 0%, #34D399 100%);
+    opacity: 0;
+    transform: scaleX(0.35);
+    transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.owner-dashboard-page .owner-header .nav-links > a:not(.btn):hover {
+    background: rgba(255, 255, 255, 0.11);
+    color: #FFFFFF;
+}
+
+body.owner-dashboard-page .owner-header .nav-links > a:not(.btn).active {
+    background: rgba(16, 185, 129, 0.22);
+    border-color: rgba(52, 211, 153, 0.45);
+    color: #FFFFFF;
+    box-shadow: 0 2px 14px rgba(16, 185, 129, 0.28);
+}
+
+body.owner-dashboard-page .owner-header .nav-links > a:not(.btn):hover::after,
+body.owner-dashboard-page .owner-header .nav-links > a:not(.btn).active::after {
+    opacity: 1;
+    transform: scaleX(1);
+}
+
+body.owner-dashboard-page .owner-nav-icon {
+    width: 17px;
+    height: 17px;
+    flex: 0 0 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 2;
+    color: #6EE7B7;
+}
+
+body.owner-dashboard-page .owner-header .nav-links > a:not(.btn):hover .owner-nav-icon,
+body.owner-dashboard-page .owner-header .nav-links > a:not(.btn).active .owner-nav-icon {
+    color: #FDE047;
+}
+
+body.owner-dashboard-page .owner-nav-count {
+    min-width: 21px;
+    height: 21px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #FACC15 0%, #EAB308 100%);
+    color: #052E16;
+    font-size: 0.72rem;
+    font-weight: 800;
+    box-shadow: 0 2px 8px rgba(234, 179, 8, 0.38);
+}
+
+body.owner-dashboard-page .owner-add-nav-button {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-left: 6px;
+    padding: 9px 16px;
+    min-height: 40px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #FFE082 0%, #FACC15 52%, #EAB308 100%);
+    border: 1px solid rgba(254, 240, 138, 0.65);
+    color: #052E16;
+    font-size: 0.85rem;
+    font-weight: 800;
+    box-shadow: 0 4px 16px rgba(234, 179, 8, 0.34);
+    transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+body.owner-dashboard-page .owner-add-nav-button:hover,
+body.owner-dashboard-page .owner-add-nav-button:focus-visible {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(234, 179, 8, 0.5);
+    color: #031A0D;
+    filter: brightness(1.04);
+}
+
+body.owner-dashboard-page .owner-add-nav-button .owner-nav-icon {
+    color: #052E16;
+    stroke-width: 2.4;
+}
+
+body.owner-dashboard-page .owner-header .nav-links > a.btn-outline {
+    margin-left: 4px;
+    padding: 8px 14px;
+    min-height: 38px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.06);
+    color: #FFFFFF;
+    font-size: 0.84rem;
+    font-weight: 700;
+}
+
+body.owner-dashboard-page .owner-header .nav-links > a.btn-outline:hover {
+    background: rgba(255, 255, 255, 0.16);
+    border-color: rgba(255, 255, 255, 0.65);
+    transform: translateY(-1px);
+}
+
+body.owner-dashboard-page .owner-header .nav-links > a.btn-outline .owner-nav-icon {
+    color: rgba(255, 255, 255, 0.85);
+}
+
+body.owner-dashboard-page .owner-header .mobile-toggle {
+    display: none;
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    background: rgba(255, 255, 255, 0.08);
+    color: #FFFFFF;
+    font-size: 1.3rem;
+    cursor: pointer;
+    place-items: center;
+    transition: background-color 0.2s ease;
+}
+
+body.owner-dashboard-page .owner-header .mobile-toggle:hover {
+    background: rgba(255, 255, 255, 0.18);
+}
+
+/* Smooth Language Dropdown Animation */
+body.owner-dashboard-page .lang-selector-wrap .lang-dropdown-menu {
+    transform-origin: top right;
+    border: 1.5px solid rgba(16, 185, 129, 0.28);
+    box-shadow: 0 18px 38px rgba(3, 21, 11, 0.22), 0 0 18px rgba(16, 185, 129, 0.14);
+}
+
+body.owner-dashboard-page .lang-selector-wrap.is-open .lang-dropdown-menu {
+    animation: ownerDropdownReveal 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes ownerDropdownReveal {
+    from {
+        opacity: 0;
+        transform: translateY(-6px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* ==========================================================================
+   3. Main Container & Animated Hero Banner
+   ========================================================================== */
+body.owner-dashboard-page .owner-dashboard-main {
+    width: min(1320px, calc(100% - 32px));
+    margin: 0 auto;
+    padding: clamp(22px, 3vw, 34px) 0 72px;
+    display: grid;
+    gap: 28px;
+}
+
+.owner-dashboard-hero {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 28px;
+    padding: clamp(28px, 4vw, 44px) clamp(24px, 4vw, 46px);
+    border-radius: var(--od-radius-xl);
+    border: 1px solid rgba(52, 211, 153, 0.32);
+    background:
+        linear-gradient(128deg, rgba(4, 29, 17, 0.96) 0%, rgba(6, 59, 46, 0.91) 46%, rgba(5, 118, 79, 0.85) 82%, rgba(6, 59, 46, 0.94) 100%),
+        url('../images/Golden Hour Tractor in Farmland.png') center/cover no-repeat;
+    background-size: 190% 190%, cover;
+    box-shadow: 0 22px 48px rgba(4, 29, 17, 0.22), 0 0 34px rgba(16, 185, 129, 0.14);
+    color: #FFFFFF;
+    overflow: hidden;
+    animation: ownerCardReveal 0.45s cubic-bezier(0.16, 1, 0.3, 1), ownerHeroGradientShift 14s ease-in-out infinite alternate;
+}
+
+@keyframes ownerHeroGradientShift {
+    0% {
+        background-position: 0% 50%, center;
+    }
+    100% {
+        background-position: 100% 50%, center;
+    }
+}
+
+/* Animated Emerald Light Sweep across Hero */
+.owner-dashboard-hero::before {
+    content: "";
+    position: absolute;
+    top: -30%;
+    bottom: -30%;
+    left: 0;
+    width: 48%;
+    background: linear-gradient(108deg,
+            rgba(16, 185, 129, 0) 0%,
+            rgba(52, 211, 153, 0.1) 30%,
+            rgba(52, 211, 153, 0.24) 50%,
+            rgba(250, 204, 21, 0.13) 70%,
+            rgba(16, 185, 129, 0) 100%);
+    filter: blur(36px);
+    transform: translate3d(-135%, 0, 0);
+    animation: ownerHeroBeamSweep 10.5s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 0;
+}
+
+/* Soft Drifting Golden Glow Orb */
+.owner-dashboard-hero::after {
+    content: "";
+    position: absolute;
+    top: -40px;
+    right: -40px;
+    width: 340px;
+    height: 340px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(250, 204, 21, 0.22) 0%, rgba(52, 211, 153, 0.12) 45%, transparent 72%);
+    animation: ownerHeroOrbFloat 11s ease-in-out infinite alternate;
+    pointer-events: none;
+    z-index: 0;
+}
+
+@keyframes ownerHeroBeamSweep {
+    0% {
+        transform: translate3d(-135%, 0, 0);
+        opacity: 0;
+    }
+    15% {
+        opacity: 0.9;
+    }
+    50% {
+        opacity: 1;
+    }
+    85% {
+        opacity: 0.85;
+    }
+    100% {
+        transform: translate3d(225%, 0, 0);
+        opacity: 0;
+    }
+}
+
+@keyframes ownerHeroOrbFloat {
+    0% {
+        transform: translate3d(-4%, -2%, 0) scale(0.95);
+        opacity: 0.72;
+    }
+    100% {
+        transform: translate3d(4%, 4%, 0) scale(1.08);
+        opacity: 1;
+    }
+}
+
+.owner-dashboard-hero-copy {
+    position: relative;
+    z-index: 1;
+    max-width: 660px;
+}
+
+.owner-dashboard-hero .dashboard-hero-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 14px;
+    margin-bottom: 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(253, 224, 71, 0.42);
+    background: rgba(250, 204, 21, 0.14);
+    color: #FDE68A;
+    font-size: 0.76rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.owner-dashboard-hero h1 {
+    margin: 0 0 10px;
+    font-family: var(--font-heading, 'Outfit', 'Inter', sans-serif);
+    font-size: clamp(1.85rem, 3.6vw, 2.75rem);
+    font-weight: 800;
+    line-height: 1.14;
+    letter-spacing: -0.02em;
+    color: #FFFFFF;
+}
+
+.owner-dashboard-hero h1 #ownerWelcomeName {
+    background: linear-gradient(120deg, #FEF08A 0%, #FACC15 55%, #F59E0B 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+}
+
+.owner-dashboard-hero p {
+    margin: 0 0 22px;
+    max-width: 560px;
+    color: rgba(236, 253, 245, 0.88);
+    font-size: clamp(0.95rem, 1.25vw, 1.05rem);
+    line-height: 1.6;
+}
+
+.owner-hero-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+}
+
+.owner-hero-primary-btn {
+    position: relative;
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 22px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #FFE082 0%, #FACC15 52%, #EAB308 100%);
+    border: 1px solid rgba(254, 240, 138, 0.7);
+    color: #052E16;
+    font-weight: 800;
+    font-size: 0.92rem;
+    text-decoration: none;
+    box-shadow: var(--od-glow-gold);
+    transition: transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
+}
+
+.owner-hero-primary-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 28%, rgba(255, 255, 255, 0.45) 50%, transparent 72%);
+    transform: translateX(-125%);
+    transition: transform 0.6s ease;
+}
+
+.owner-hero-primary-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 12px 28px rgba(234, 179, 8, 0.48);
+    color: #031A0D;
+}
+
+.owner-hero-primary-btn:hover::after {
+    transform: translateX(125%);
+}
+
+.owner-hero-secondary-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 11px 18px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.11);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(52, 211, 153, 0.38);
+    color: #ECFDF5;
+    font-weight: 700;
+    font-size: 0.88rem;
+    text-decoration: none;
+    transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.owner-hero-secondary-btn:hover {
+    background: rgba(16, 185, 129, 0.24);
+    border-color: rgba(110, 231, 183, 0.75);
+    color: #FFFFFF;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+}
+
+.owner-hero-btn-icon {
+    width: 17px;
+    height: 17px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+/* Frosted Glass Status Card inside Hero */
+.owner-hero-status-card {
+    position: relative;
+    z-index: 1;
+    flex: 0 0 auto;
+    min-width: 270px;
+    max-width: 340px;
+    padding: 18px 20px;
+    border-radius: 18px;
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(110, 231, 183, 0.28);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.22);
+    display: grid;
+    gap: 10px;
+}
+
+.owner-hero-status-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.owner-live-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.22);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: #A7F3D0;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+}
+
+.owner-live-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #34D399;
+    box-shadow: 0 0 8px #34D399;
+    animation: ownerPulseDot 2.2s ease-in-out infinite;
+}
+
+@keyframes ownerPulseDot {
+    0%, 100% {
+        transform: scale(0.95);
+        opacity: 0.85;
+    }
+    50% {
+        transform: scale(1.2);
+        opacity: 1;
+    }
+}
+
+.owner-zone-badge {
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: #FDE68A;
+}
+
+.owner-hero-loc-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+}
+
+.owner-hero-loc-icon {
+    width: 20px;
+    height: 20px;
+    margin-top: 2px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: #FACC15;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.owner-hero-loc-copy {
+    display: grid;
+    gap: 2px;
+}
+
+.owner-hero-loc-copy small {
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #A7F3D0;
+}
+
+.owner-hero-loc-copy strong {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #FFFFFF;
+    line-height: 1.35;
+}
+
+/* ==========================================================================
+   4. Interactive KPI Summary Grid
+   ========================================================================== */
+.owner-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 18px;
+}
+
+body.owner-dashboard-page .owner-summary-card {
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 22px 20px;
+    min-height: 132px;
+    border-radius: var(--od-radius-lg);
+    border: 1.5px solid var(--od-border);
+    background: linear-gradient(180deg, #FFFFFF 0%, #FAFDFB 100%);
+    box-shadow: var(--od-shadow-sm);
+    cursor: pointer;
+    text-align: left;
+    transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+    animation: ownerCardReveal 0.48s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.owner-summary-card:nth-child(1) { animation-delay: 0.04s; }
+.owner-summary-card:nth-child(2) { animation-delay: 0.09s; }
+.owner-summary-card:nth-child(3) { animation-delay: 0.14s; }
+.owner-summary-card:nth-child(4) { animation-delay: 0.19s; }
+
+body.owner-dashboard-page .owner-summary-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, #059669 0%, #34D399 100%);
+    opacity: 0.85;
+}
+
+body.owner-dashboard-page .owner-summary-card[data-owner-stat="pending"]::before {
+    background: linear-gradient(90deg, #D97706 0%, #FACC15 100%);
+}
+
+body.owner-dashboard-page .owner-summary-card[data-owner-stat="messages"]::before {
+    background: linear-gradient(90deg, #0D9488 0%, #34D399 100%);
+}
+
+body.owner-dashboard-page .owner-summary-card:hover,
+body.owner-dashboard-page .owner-summary-card:focus-visible {
+    transform: translateY(-5px);
+    border-color: var(--od-emerald-500);
+    box-shadow: 0 16px 34px rgba(6, 78, 59, 0.12), 0 0 22px rgba(16, 185, 129, 0.16);
+    outline: none;
+}
+
+body.owner-dashboard-page .owner-summary-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 16px;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(145deg, #ECFDF5 0%, #D1FAE5 100%);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    color: var(--od-emerald-700);
+    box-shadow: 0 6px 14px rgba(5, 150, 105, 0.12);
+    transition: transform 0.25s ease;
+}
+
+body.owner-dashboard-page .owner-summary-card:hover .owner-summary-icon {
+    transform: scale(1.07);
+}
+
+body.owner-dashboard-page .owner-summary-icon-gold {
+    background: linear-gradient(145deg, #FEFCE8 0%, #FEF08A 100%);
+    border-color: rgba(234, 179, 8, 0.38);
+    color: #92400E;
+    box-shadow: 0 6px 14px rgba(234, 179, 8, 0.18);
+}
+
+body.owner-dashboard-page .owner-summary-icon-green {
+    background: linear-gradient(145deg, #ECFDF5 0%, #A7F3D0 100%);
+    color: #065F46;
+}
+
+body.owner-dashboard-page .owner-summary-icon-message {
+    background: linear-gradient(145deg, #F0FDFA 0%, #CCFBF1 100%);
+    border-color: rgba(20, 184, 166, 0.3);
+    color: #0F766E;
+}
+
+body.owner-dashboard-page .owner-summary-card > div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+}
+
+body.owner-dashboard-page .owner-summary-label {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--od-ink-600);
+}
+
+body.owner-dashboard-page .owner-summary-card strong {
+    font-family: var(--font-heading, 'Outfit', 'Inter', sans-serif);
+    font-size: 2rem;
+    font-weight: 800;
+    line-height: 1.12;
+    font-variant-numeric: tabular-nums;
+    color: var(--od-forest-850);
+}
+
+body.owner-dashboard-page .owner-summary-card small {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--od-ink-500);
+}
+
+/* ==========================================================================
+   5. Unified Section Panels (Map, Listings, Booking Requests, Messages, Profile)
+   ========================================================================== */
+body.owner-dashboard-page .owner-location-panel,
+body.owner-dashboard-page .owner-content-section,
+body.owner-dashboard-page .owner-add-section,
+body.owner-dashboard-page .owner-profile-panel {
+    background: var(--od-surface);
+    border: 1.5px solid var(--od-border);
+    border-radius: var(--od-radius-xl);
+    padding: clamp(22px, 3vw, 32px);
+    box-shadow: var(--od-shadow-md), 0 0 18px rgba(16, 185, 129, 0.05);
+    transition: border-color 0.28s ease, box-shadow 0.28s ease;
+    animation: ownerSectionFadeIn 0.46s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+body.owner-dashboard-page .owner-location-panel { animation-delay: 0.06s; }
+body.owner-dashboard-page #myMachinery { animation-delay: 0.1s; }
+body.owner-dashboard-page #bookingRequests { animation-delay: 0.14s; }
+body.owner-dashboard-page #recentMessages { animation-delay: 0.18s; }
+body.owner-dashboard-page #ownerProfile { animation-delay: 0.22s; }
+
+body.owner-dashboard-page .owner-location-panel:hover,
+body.owner-dashboard-page .owner-profile-panel:hover {
+    border-color: rgba(16, 185, 129, 0.42);
+    box-shadow: 0 16px 36px rgba(6, 59, 46, 0.1), 0 0 24px rgba(16, 185, 129, 0.12);
+}
+
+@keyframes ownerSectionFadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.owner-machinery-grid.is-tab-switching {
+    animation: ownerTabPanelFade 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes ownerTabPanelFade {
+    from {
+        opacity: 0.35;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+body.owner-dashboard-page .owner-map .leaflet-control-zoom a {
+    color: #063B2E;
+    border-color: rgba(16, 185, 129, 0.24);
+    transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+body.owner-dashboard-page .owner-map .leaflet-control-zoom a:hover {
+    background-color: #ECFDF5;
+    color: #059669;
+}
+
+body.owner-dashboard-page .owner-section-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+    border-bottom: 1.5px solid #EEF4F0;
+}
+
+body.owner-dashboard-page .owner-eyebrow {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: #059669;
+    margin-bottom: 4px;
+}
+
+body.owner-dashboard-page .owner-section-heading h2,
+body.owner-dashboard-page .owner-profile-panel h2 {
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--od-forest-850);
+    font-family: var(--font-heading, 'Outfit', 'Inter', sans-serif);
+    font-size: clamp(1.3rem, 2.3vw, 1.65rem);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+}
+
+body.owner-dashboard-page .owner-heading-icon {
+    width: 36px;
+    height: 36px;
+    margin-right: 0;
+    padding: 8px;
+    border-radius: 11px;
+    background: var(--od-emerald-50);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    color: var(--od-emerald-600);
+    flex-shrink: 0;
+}
+
+.owner-location-meta-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: var(--od-emerald-50);
+    border: 1px solid rgba(16, 185, 129, 0.28);
+    color: #065F46;
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-align: right;
+}
+
+body.owner-dashboard-page .owner-map {
+    height: 300px;
+    border-radius: 16px;
+    border: 1.5px solid rgba(16, 185, 129, 0.24);
+    box-shadow: inset 0 2px 10px rgba(6, 40, 23, 0.06);
+}
+
+.owner-section-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.owner-section-cta-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 10px 18px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #FFE082 0%, #FACC15 52%, #EAB308 100%);
+    border: 1px solid rgba(202, 138, 4, 0.45);
+    color: #052E16;
+    font-size: 0.86rem;
+    font-weight: 800;
+    text-decoration: none;
+    box-shadow: 0 6px 16px rgba(234, 179, 8, 0.28);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.owner-section-cta-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(234, 179, 8, 0.42);
+    color: #031A0D;
+}
+
+.owner-messenger-cta-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 9px 18px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #059669 0%, #047857 100%);
+    border: 1px solid rgba(16, 185, 129, 0.45);
+    color: #FFFFFF;
+    font-size: 0.85rem;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 6px 16px rgba(5, 150, 105, 0.28);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.owner-messenger-cta-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 22px rgba(5, 150, 105, 0.38);
+    color: #FFFFFF;
+}
+
+/* ==========================================================================
+   6. Listing Category Segmented Tabs
+   ========================================================================== */
+body.owner-dashboard-page .owner-listings-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 0 0 20px;
+    padding: 8px;
+    background: #F4F9F5;
+    border: 1.5px solid rgba(16, 185, 129, 0.16);
+    border-radius: 16px;
+}
+
+body.owner-dashboard-page .owner-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 10px 16px;
+    background: #FFFFFF;
+    border: 1.5px solid #DCE7DF;
+    border-radius: 11px;
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--od-ink-700);
+    cursor: pointer;
+    transition: transform 0.18s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease, box-shadow 0.2s ease;
+}
+
+body.owner-dashboard-page .owner-tab-btn:hover {
+    transform: translateY(-1px);
+    background: #ECFDF5;
+    border-color: rgba(16, 185, 129, 0.45);
+    color: var(--od-forest-850);
+}
+
+body.owner-dashboard-page .owner-tab-btn.active {
+    background: linear-gradient(135deg, #063B2E 0%, #047857 100%);
+    border-color: #059669;
+    color: #FFFFFF;
+    box-shadow: 0 6px 16px rgba(6, 59, 46, 0.26), 0 0 14px rgba(16, 185, 129, 0.22);
+}
+
+body.owner-dashboard-page .owner-tab-badge {
+    min-width: 22px;
+    height: 22px;
+    padding: 0 7px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 800;
+    background: #E7EFE9;
+    color: var(--od-forest-850);
+}
+
+body.owner-dashboard-page .owner-tab-btn.active .owner-tab-badge {
+    background: rgba(255, 255, 255, 0.22);
+    color: #FEF08A;
+}
+
+/* ==========================================================================
+   7. Redesigned Owner Machinery Fleet Cards (Consistent with Nearby Cards)
+   ========================================================================== */
+body.owner-dashboard-page .owner-machinery-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr));
+    gap: 22px;
+}
+
+body.owner-dashboard-page .owner-machinery-card {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    background: #FFFFFF;
+    border: 1.5px solid rgba(16, 185, 129, 0.2);
+    border-radius: 20px;
+    box-shadow: 0 8px 24px rgba(6, 40, 23, 0.06);
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.3, 1), border-color 0.28s ease, box-shadow 0.32s ease;
+    animation: ownerCardReveal 0.42s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+.owner-machinery-card:nth-child(2) { animation-delay: 0.04s; }
+.owner-machinery-card:nth-child(3) { animation-delay: 0.08s; }
+.owner-machinery-card:nth-child(4) { animation-delay: 0.12s; }
+.owner-machinery-card:nth-child(n+5) { animation-delay: 0.16s; }
+
+body.owner-dashboard-page .owner-machinery-card:hover {
+    transform: translateY(-7px);
+    border-color: rgba(16, 185, 129, 0.65);
+    box-shadow: 0 20px 42px rgba(6, 78, 59, 0.15), 0 0 26px rgba(16, 185, 129, 0.24);
+}
+
+/* Studio Dark-Green Media Wrap with Contain Fit & Hover Zoom */
+body.owner-dashboard-page .owner-machinery-card .owner-listing-photo-wrap {
+    position: relative;
+    width: 100%;
+    height: 210px;
+    aspect-ratio: auto;
+    margin: 0;
+    overflow: hidden;
+    border-radius: 0;
+    background: radial-gradient(circle at center, #0B3524 0%, #031D13 100%);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-bottom: 1px solid rgba(16, 185, 129, 0.16);
+}
+
+body.owner-dashboard-page .owner-machinery-card .owner-listing-photo-wrap::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(120deg, transparent 28%, rgba(255, 255, 255, 0.15) 50%, transparent 72%);
+    transform: translateX(-115%);
+    transition: transform 0.65s ease;
+    pointer-events: none;
+}
+
+body.owner-dashboard-page .owner-machinery-card:hover .owner-listing-photo-wrap::after {
+    transform: translateX(115%);
+}
+
+body.owner-dashboard-page .owner-machinery-card .owner-listing-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+body.owner-dashboard-page .owner-machinery-card:hover .owner-listing-photo,
+body.owner-dashboard-page .owner-machinery-card:hover .owner-listing-photo-placeholder {
+    transform: scale(1.06);
+}
+
+.owner-card-media-overlay {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    pointer-events: none;
+    z-index: 2;
+}
+
+body.owner-dashboard-page .owner-machinery-card .owner-listing-photo-placeholder {
+    padding: 36px 16px 16px;
+}
+
+.owner-card-type-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    background: rgba(6, 40, 23, 0.88);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    color: #FFFFFF;
+    font-size: 0.72rem;
+    font-weight: 700;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.22);
+}
+
+body.owner-dashboard-page .owner-machinery-card-content {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    gap: 11px;
+    padding: 18px 18px 16px;
+}
+
+.owner-card-header-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+body.owner-dashboard-page .owner-machinery-card-title {
+    margin: 0;
+    color: var(--od-forest-850);
+    font-family: var(--font-heading, 'Outfit', 'Inter', sans-serif);
+    font-size: 1.18rem;
+    font-weight: 800;
+    line-height: 1.25;
+}
+
+.owner-card-brand-line {
+    margin: 2px 0 0;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: var(--od-ink-500);
+}
+
+.owner-card-price-tag {
+    flex-shrink: 0;
+    display: inline-flex;
+    align-items: baseline;
+    gap: 3px;
+    padding: 6px 12px;
+    border-radius: 12px;
+    background: var(--od-emerald-50);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    color: var(--od-emerald-700);
+    font-family: var(--font-heading, 'Outfit', 'Inter', sans-serif);
+    font-weight: 800;
+    font-size: 1.08rem;
+    white-space: nowrap;
+}
+
+.owner-card-price-tag small {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: var(--od-emerald-600);
+}
+
+.owner-card-meta-stack {
+    display: grid;
+    gap: 6px;
+    font-size: 0.84rem;
+    color: var(--od-ink-600);
+}
+
+.owner-card-location-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-weight: 600;
+    color: var(--od-ink-700);
+}
+
+.owner-card-inline-icon {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+    fill: none;
+    stroke: var(--od-emerald-600);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.owner-card-specs-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.owner-spec-chip {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 9px;
+    border-radius: 8px;
+    background: #F4F8F5;
+    border: 1px solid #DFECE3;
+    color: var(--od-ink-700);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: capitalize;
+}
+
+body.owner-dashboard-page .owner-card-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+}
+
+body.owner-dashboard-page .owner-machinery-booking-schedule {
+    background: #ECFDF5;
+    border: 1px solid #A7F3D0;
+    border-left: 3.5px solid #059669;
+    border-radius: 10px;
+    padding: 8px 11px;
+    color: #064E3B;
+    font-size: 0.8rem;
+    line-height: 1.45;
+}
+
+body.owner-dashboard-page .owner-machinery-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid #EEF4F0;
+}
+
+body.owner-dashboard-page .owner-machinery-card-actions .btn {
+    flex: 1 1 auto;
+    min-height: 38px;
+    border-radius: 10px;
+    font-size: 0.8rem;
+    font-weight: 700;
+    transition: transform 0.18s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+body.owner-dashboard-page .owner-machinery-card-actions .btn:hover {
+    transform: translateY(-1px);
+}
+
+.owner-empty-state {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 42px 24px;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F7FBF8 100%);
+    border: 1.5px dashed rgba(16, 185, 129, 0.35);
+    text-align: center;
+}
+
+.owner-empty-icon {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    display: grid;
+    place-items: center;
+    background: var(--od-emerald-50);
+    border: 1px solid #A7F3D0;
+    color: var(--od-emerald-600);
+}
+
+.owner-empty-icon svg {
+    width: 26px;
+    height: 26px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.owner-empty-state p {
+    margin: 0;
+    max-width: 500px;
+    color: var(--od-ink-600);
+    font-size: 0.92rem;
+    line-height: 1.55;
+}
+
+/* ==========================================================================
+   8. Booking Request Cards & Badges
+   ========================================================================== */
+body.owner-dashboard-page .owner-booking-card {
+    border: 1.5px solid rgba(16, 185, 129, 0.22);
+    border-radius: 20px;
+    background: linear-gradient(180deg, #FFFFFF 0%, #FAFDFB 100%);
+    box-shadow: 0 8px 24px rgba(6, 40, 23, 0.06);
+    animation: ownerCardReveal 0.44s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+    transition: transform 0.32s cubic-bezier(0.22, 1, 0.3, 1), border-color 0.28s ease, box-shadow 0.32s ease;
+}
+
+.owner-booking-card:nth-child(2) { animation-delay: 0.04s; }
+.owner-booking-card:nth-child(3) { animation-delay: 0.08s; }
+.owner-booking-card:nth-child(4) { animation-delay: 0.12s; }
+.owner-booking-card:nth-child(5) { animation-delay: 0.16s; }
+.owner-booking-card:nth-child(n+6) { animation-delay: 0.2s; }
+
+body.owner-dashboard-page .owner-booking-card .owner-booking-card-media::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(120deg, transparent 28%, rgba(255, 255, 255, 0.16) 50%, transparent 72%);
+    transform: translateX(-115%);
+    transition: transform 0.65s ease;
+    pointer-events: none;
+}
+
+body.owner-dashboard-page .owner-booking-card:hover .owner-booking-card-media::after {
+    transform: translateX(115%);
+}
+
+body.owner-dashboard-page .owner-booking-card:hover {
+    transform: translateY(-6px);
+    border-color: rgba(16, 185, 129, 0.62);
+    box-shadow: 0 20px 42px rgba(6, 78, 59, 0.15), 0 0 26px rgba(16, 185, 129, 0.24);
+}
+
+body.owner-dashboard-page .owner-booking-card:hover .owner-booking-card-img {
+    transform: scale(1.06);
+}
+
+body.owner-dashboard-page .owner-booking-actions {
+    margin-top: auto;
+    padding-top: 12px;
+    border-top: 1px solid #EEF4F0;
+    gap: 8px;
+}
+
+body.owner-dashboard-page .owner-booking-actions .btn {
+    flex: 1 1 calc(50% - 4px);
+    min-height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border-radius: 10px;
+    transition: transform 0.18s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+body.owner-dashboard-page .owner-booking-actions .btn:hover {
+    transform: translateY(-1.5px);
+}
+
+body.owner-dashboard-page .owner-pending-badge {
+    padding: 5px 13px;
+    height: auto;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #FEFCE8 0%, #FEF08A 100%);
+    border: 1px solid rgba(234, 179, 8, 0.45);
+    color: #854D0E;
+    font-size: 0.78rem;
+    font-weight: 800;
+}
+
+/* ==========================================================================
+   9. Recent Messages Cards (Modern Chat Preview Cards)
+   ========================================================================== */
+body.owner-dashboard-page .owner-messages-list {
+    display: grid;
+    gap: 12px;
+}
+
+body.owner-dashboard-page .owner-message-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 18px;
+    border-radius: 16px;
+    border: 1.5px solid rgba(16, 185, 129, 0.18);
+    background: linear-gradient(180deg, #FFFFFF 0%, #FAFDFB 100%);
+    box-shadow: var(--od-shadow-sm);
+    transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+    animation: ownerCardReveal 0.4s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+body.owner-dashboard-page .owner-message-card:hover {
+    transform: translateY(-3px);
+    border-color: var(--od-emerald-500);
+    box-shadow: 0 12px 26px rgba(6, 78, 59, 0.1), 0 0 16px rgba(16, 185, 129, 0.14);
+}
+
+.owner-message-main {
+    display: flex;
+    align-items: flex-start;
+    gap: 14px;
+    min-width: 0;
+    flex: 1 1 auto;
+}
+
+.owner-message-avatar {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, #063B2E 0%, #059669 100%);
+    color: #FFFFFF;
+    font-family: var(--font-heading, 'Outfit', 'Inter', sans-serif);
+    font-weight: 800;
+    font-size: 1.05rem;
+    border: 2px solid #A7F3D0;
+    box-shadow: 0 4px 12px rgba(5, 150, 105, 0.22);
+}
+
+.owner-message-top-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+body.owner-dashboard-page .owner-message-machinery {
+    display: inline-flex;
+    align-items: center;
+    margin: 0;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: var(--od-emerald-50);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    color: #065F46;
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+
+body.owner-dashboard-page .owner-message-unread {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #059669 0%, #10B981 100%);
+    color: #FFFFFF;
+    font-size: 0.72rem;
+    font-weight: 800;
+    box-shadow: 0 3px 10px rgba(16, 185, 129, 0.28);
+}
+
+.owner-open-chat-btn {
+    border-radius: 999px !important;
+    border-color: rgba(5, 150, 105, 0.45) !important;
+    color: #065F46 !important;
+    font-weight: 700 !important;
+}
+
+.owner-open-chat-btn:hover {
+    background: #ECFDF5 !important;
+    border-color: #059669 !important;
+}
+
+/* ==========================================================================
+   10. Owner Profile Account Banner
+   ========================================================================== */
+body.owner-dashboard-page .owner-profile-panel {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    background:
+        radial-gradient(circle at 96% 20%, rgba(16, 185, 129, 0.1) 0%, transparent 40%),
+        #FFFFFF;
+}
+
+.owner-profile-card-left {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    min-width: 0;
+}
+
+.owner-profile-avatar-badge {
+    width: 60px;
+    height: 60px;
+    border-radius: 18px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    background: linear-gradient(135deg, #063B2E 0%, #059669 100%);
+    color: #FDE047;
+    font-family: var(--font-heading, 'Outfit', 'Inter', sans-serif);
+    font-size: 1.45rem;
+    font-weight: 800;
+    box-shadow: 0 10px 22px rgba(6, 59, 46, 0.2);
+    border: 2px solid rgba(52, 211, 153, 0.4);
+}
+
+.owner-profile-cta {
+    flex-shrink: 0;
+    padding: 11px 20px;
+    border-radius: 999px;
+    border: 1.5px solid #059669;
+    background: #ECFDF5;
+    color: #065F46;
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.owner-profile-cta:hover {
+    background: #059669;
+    color: #FFFFFF;
+    transform: translateY(-2px);
+    box-shadow: 0 8px 18px rgba(5, 150, 105, 0.28);
+}
+
+/* ==========================================================================
+   11. Modals Polish (Stat Dialog, Renew Dialog, Booking Modal)
+   ========================================================================== */
+body.owner-dashboard-page .owner-stat-dialog,
+body.owner-dashboard-page .renew-listing-dialog,
+body.owner-dashboard-page .owner-booking-details-dialog {
+    border: 1.5px solid rgba(52, 211, 153, 0.42);
+    border-radius: 22px;
+    box-shadow: 0 28px 70px rgba(3, 25, 15, 0.34), 0 0 36px rgba(16, 185, 129, 0.16);
+}
+
+body.owner-dashboard-page .owner-stat-dialog[open],
+body.owner-dashboard-page .renew-listing-dialog[open],
+body.owner-dashboard-page .owner-booking-details-dialog[open] {
+    animation: ownerDialogIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+body.owner-dashboard-page .owner-stat-dialog.is-closing,
+body.owner-dashboard-page .renew-listing-dialog.is-closing,
+body.owner-dashboard-page .owner-booking-details-dialog.is-closing {
+    animation: ownerDialogOut 0.19s ease forwards;
+}
+
+@keyframes ownerDialogIn {
+    from {
+        opacity: 0;
+        transform: translateY(12px) scale(0.97);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+@keyframes ownerDialogOut {
+    from {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+    to {
+        opacity: 0;
+        transform: translateY(8px) scale(0.97);
+    }
+}
+
+body.owner-dashboard-page .owner-stat-dialog::backdrop,
+body.owner-dashboard-page .renew-listing-dialog::backdrop,
+body.owner-dashboard-page .owner-booking-details-dialog::backdrop {
+    background: rgba(3, 21, 12, 0.72);
+    backdrop-filter: blur(7px);
+    -webkit-backdrop-filter: blur(7px);
+    transition: opacity 0.2s ease;
+}
+
+body.owner-dashboard-page .owner-stat-dialog.is-closing::backdrop,
+body.owner-dashboard-page .renew-listing-dialog.is-closing::backdrop,
+body.owner-dashboard-page .owner-booking-details-dialog.is-closing::backdrop {
+    opacity: 0;
+}
+
+body.owner-dashboard-page .owner-stat-dialog-header,
+body.owner-dashboard-page .owner-booking-modal-header {
+    background: linear-gradient(135deg, #041D11 0%, #063B2E 100%);
+    color: #FFFFFF;
+    padding: 22px 26px;
+    border-bottom: 1px solid rgba(52, 211, 153, 0.26);
+}
+
+body.owner-dashboard-page .owner-stat-dialog-header .owner-eyebrow {
+    color: #FDE68A;
+}
+
+body.owner-dashboard-page .renew-dialog-card {
+    position: relative;
+}
+
+body.owner-dashboard-page .owner-stat-dialog-header h2,
+body.owner-dashboard-page .owner-booking-modal-title {
+    color: #FFFFFF;
+}
+
+body.owner-dashboard-page .owner-booking-modal-subtitle {
+    color: rgba(236, 253, 245, 0.78);
+}
+
+body.owner-dashboard-page .owner-booking-modal-header .owner-booking-modal-cat {
+    background: rgba(16, 185, 129, 0.22);
+    border: 1px solid rgba(52, 211, 153, 0.4);
+    color: #A7F3D0;
+}
+
+body.owner-dashboard-page .owner-dialog-close,
+body.owner-dashboard-page .owner-booking-modal-card .dialog-close,
+body.owner-dashboard-page .renew-dialog-card .dialog-close {
+    width: 36px;
+    height: 36px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
+    cursor: pointer;
+    font-size: 1.35rem;
+    line-height: 1;
+    transition: transform 0.2s ease, background-color 0.2s ease;
+}
+
+body.owner-dashboard-page .owner-booking-modal-card .dialog-close,
+body.owner-dashboard-page .renew-dialog-card .dialog-close {
+    position: absolute;
+    top: 18px;
+    right: 18px;
+    z-index: 5;
+}
+
+body.owner-dashboard-page .renew-dialog-card .dialog-close {
+    border-color: #CBD5E1;
+    background: #F8FAFC;
+    color: #063B2E;
+}
+
+body.owner-dashboard-page .owner-dialog-close:hover,
+body.owner-dashboard-page .owner-booking-modal-card .dialog-close:hover {
+    background: rgba(255, 255, 255, 0.24);
+    transform: rotate(90deg);
+}
+
+body.owner-dashboard-page .renew-dialog-card .dialog-close:hover {
+    background: #ECFDF5;
+    border-color: #059669;
+    transform: rotate(90deg);
+}
+
+body.owner-dashboard-page .owner-booking-modal-card {
+    padding: 0;
+}
+
+body.owner-dashboard-page .owner-booking-modal-body {
+    padding: 22px 26px 8px;
+}
+
+body.owner-dashboard-page .owner-booking-modal-actions {
+    padding: 16px 26px 24px;
+    background: #F9FCFA;
+}
+
+/* ==========================================================================
+   12. Unified Dark Forest Footer
+   ========================================================================== */
+.owner-footer {
+    margin-top: auto;
+    background: linear-gradient(180deg, #041D11 0%, #02120B 100%);
+    color: #FFFFFF;
+    padding: 28px 20px;
+    border-top: 1px solid rgba(52, 211, 153, 0.24);
+}
+
+.owner-footer-inner {
+    width: min(1280px, calc(100% - 32px));
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 16px;
+}
+
+.owner-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 18px;
+}
+
+.owner-footer-links a {
+    color: #A7F3D0;
+    font-size: 0.86rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.18s ease;
+}
+
+.owner-footer-links a:hover {
+    color: #FACC15;
+}
+
+.owner-footer-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    color: rgba(236, 253, 245, 0.72);
+    font-size: 0.82rem;
+}
+
+.owner-footer-pill {
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: rgba(16, 185, 129, 0.16);
+    border: 1px solid rgba(52, 211, 153, 0.32);
+    color: #FDE68A;
+    font-size: 0.76rem;
+    font-weight: 700;
+}
+
+@keyframes ownerCardReveal {
+    from {
+        opacity: 0;
+        transform: translateY(14px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+/* ==========================================================================
+   13. Responsive Breakpoints & Reduced Motion
+   ========================================================================== */
+@media (max-width: 1120px) {
+    body.owner-dashboard-page .owner-header {
+        flex-wrap: wrap;
+        padding: 12px 20px;
+    }
+
+    body.owner-dashboard-page .owner-header .nav-links {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+}
+
+@media (max-width: 960px) {
+    .owner-dashboard-hero {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .owner-hero-status-card {
+        max-width: none;
+    }
+
+    .owner-summary-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 760px) {
+    body.owner-dashboard-page .owner-header {
+        position: sticky;
+        padding: 10px 16px;
+    }
+
+    body.owner-dashboard-page .owner-header .mobile-toggle {
+        display: grid;
+    }
+
+    body.owner-dashboard-page .owner-header nav {
+        display: none;
+        width: 100%;
+    }
+
+    body.owner-dashboard-page .owner-header nav.show {
+        display: block;
+    }
+
+    body.owner-dashboard-page .owner-header .nav-links {
+        display: grid;
+        gap: 6px;
+        padding: 12px 0 4px;
+    }
+
+    body.owner-dashboard-page .owner-header .nav-links > a:not(.btn),
+    body.owner-dashboard-page .owner-add-nav-button,
+    body.owner-dashboard-page .owner-header .nav-links > a.btn-outline {
+        width: 100%;
+        justify-content: flex-start;
+        margin-left: 0;
+    }
+
+    body.owner-dashboard-page .owner-section-heading {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .owner-location-meta-pill {
+        text-align: left;
+    }
+
+    body.owner-dashboard-page .owner-profile-panel {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .owner-footer-inner {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}
+
+@media (max-width: 520px) {
+    .owner-summary-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .owner-hero-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .owner-hero-primary-btn,
+    .owner-hero-secondary-btn {
+        justify-content: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    body.owner-dashboard-page .owner-header::after,
+    body.owner-dashboard-page .lang-selector-wrap.is-open .lang-dropdown-menu,
+    .owner-dashboard-hero,
+    .owner-dashboard-hero::before,
+    .owner-dashboard-hero::after,
+    .owner-live-dot,
+    body.owner-dashboard-page .owner-location-panel,
+    body.owner-dashboard-page .owner-content-section,
+    body.owner-dashboard-page .owner-add-section,
+    body.owner-dashboard-page .owner-profile-panel,
+    .owner-machinery-grid.is-tab-switching,
+    body.owner-dashboard-page .owner-summary-card,
+    body.owner-dashboard-page .owner-machinery-card,
+    body.owner-dashboard-page .owner-booking-card,
+    body.owner-dashboard-page .owner-message-card,
+    body.owner-dashboard-page .owner-stat-dialog[open],
+    body.owner-dashboard-page .renew-listing-dialog[open],
+    body.owner-dashboard-page .owner-booking-details-dialog[open],
+    body.owner-dashboard-page .owner-stat-dialog.is-closing,
+    body.owner-dashboard-page .renew-listing-dialog.is-closing,
+    body.owner-dashboard-page .owner-booking-details-dialog.is-closing {
+        animation: none !important;
+    }
+
+    body.owner-dashboard-page .owner-summary-card:hover,
+    body.owner-dashboard-page .owner-machinery-card:hover,
+    body.owner-dashboard-page .owner-machinery-card:hover .owner-listing-photo,
+    body.owner-dashboard-page .owner-booking-card:hover,
+    body.owner-dashboard-page .owner-booking-card:hover .owner-booking-card-img,
+    body.owner-dashboard-page .owner-message-card:hover,
+    body.owner-dashboard-page .owner-booking-actions .btn:hover,
+    .owner-hero-primary-btn:hover,
+    .owner-hero-secondary-btn:hover,
+    .owner-section-cta-btn:hover,
+    .owner-messenger-cta-btn:hover {
+        transform: none !important;
+        transition: none !important;
+    }
+}

@@ -37,7 +37,7 @@ export default function Navbar({
   const userInitial = currentUser?.name ? currentUser.name.trim().charAt(0).toUpperCase() : null;
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-white/15 bg-gradient-to-b from-[#06291D]/95 via-[#093224]/88 to-[#0B3929]/80 backdrop-blur-lg shadow-[0_6px_28px_rgba(3,20,12,0.35)]">
+    <header className="sticky top-0 z-50 w-full border-b border-[#F2C14E]/25 bg-[#103D30]/95 backdrop-blur-lg shadow-[0_6px_28px_rgba(11,44,34,0.3)]">
       <div className="mx-auto flex h-[68px] max-w-[1360px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         {/* Brand Logo: Dual Green Leaves + SmartFarm */}
         <a
@@ -100,7 +100,7 @@ export default function Navbar({
                   handleNavClick(item.id);
                 }}
                 className={`rounded-full px-4 py-1.5 text-sm font-semibold transition-all duration-200 ${isActive
-                    ? "bg-[#16A34A] text-white shadow-[0_3px_14px_rgba(22,163,74,0.48)] ring-1 ring-[#4ADE80]/50"
+                    ? "bg-[#087F5B] text-white shadow-[0_3px_14px_rgba(8,127,91,0.45)] ring-1 ring-[#F2C14E]/60"
                     : "text-white/90 hover:bg-white/10 hover:text-white"
                   }`}
               >

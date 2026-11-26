@@ -3,15 +3,28 @@
 @theme {
   --font-sans: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-display: "Outfit", "Inter", system-ui, sans-serif;
-  --color-forest-950: #041A0F;
-  --color-forest-900: #062817;
-  --color-forest-850: #0A331D;
-  --color-forest-800: #114324;
-  --color-forest-700: #17572E;
-  --color-brand-green: #16A34A;
-  --color-brand-mint: #4ADE80;
-  --color-brand-yellow: #FACC15;
-  --color-brand-gold: #EAB308;
+  --color-forest-950: #0B2C22;
+  --color-forest-900: #103D30;
+  --color-forest-850: #134638;
+  --color-forest-800: #165241;
+  --color-forest-700: #087F5B;
+  --color-brand-green: #087F5B;
+  --color-brand-mint: #34D399;
+  --color-brand-yellow: #F2C14E;
+  --color-brand-gold: #F2C14E;
+  --color-ivory-bg: #F6F8F5;
+  --color-charcoal-text: #24352F;
+}
+
+@keyframes amcSfShimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+.amc-sf-shimmer {
+  background: linear-gradient(100deg, #E8F0EC 22%, #F6FAF7 45%, #E4EDE8 68%);
+  background-size: 240% 100%;
+  animation: amcSfShimmer 1.5s ease-in-out infinite;
 }
 
 @layer base {

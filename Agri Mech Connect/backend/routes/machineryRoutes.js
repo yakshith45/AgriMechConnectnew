@@ -66,17 +66,219 @@ function categoryTypes(category) {
     return CATEGORY_TYPES[category] || [];
 }
 
-// Public non-PII catalog endpoint for SmartFarm landing explorer (respects 25 km Sullia perimeter and Privacy Guard)
+/**
+ * Validate and normalize shared machinery catalog filter query parameters.
+ */
+function parseMachinerySearchFilters(query = {}) {
+    const radius = Number(query.radius ?? 25);
+    if (!Number.isFinite(radius) || radius < 1 || radius > 25) {
+        return { error: "Choose a search radius between 1 and 25 km (e.g. 5, 10, 15, 20, or 25 km)." };
+    }
+
+    const category = query.category == null || query.category === "all"
+        ? null
+        : String(query.category).toLowerCase();
+    if (category && !CATEGORIES.includes(category)) {
+        return { error: "Choose a valid machinery category." };
+    }
+
+    const minPrice = parseOptionalPrice(query.minPrice, "Minimum price");
+    const maxPrice = parseOptionalPrice(query.maxPrice, "Maximum price");
+    if (minPrice.error || maxPrice.error) {
+        return { error: minPrice.error || maxPrice.error };
+    }
+    if (minPrice.value !== null && maxPrice.value !== null && minPrice.value > maxPrice.value) {
+        return { error: "Minimum price cannot exceed maximum price." };
+    }
+
+    const tankCapacity = query.tank_capacity_l == null || query.tank_capacity_l === ""
+        ? null
+        : String(query.tank_capacity_l);
+    if (tankCapacity !== null && (tankCapacity !== "25" || (category !== null && category !== "adike-sprayer"))) {
+        return { error: "The 25-litre capacity filter is available for Adike (Arecanut) Sprayers only." };
+    }
+
+    const horsepowerRange = query.horsepower_range == null || query.horsepower_range === ""
+        ? null
+        : String(query.horsepower_range);
+    if (horsepowerRange !== null && (!HORSEPOWER_RANGES[horsepowerRange] || (category !== null && category !== "tractor"))) {
+        return { error: "Choose a valid tractor horsepower range." };
+    }
+
+    const availabilityMode = query.availability_mode == null || query.availability_mode === ""
+        ? "any"
+        : String(query.availability_mode);
+    if (!["any", "no_restrictions"].includes(availabilityMode)) {
+        return { error: "Choose a valid machinery availability filter." };
+    }
+
+    const brand = query.brand ? String(query.brand).trim() : null;
+    const condition = query.condition ? String(query.condition).trim().toLowerCase() : null;
+
+    const bookingDate = query.booking_date || null;
+    const bookingEndDate = (bookingDate && query.booking_end_date)
+        ? query.booking_end_date
+        : bookingDate;
+    const startTime = query.start_time || null;
+    const endTime = query.end_time || null;
+
+    if (bookingDate && !isValidDate(bookingDate)) {
+        return { error: "Choose a valid future booking date." };
+    }
+    if (bookingEndDate && (!isValidDate(bookingEndDate) || bookingEndDate < bookingDate)) {
+        return { error: "Booking end date must be on or after booking start date." };
+    }
+    if (startTime || endTime) {
+        if (!bookingDate || !isValidTime(startTime) || !isValidTime(endTime) || endTime <= startTime) {
+            return { error: "Choose a valid future booking date and an end time later than the start time." };
+        }
+    }
+
+    return {
+        radius,
+        category,
+        matchingTypes: category ? categoryTypes(category) : null,
+        minPrice: minPrice.value,
+        maxPrice: maxPrice.value,
+        tankCapacity,
+        horsepowerRange,
+        horsepowerMin: horsepowerRange ? HORSEPOWER_RANGES[horsepowerRange][0] : null,
+        horsepowerMax: horsepowerRange ? HORSEPOWER_RANGES[horsepowerRange][1] : null,
+        availabilityMode,
+        brand,
+        condition,
+        bookingDate,
+        bookingEndDate,
+        startTime,
+        endTime
+    };
+}
+
+function buildCatalogQueryParams(latitude, longitude, filters) {
+    return [
+        latitude,
+        longitude,
+        filters.radius,
+        filters.category,
+        filters.matchingTypes,
+        filters.minPrice,
+        filters.maxPrice,
+        filters.bookingDate,
+        filters.startTime,
+        filters.endTime,
+        filters.tankCapacity,
+        filters.bookingDate,
+        filters.startTime,
+        filters.endTime,
+        filters.horsepowerRange,
+        filters.horsepowerMin,
+        filters.horsepowerMax,
+        APPROVED_CATEGORY_TYPES,
+        filters.availabilityMode === "no_restrictions",
+        STANDARD_7_CATEGORY_TYPES,
+        filters.brand,
+        filters.condition,
+        filters.bookingEndDate
+    ];
+}
+
+const SHARED_CATALOG_WHERE_SQL = `
+                  m.availability = TRUE
+                  AND COALESCE(m.admin_active, FALSE) = TRUE
+                  AND COALESCE(m.verification_status, 'pending_review') = 'approved'
+                  AND m.latitude IS NOT NULL
+                  AND m.longitude IS NOT NULL
+                  AND ($18::TEXT[] IS NULL OR LOWER(TRIM(m.type)) = ANY($18::TEXT[]) OR NOT (LOWER(TRIM(m.type)) = ANY($20::TEXT[])))
+                  AND ($12::DATE IS NULL OR m.availability_start_date IS NULL OR m.availability_start_date <= $12::DATE)
+                  AND ($23::DATE IS NULL OR m.availability_end_date IS NULL OR m.availability_end_date >= $23::DATE)
+                  AND (m.availability_end_date IS NULL OR m.availability_end_date >= CURRENT_DATE)
+                  AND ($13::TIME IS NULL OR m.availability_start_time IS NULL OR m.availability_start_time <= $13::TIME)
+                  AND ($14::TIME IS NULL OR m.availability_end_time IS NULL OR m.availability_end_time >= $14::TIME)
+                  AND (
+                    $19::BOOLEAN = FALSE OR (
+                        m.availability_start_date IS NULL AND m.availability_end_date IS NULL
+                        AND m.availability_start_time IS NULL AND m.availability_end_time IS NULL
+                    )
+                  )
+                  AND (
+                    $15::TEXT IS NULL OR
+                    CASE
+                        WHEN COALESCE(m.specifications->>'horsepower_hp', '') ~ '^\\s*[0-9]+([.][0-9]+)?\\s*$'
+                        THEN (m.specifications->>'horsepower_hp')::NUMERIC >= $16::NUMERIC
+                             AND ($17::NUMERIC IS NULL OR (m.specifications->>'horsepower_hp')::NUMERIC <= $17::NUMERIC)
+                        ELSE FALSE
+                    END
+                  )
+                  AND (
+                    $4::TEXT IS NULL OR
+                    ($4::TEXT = 'other' AND (
+                        LOWER(TRIM(m.type)) = ANY($5::TEXT[]) OR
+                        NOT (LOWER(TRIM(m.type)) = ANY($20::TEXT[]))
+                    )) OR
+                    ($4::TEXT != 'other' AND LOWER(TRIM(m.type)) = ANY($5::TEXT[]))
+                  )
+                  AND ($21::TEXT IS NULL OR LOWER(TRIM(COALESCE(m.brand, ''))) ILIKE '%' || LOWER(TRIM($21)) || '%')
+                  AND ($22::TEXT IS NULL OR LOWER(TRIM(COALESCE(m.specifications->>'condition', ''))) ILIKE '%' || LOWER(TRIM($22)) || '%')
+                  AND ($6::NUMERIC IS NULL OR m.price >= $6)
+                  AND ($7::NUMERIC IS NULL OR m.price <= $7)
+                  AND (
+                    $8::DATE IS NULL OR NOT EXISTS (
+                        SELECT 1
+                        FROM bookings b
+                        WHERE b.machinery_id = m.id
+                          AND b.booking_date <= $23::DATE
+                          AND COALESCE(b.booking_end_date, b.booking_date) >= $8::DATE
+                          AND b.status = 'accepted'
+                          AND ($9::TIME IS NULL OR $10::TIME IS NULL OR (b.start_time < $10::TIME AND b.end_time > $9::TIME))
+                    )
+                  )
+                  AND (
+                    $11::TEXT IS NULL OR LOWER(TRIM(COALESCE(
+                        m.specifications->>'tank_capacity_l', ''
+                    ))) IN (
+                        $11::TEXT, $11::TEXT || ' l', $11::TEXT || ' litre',
+                        $11::TEXT || ' litres', $11::TEXT || ' liter',
+                        $11::TEXT || ' liters'
+                    )
+                  )`;
+
+const OWNER_COMPLETED_RENTALS_SQL = `(
+                        SELECT COUNT(*)::INT
+                        FROM bookings b
+                        JOIN machinery bm ON bm.id = b.machinery_id
+                        WHERE bm.owner_id = m.owner_id
+                          AND b.status IN ('accepted', 'completed')
+                    ) AS completed_rentals_count`;
+
+function enrichCatalogListings(rows, extra = {}) {
+    return rows
+        .map(row => {
+            const availabilityInfo = calculateListingAvailability(row, row.accepted_bookings || []);
+            return {
+                ...row,
+                ...availabilityInfo,
+                ...extra
+            };
+        })
+        .filter(item => item.status === "active");
+}
+
+// Public non-PII catalog endpoint for public machinery browsing (respects 25 km Sullia perimeter and Privacy Guard)
 router.get("/public", async (req, res) => {
     try {
+        const filters = parseMachinerySearchFilters(req.query);
+        if (filters.error) {
+            return res.status(400).json({ message: filters.error });
+        }
+
         const requestedLat = Number(req.query.lat);
         const requestedLng = Number(req.query.lng);
-        const centerLat = Number.isFinite(requestedLat) ? requestedLat : SULLIA_CENTER.latitude;
-        const centerLng = Number.isFinite(requestedLng) ? requestedLng : SULLIA_CENTER.longitude;
-        const requestedRadius = Number(req.query.radius ?? LOCATION_RADIUS_KM);
-        const radius = Number.isFinite(requestedRadius)
-            ? Math.min(Math.max(requestedRadius, 1), LOCATION_RADIUS_KM)
-            : LOCATION_RADIUS_KM;
+        const hasValidSulliaOrigin =
+            Number.isFinite(requestedLat) &&
+            Number.isFinite(requestedLng) &&
+            isWithinLocationRadius(requestedLat, requestedLng);
+        const centerLat = hasValidSulliaOrigin ? requestedLat : SULLIA_CENTER.latitude;
+        const centerLng = hasValidSulliaOrigin ? requestedLng : SULLIA_CENTER.longitude;
 
         const result = await pool.query(
             `WITH nearby_public AS (
@@ -91,6 +293,7 @@ router.get("/public", async (req, res) => {
                     m.availability_end_time::TEXT AS availability_end_time,
                     m.created_at,
                     u.name AS owner_name,
+                    ${OWNER_COMPLETED_RENTALS_SQL},
                     (
                         SELECT COUNT(*)::INT
                         FROM bookings b
@@ -118,48 +321,95 @@ router.get("/public", async (req, res) => {
                     ) AS distance_km
                 FROM machinery m
                 JOIN users u ON u.id = m.owner_id
-                WHERE m.availability = TRUE
-                  AND COALESCE(m.admin_active, FALSE) = TRUE
-                  AND COALESCE(m.verification_status, 'pending_review') = 'approved'
-                  AND COALESCE(u.is_suspended, FALSE) = FALSE
-                  AND m.latitude IS NOT NULL
-                  AND m.longitude IS NOT NULL
-                  AND (m.availability_end_date IS NULL OR m.availability_end_date >= CURRENT_DATE)
+                WHERE COALESCE(u.is_suspended, FALSE) = FALSE
+                  AND ${SHARED_CATALOG_WHERE_SQL}
             )
             SELECT *
             FROM nearby_public
             WHERE distance_km <= $3
             ORDER BY distance_km ASC, created_at DESC
-            LIMIT 40`,
-            [centerLat, centerLng, radius]
+            LIMIT 60`,
+            buildCatalogQueryParams(centerLat, centerLng, filters)
         );
 
-        const listings = result.rows
-            .map(row => {
-                const availabilityInfo = calculateListingAvailability(row, row.accepted_bookings || []);
-                return {
-                    ...row,
-                    ...availabilityInfo,
-                    verified_owner: true
-                };
-            })
-            .filter(item => item.status === "active");
-
-        res.json(listings);
+        res.json(enrichCatalogListings(result.rows, { verified_owner: true }));
     } catch (error) {
         console.error("Public machinery catalog error:", error.message);
         res.status(500).json({ message: "Failed to load machinery catalog" });
     }
 });
 
+// Public single-listing non-PII details endpoint
+router.get("/public/:id", async (req, res) => {
+    try {
+        const machineryId = Number(req.params.id);
+        if (!Number.isInteger(machineryId) || machineryId <= 0) {
+            return res.status(400).json({ message: "Invalid machinery listing ID." });
+        }
+
+        const result = await pool.query(
+            `SELECT
+                m.id, m.owner_id, m.name, m.type, m.brand, m.model,
+                m.description, m.price, m.price_unit, m.specifications,
+                m.location, m.latitude, m.longitude, m.image_url,
+                m.availability,
+                m.availability_start_date::TEXT AS availability_start_date,
+                m.availability_end_date::TEXT AS availability_end_date,
+                m.availability_start_time::TEXT AS availability_start_time,
+                m.availability_end_time::TEXT AS availability_end_time,
+                m.created_at,
+                u.name AS owner_name,
+                ${OWNER_COMPLETED_RENTALS_SQL},
+                (
+                    SELECT COUNT(*)::INT
+                    FROM bookings b
+                    WHERE b.machinery_id = m.id
+                      AND b.status IN ('accepted', 'completed')
+                ) AS completed_rentals_count,
+                (
+                    SELECT COALESCE(json_agg(json_build_object(
+                        'booking_date', b.booking_date::TEXT,
+                        'booking_end_date', COALESCE(b.booking_end_date, b.booking_date)::TEXT,
+                        'start_time', b.start_time::TEXT,
+                        'end_time', b.end_time::TEXT
+                    )), '[]'::json)
+                    FROM bookings b
+                    WHERE b.machinery_id = m.id
+                      AND b.status = 'accepted'
+                      AND COALESCE(b.booking_end_date, b.booking_date) >= CURRENT_DATE
+                ) AS accepted_bookings,
+                (
+                    6371 * 2 * ASIN(SQRT(LEAST(1, GREATEST(0,
+                        POWER(SIN(RADIANS(m.latitude - $2) / 2), 2) +
+                        COS(RADIANS($2)) * COS(RADIANS(m.latitude)) *
+                        POWER(SIN(RADIANS(m.longitude - $3) / 2), 2)
+                    ))))
+                ) AS distance_km
+             FROM machinery m
+             JOIN users u ON u.id = m.owner_id
+             WHERE m.id = $1
+               AND m.availability = TRUE
+               AND COALESCE(m.admin_active, FALSE) = TRUE
+               AND COALESCE(m.verification_status, 'pending_review') = 'approved'
+               AND COALESCE(u.is_suspended, FALSE) = FALSE
+               AND (m.availability_end_date IS NULL OR m.availability_end_date >= CURRENT_DATE)`,
+            [machineryId, SULLIA_CENTER.latitude, SULLIA_CENTER.longitude]
+        );
+
+        const active = enrichCatalogListings(result.rows, { verified_owner: true });
+        if (!active.length) {
+            return res.status(404).json({ message: "Machinery listing not found or unavailable." });
+        }
+        res.json(active[0]);
+    } catch (error) {
+        console.error("Public machinery detail error:", error.message);
+        res.status(500).json({ message: "Failed to load machinery listing" });
+    }
+});
+
 // GET /api/machinery?radius=25&category=tractor&booking_date=YYYY-MM-DD&start_time=08:00&end_time=17:00
 router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
     try {
-        const radius = Number(req.query.radius ?? 25);
-        if (!Number.isFinite(radius) || radius < 1 || radius > 25) {
-            return res.status(400).json({ message: "Choose a search radius between 1 and 25 km (e.g. 5, 10, 15, 20, or 25 km)." });
-        }
-
         const accountResult = await pool.query(
             `SELECT selected_latitude, selected_longitude
              FROM users
@@ -181,74 +431,21 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
             });
         }
 
-        const category = req.query.category == null || req.query.category === "all"
-            ? null
-            : String(req.query.category).toLowerCase();
-        if (category && !CATEGORIES.includes(category)) {
-            return res.status(400).json({ message: "Choose a valid machinery category." });
+        const filters = parseMachinerySearchFilters(req.query);
+        if (filters.error) {
+            return res.status(400).json({ message: filters.error });
         }
-
-        const minPrice = parseOptionalPrice(req.query.minPrice, "Minimum price");
-        const maxPrice = parseOptionalPrice(req.query.maxPrice, "Maximum price");
-        if (minPrice.error || maxPrice.error) {
-            return res.status(400).json({ message: minPrice.error || maxPrice.error });
-        }
-        if (minPrice.value !== null && maxPrice.value !== null && minPrice.value > maxPrice.value) {
-            return res.status(400).json({ message: "Minimum price cannot exceed maximum price." });
-        }
-
-        const tankCapacity = req.query.tank_capacity_l == null || req.query.tank_capacity_l === ""
-            ? null
-            : String(req.query.tank_capacity_l);
-        if (tankCapacity !== null && (tankCapacity !== "25" || (category !== null && category !== "adike-sprayer"))) {
-            return res.status(400).json({
-                message: "The 25-litre capacity filter is available for Adike (Arecanut) Sprayers only."
-            });
-        }
-
-        const horsepowerRange = req.query.horsepower_range == null || req.query.horsepower_range === ""
-            ? null
-            : String(req.query.horsepower_range);
-        if (horsepowerRange !== null && (!HORSEPOWER_RANGES[horsepowerRange] || (category !== null && category !== "tractor"))) {
-            return res.status(400).json({ message: "Choose a valid tractor horsepower range." });
-        }
-
-        const availabilityMode = req.query.availability_mode == null || req.query.availability_mode === ""
-            ? "any"
-            : String(req.query.availability_mode);
-        if (!["any", "no_restrictions"].includes(availabilityMode)) {
-            return res.status(400).json({ message: "Choose a valid machinery availability filter." });
-        }
-
-        const brand = req.query.brand ? String(req.query.brand).trim() : null;
-        const condition = req.query.condition ? String(req.query.condition).trim().toLowerCase() : null;
-
-        const bookingDate = req.query.booking_date || null;
-        const bookingEndDate = (bookingDate && req.query.booking_end_date)
-            ? req.query.booking_end_date
-            : bookingDate;
-        const startTime = req.query.start_time || null;
-        const endTime = req.query.end_time || null;
-
-        if (bookingDate && !isValidDate(bookingDate)) {
-            return res.status(400).json({
-                message: "Choose a valid future booking date."
-            });
-        }
-        if (bookingEndDate && (!isValidDate(bookingEndDate) || bookingEndDate < bookingDate)) {
-            return res.status(400).json({
-                message: "Booking end date must be on or after booking start date."
-            });
-        }
-        if (startTime || endTime) {
-            if (!bookingDate || !isValidTime(startTime) || !isValidTime(endTime) || endTime <= startTime) {
-                return res.status(400).json({
-                    message: "Choose a valid future booking date and an end time later than the start time."
-                });
-            }
-        }
-
-        const matchingTypes = category ? categoryTypes(category) : null;
+        const {
+            radius,
+            category,
+            matchingTypes,
+            horsepowerRange,
+            availabilityMode,
+            bookingDate,
+            bookingEndDate,
+            startTime,
+            endTime
+        } = filters;
         let diagnosticResult = { rows: [] };
         let diagnosticListingsResult = { rows: [] };
         try {
@@ -366,6 +563,7 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                     m.availability, m.availability_start_date::TEXT AS availability_start_date, m.availability_end_date::TEXT AS availability_end_date,
                     m.availability_start_time::TEXT AS availability_start_time, m.availability_end_time::TEXT AS availability_end_time, m.created_at,
                     u.name AS owner_name,
+                    ${OWNER_COMPLETED_RENTALS_SQL},
                     (
                         SELECT COALESCE(json_agg(json_build_object(
                             'booking_date', b.booking_date::TEXT,
@@ -387,103 +585,16 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                     ) AS distance_km
                 FROM machinery m
                 JOIN users u ON u.id = m.owner_id
-                WHERE m.availability = TRUE
-                  AND COALESCE(m.admin_active, FALSE) = TRUE
-                  AND COALESCE(m.verification_status, 'pending_review') = 'approved'
-                  AND m.latitude IS NOT NULL
-                  AND m.longitude IS NOT NULL
-                  AND ($18::TEXT[] IS NULL OR LOWER(TRIM(m.type)) = ANY($18::TEXT[]) OR NOT (LOWER(TRIM(m.type)) = ANY($20::TEXT[])))
-                  AND ($12::DATE IS NULL OR m.availability_start_date IS NULL OR m.availability_start_date <= $12::DATE)
-                  AND ($23::DATE IS NULL OR m.availability_end_date IS NULL OR m.availability_end_date >= $23::DATE)
-                  AND (m.availability_end_date IS NULL OR m.availability_end_date >= CURRENT_DATE)
-                  AND ($13::TIME IS NULL OR m.availability_start_time IS NULL OR m.availability_start_time <= $13::TIME)
-                  AND ($14::TIME IS NULL OR m.availability_end_time IS NULL OR m.availability_end_time >= $14::TIME)
-                  AND (
-                    $19::BOOLEAN = FALSE OR (
-                        m.availability_start_date IS NULL AND m.availability_end_date IS NULL
-                        AND m.availability_start_time IS NULL AND m.availability_end_time IS NULL
-                    )
-                  )
-                  AND (
-                    $15::TEXT IS NULL OR
-                    CASE
-                        WHEN COALESCE(m.specifications->>'horsepower_hp', '') ~ '^\\s*[0-9]+([.][0-9]+)?\\s*$'
-                        THEN (m.specifications->>'horsepower_hp')::NUMERIC >= $16::NUMERIC
-                             AND ($17::NUMERIC IS NULL OR (m.specifications->>'horsepower_hp')::NUMERIC <= $17::NUMERIC)
-                        ELSE FALSE
-                    END
-                  )
-                  AND (
-                    $4::TEXT IS NULL OR
-                    ($4::TEXT = 'other' AND (
-                        LOWER(TRIM(m.type)) = ANY($5::TEXT[]) OR
-                        NOT (LOWER(TRIM(m.type)) = ANY($20::TEXT[]))
-                    )) OR
-                    ($4::TEXT != 'other' AND LOWER(TRIM(m.type)) = ANY($5::TEXT[]))
-                  )
-                  AND ($21::TEXT IS NULL OR LOWER(TRIM(COALESCE(m.brand, ''))) ILIKE '%' || LOWER(TRIM($21)) || '%')
-                  AND ($22::TEXT IS NULL OR LOWER(TRIM(COALESCE(m.specifications->>'condition', ''))) ILIKE '%' || LOWER(TRIM($22)) || '%')
-                  AND ($6::NUMERIC IS NULL OR m.price >= $6)
-                  AND ($7::NUMERIC IS NULL OR m.price <= $7)
-                  AND (
-                    $8::DATE IS NULL OR NOT EXISTS (
-                        SELECT 1
-                        FROM bookings b
-                        WHERE b.machinery_id = m.id
-                          AND b.booking_date <= $23::DATE
-                          AND COALESCE(b.booking_end_date, b.booking_date) >= $8::DATE
-                          AND b.status = 'accepted'
-                          AND ($9::TIME IS NULL OR $10::TIME IS NULL OR (b.start_time < $10::TIME AND b.end_time > $9::TIME))
-                    )
-                  )
-                  AND (
-                    $11::TEXT IS NULL OR LOWER(TRIM(COALESCE(
-                        m.specifications->>'tank_capacity_l', ''
-                    ))) IN (
-                        $11::TEXT, $11::TEXT || ' l', $11::TEXT || ' litre',
-                        $11::TEXT || ' litres', $11::TEXT || ' liter',
-                        $11::TEXT || ' liters'
-                    )
-                  )
+                WHERE ${SHARED_CATALOG_WHERE_SQL}
             )
             SELECT *
             FROM nearby
             WHERE distance_km <= $3
             ORDER BY distance_km ASC`,
-            [
-                latitude,
-                longitude,
-                radius,
-                category,
-                matchingTypes,
-                minPrice.value,
-                maxPrice.value,
-                bookingDate,
-                startTime,
-                endTime,
-                tankCapacity,
-                bookingDate,
-                startTime,
-                endTime,
-                horsepowerRange,
-                horsepowerRange ? HORSEPOWER_RANGES[horsepowerRange][0] : null,
-                horsepowerRange ? HORSEPOWER_RANGES[horsepowerRange][1] : null,
-                APPROVED_CATEGORY_TYPES,
-                availabilityMode === "no_restrictions",
-                STANDARD_7_CATEGORY_TYPES,
-                brand,
-                condition,
-                bookingEndDate
-            ]
+            buildCatalogQueryParams(latitude, longitude, filters)
         );
 
-        const enriched = result.rows.map(listing => {
-            const availabilityInfo = calculateListingAvailability(listing, listing.accepted_bookings || []);
-            return {
-                ...listing,
-                ...availabilityInfo
-            };
-        }).filter(listing => listing.status === "active");
+        const enriched = enrichCatalogListings(result.rows);
 
         console.info("Machinery search completed:", {
             farmerId: req.user.id,

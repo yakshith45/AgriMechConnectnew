@@ -11,12 +11,14 @@ import Footer from "./components/Footer";
 import MachineryDetailModal from "./components/MachineryDetailModal";
 import ListMachineryModal from "./components/ListMachineryModal";
 import AuthModal from "./components/AuthModal";
+import { Wifi, WifiOff } from "lucide-react";
 import { INITIAL_MACHINERY_CATALOG, normalizeApiListing } from "./data/machineryData";
 import {
   clearSession,
   fetchAuthenticatedMachinery,
   fetchPublicMachinery,
   getSavedSession,
+  subscribeNetworkEvents,
 } from "./services/api";
 
 const SECTION_IDS = ["home", "machinery", "services", "gps-navigation", "about", "contact"];
@@ -24,6 +26,11 @@ const SECTION_IDS = ["home", "machinery", "services", "gps-navigation", "about",
 export default function App() {
   const [listings, setListings] = useState(INITIAL_MACHINERY_CATALOG);
   const [isSyncingDb, setIsSyncingDb] = useState(false);
+  const [isOffline, setIsOffline] = useState(
+    typeof navigator !== "undefined" && navigator.onLine === false
+  );
+  const [isSlow, setIsSlow] = useState(false);
+  const [cachedSyncInfo, setCachedSyncInfo] = useState(null);
 
   const [activeSection, setActiveSection] = useState("home");
   const [searchQuery, setSearchQuery] = useState("");
@@ -63,9 +70,14 @@ export default function App() {
         const merged = [...normalizedDb, ...complementary];
         setListings(merged);
         setFocusedGpsMachine(merged[0]);
+        if (apiRows.__fromCache) {
+          setCachedSyncInfo({ cachedAt: apiRows.__cachedAt });
+        } else {
+          setCachedSyncInfo(null);
+        }
       }
     } catch {
-      // Backend public endpoint unavailable (e.g. legacy backend instance): keep curated fleet
+      // Backend public endpoint unavailable: keep loaded/curated fleet cleanly
     } finally {
       setIsSyncingDb(false);
     }
@@ -73,6 +85,25 @@ export default function App() {
 
   useEffect(() => {
     syncLiveListings();
+  }, [syncLiveListings]);
+
+  useEffect(() => {
+    const unsub = subscribeNetworkEvents((evt) => {
+      if (evt.type === "offline") setIsOffline(Boolean(evt.offline));
+      if (evt.type === "slow") setIsSlow(Boolean(evt.active));
+    });
+    const onOffline = () => setIsOffline(true);
+    const onOnline = () => {
+      setIsOffline(false);
+      syncLiveListings();
+    };
+    window.addEventListener("offline", onOffline);
+    window.addEventListener("online", onOnline);
+    return () => {
+      unsub();
+      window.removeEventListener("offline", onOffline);
+      window.removeEventListener("online", onOnline);
+    };
   }, [syncLiveListings]);
 
   // Active nav highlighting synchronized with viewport scroll position
@@ -152,7 +183,50 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#F4F8F4]">
+    <div className="min-h-screen flex flex-col bg-[#F6F8F5] text-[#24352F]">
+      {(isOffline || isSlow) && (
+        <div
+          role={isOffline ? "alert" : "status"}
+          aria-live={isOffline ? "assertive" : "polite"}
+          className={`fixed top-3 left-1/2 -translate-x-1/2 z-[10050] w-[min(620px,calc(100vw-24px))] rounded-2xl px-4 py-3 shadow-xl border flex items-center justify-between gap-3 ${
+            isOffline
+              ? "bg-[#103D30] text-white border-[#F2C14E]/80"
+              : "bg-white text-[#24352F] border-[#F2C14E]"
+          }`}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <span
+              className={`h-9 w-9 rounded-xl flex items-center justify-center shrink-0 ${
+                isOffline
+                  ? "bg-[#F2C14E]/20 text-[#F2C14E]"
+                  : "bg-[#FEF8E6] text-[#103D30]"
+              }`}
+            >
+              {isOffline ? <WifiOff className="h-4 w-4" /> : <Wifi className="h-4 w-4" />}
+            </span>
+            <div className="min-w-0">
+              <p className="text-sm font-bold leading-snug">
+                {isOffline
+                  ? "You're currently offline."
+                  : "Your connection is a little slow. Loading may take longer."}
+              </p>
+              {isOffline && (
+                <p className="text-xs opacity-85">
+                  Please check your internet connection and try again.
+                </p>
+              )}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => syncLiveListings()}
+            className="shrink-0 rounded-full bg-[#F2C14E] px-3.5 py-1.5 text-xs font-extrabold text-[#103D30] hover:bg-[#F7CE6B] cursor-pointer"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       <Navbar
         activeSection={activeSection}
         onNavigate={scrollToSection}
@@ -176,6 +250,8 @@ export default function App() {
         <MachineryExplorer
           listings={listings}
           isSyncingDb={isSyncingDb}
+          cachedSyncInfo={cachedSyncInfo}
+          onRetrySync={syncLiveListings}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           selectedCategory={selectedCategory}

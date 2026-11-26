@@ -464,7 +464,9 @@ export function normalizeApiListing(row) {
     ownerName: row.owner_name ? `${row.owner_name} (Verified)` : "Verified Sullia Owner",
     verifiedOwner: true,
     rating: row.completed_rentals_count > 0 ? 4.9 : 4.8,
-    rentalsCount: Number(row.completed_rentals_count) || 12,
+    rentalsCount: Number.isFinite(Number(row.completed_rentals_count))
+      ? Math.max(0, Math.trunc(Number(row.completed_rentals_count)))
+      : 0,
     operatingHours:
       row.availability_start_time && row.availability_end_time
         ? `${String(row.availability_start_time).slice(0, 5)} – ${String(row.availability_end_time).slice(0, 5)}`

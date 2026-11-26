@@ -455,4 +455,107 @@ test("Machinery and Booking Privacy Workflow Suite", async (t) => {
         });
         assert.equal(contactRes.status, 403, "Cancelled booking cannot access owner contact endpoint");
     });
+
+    await t.test("Scenario 14: Cancelling a previously accepted booking immediately revokes owner_phone access", async () => {
+        const res = await fetch(`${baseUrl}/api/bookings/${bookingId}/status`, {
+            method: "PUT",
+            headers: {
+                "Content-Type": "application/json",
+                Authorization: `Bearer ${farmerToken}`
+            },
+            body: JSON.stringify({ status: "cancelled" })
+        });
+        assert.equal(res.status, 200);
+        assert.equal((await res.json()).booking.status, "cancelled");
+
+        const listRes = await fetch(`${baseUrl}/api/bookings/farmer`, {
+            headers: { Authorization: `Bearer ${farmerToken}` }
+        });
+        const items = await listRes.json();
+        const revoked = items.find(b => b.id === bookingId);
+        assert.equal(revoked.owner_phone, null, "Cancelled booking must immediately revoke owner_phone");
+
+        const contactRes = await fetch(`${baseUrl}/api/bookings/${bookingId}/owner-contact`, {
+            headers: { Authorization: `Bearer ${farmerToken}` }
+        });
+        assert.equal(contactRes.status, 403, "Owner contact endpoint must deny access once booking is cancelled");
+    });
+
+    await t.test("Scenario 15: Authenticated GET /api/machinery omits owner phone and returns completed rentals metadata", async () => {
+        const res = await fetch(`${baseUrl}/api/machinery?radius=25`, {
+            headers: { Authorization: `Bearer ${farmerToken}` }
+        });
+        assert.equal(res.status, 200);
+        const list = await res.json();
+        assert.ok(list.length >= 1);
+        assert.equal(list[0].owner_name, "Owner Kumar");
+        assert.equal(list[0].owner_phone, undefined, "Authenticated machinery search must never expose owner_phone");
+        assert.equal(list[0].phone, undefined);
+    });
+
+    await t.test("Scenario 16: Two farmer accounts on same machine - only Farmer 1 with accepted booking sees contact; Farmer 2 with pending booking is denied", async () => {
+        const acceptedForFarmer1 = {
+            id: nextBookingId++,
+            farmer_id: 1,
+            machinery_id: 1,
+            booking_date: "2026-12-10",
+            start_time: "08:00",
+            end_time: "17:00",
+            rental_rate: 1500,
+            rental_unit: "day",
+            estimated_total: 1500,
+            status: "accepted",
+            created_at: new Date().toISOString()
+        };
+        const pendingForFarmer2 = {
+            id: nextBookingId++,
+            farmer_id: 3,
+            machinery_id: 1,
+            booking_date: "2026-12-12",
+            start_time: "08:00",
+            end_time: "17:00",
+            rental_rate: 1500,
+            rental_unit: "day",
+            estimated_total: 1500,
+            status: "pending",
+            created_at: new Date().toISOString()
+        };
+        bookings.set(acceptedForFarmer1.id, acceptedForFarmer1);
+        bookings.set(pendingForFarmer2.id, pendingForFarmer2);
+
+        // Farmer 1 (accepted) sees owner phone via authorized endpoint
+        const farmer1Contact = await fetch(`${baseUrl}/api/bookings/${acceptedForFarmer1.id}/owner-contact`, {
+            headers: { Authorization: `Bearer ${farmerToken}` }
+        });
+        assert.equal(farmer1Contact.status, 200);
+        assert.equal((await farmer1Contact.json()).owner_phone, "9123456789");
+
+        // Farmer 2 (pending on same machine #1) cannot see Farmer 1's accepted booking OR get phone on their pending booking
+        const farmer2Bookings = await fetch(`${baseUrl}/api/bookings/farmer`, {
+            headers: { Authorization: `Bearer ${otherFarmerToken}` }
+        });
+        assert.equal(farmer2Bookings.status, 200);
+        const farmer2Items = await farmer2Bookings.json();
+        assert.equal(farmer2Items.length, 1);
+        assert.equal(farmer2Items[0].id, pendingForFarmer2.id);
+        assert.equal(farmer2Items[0].owner_phone, null, "Pending booking for Farmer 2 must return owner_phone: null");
+
+        const farmer2OwnContact = await fetch(`${baseUrl}/api/bookings/${pendingForFarmer2.id}/owner-contact`, {
+            headers: { Authorization: `Bearer ${otherFarmerToken}` }
+        });
+        assert.equal(farmer2OwnContact.status, 403, "Farmer 2 pending booking must be rejected by /owner-contact");
+
+        const farmer2CrossContact = await fetch(`${baseUrl}/api/bookings/${acceptedForFarmer1.id}/owner-contact`, {
+            headers: { Authorization: `Bearer ${otherFarmerToken}` }
+        });
+        assert.equal(farmer2CrossContact.status, 403, "Farmer 2 must NEVER access Farmer 1's accepted booking contact");
+
+        const farmer2MachinerySearch = await fetch(`${baseUrl}/api/machinery?radius=25`, {
+            headers: { Authorization: `Bearer ${otherFarmerToken}` }
+        });
+        assert.equal(farmer2MachinerySearch.status, 200);
+        const searchList = await farmer2MachinerySearch.json();
+        assert.equal(searchList[0].owner_phone, undefined, "Listing API must never leak owner phone to Farmer 2");
+        assert.equal(searchList[0].phone, undefined);
+    });
 });

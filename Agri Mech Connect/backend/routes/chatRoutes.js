@@ -4,9 +4,60 @@ const { authenticateToken } = require("../middleware/authMiddleware");
 
 const router = express.Router();
 const MAX_MESSAGE_LENGTH = 2000;
+const ONLINE_STALE_MS = 90 * 1000;
+let presenceSchemaPromise = null;
+
+function ensurePresenceColumns() {
+    if (!presenceSchemaPromise) {
+        presenceSchemaPromise = pool.query(
+            `ALTER TABLE users
+                ADD COLUMN IF NOT EXISTS is_online BOOLEAN NOT NULL DEFAULT FALSE,
+                ADD COLUMN IF NOT EXISTS last_seen_at TIMESTAMPTZ,
+                ADD COLUMN IF NOT EXISTS chat_status TEXT NOT NULL DEFAULT 'auto';`
+        ).catch(error => {
+            presenceSchemaPromise = null;
+            throw error;
+        });
+    }
+    return presenceSchemaPromise;
+}
+
+function buildPresenceInfo(isOnlineFlag, lastSeenAt) {
+    const parsed = lastSeenAt ? new Date(lastSeenAt) : null;
+    const validDate = parsed && !Number.isNaN(parsed.getTime()) ? parsed : null;
+    const isOnline = Boolean(
+        isOnlineFlag &&
+        validDate &&
+        (Date.now() - validDate.getTime()) <= ONLINE_STALE_MS
+    );
+    return {
+        is_online: isOnline,
+        last_seen_at: validDate ? validDate.toISOString() : null
+    };
+}
 
 // All chat endpoints require a valid authenticated session
 router.use(authenticateToken);
+
+// Automatically ensure presence columns and touch active user's presence unless calling explicit /presence toggle
+router.use(async (req, res, next) => {
+    try {
+        await ensurePresenceColumns();
+        if (req.path !== "/presence") {
+            await pool.query(
+                `UPDATE users
+                 SET is_online = CASE WHEN COALESCE(chat_status, 'auto') = 'offline' THEN FALSE ELSE TRUE END,
+                     last_seen_at = NOW()
+                 WHERE id = $1`,
+                [req.user.id]
+            );
+        }
+        next();
+    } catch (error) {
+        console.error("Chat presence middleware error:", error.message);
+        next();
+    }
+});
 
 function parsePositiveInteger(value, paramName) {
     const parsed = Number(value);
@@ -15,6 +66,71 @@ function parsePositiveInteger(value, paramName) {
     }
     return { value: parsed };
 }
+
+// ---------------------------------------------------------------------------
+// GET /api/chat/presence & POST /api/chat/presence
+// Read or update authenticated user's Online/Offline status and last_seen_at
+// ---------------------------------------------------------------------------
+router.get("/presence", async (req, res) => {
+    try {
+        await ensurePresenceColumns();
+        const result = await pool.query(
+            "SELECT is_online, last_seen_at, COALESCE(chat_status, 'auto') AS chat_status FROM users WHERE id = $1",
+            [req.user.id]
+        );
+        const row = result.rows[0] || {};
+        res.json({
+            ...buildPresenceInfo(row.is_online, row.last_seen_at),
+            chat_status: row.chat_status || "auto"
+        });
+    } catch (error) {
+        console.error("Failed to fetch presence:", error.message);
+        res.status(500).json({ message: "Could not fetch presence status." });
+    }
+});
+
+router.post("/presence", async (req, res) => {
+    try {
+        await ensurePresenceColumns();
+        const rawStatus = typeof req.body?.status === "string"
+            ? req.body.status.trim().toLowerCase()
+            : null;
+        const wantsOffline = rawStatus === "offline" || req.body?.online === false;
+        const isManual = Boolean(req.body?.manual);
+
+        let updateResult;
+        if (wantsOffline) {
+            updateResult = await pool.query(
+                `UPDATE users
+                 SET is_online = FALSE,
+                     last_seen_at = NOW(),
+                     chat_status = CASE WHEN $2::BOOLEAN THEN 'offline' ELSE COALESCE(chat_status, 'auto') END
+                 WHERE id = $1
+                 RETURNING is_online, last_seen_at, COALESCE(chat_status, 'auto') AS chat_status`,
+                [req.user.id, isManual]
+            );
+        } else {
+            updateResult = await pool.query(
+                `UPDATE users
+                 SET is_online = CASE WHEN NOT $2::BOOLEAN AND COALESCE(chat_status, 'auto') = 'offline' THEN FALSE ELSE TRUE END,
+                     last_seen_at = NOW(),
+                     chat_status = CASE WHEN $2::BOOLEAN THEN 'auto' ELSE COALESCE(chat_status, 'auto') END
+                 WHERE id = $1
+                 RETURNING is_online, last_seen_at, COALESCE(chat_status, 'auto') AS chat_status`,
+                [req.user.id, isManual]
+            );
+        }
+
+        const row = updateResult.rows[0] || {};
+        res.json({
+            ...buildPresenceInfo(row.is_online, row.last_seen_at),
+            chat_status: row.chat_status || "auto"
+        });
+    } catch (error) {
+        console.error("Failed to update presence:", error.message);
+        res.status(500).json({ message: "Could not update presence status." });
+    }
+});
 
 // ---------------------------------------------------------------------------
 // GET /api/chat/unread-count
@@ -57,9 +173,13 @@ router.get("/conversations", async (req, res) => {
                 farmer.name AS farmer_name,
                 farmer.phone AS farmer_phone,
                 farmer.email AS farmer_email,
+                farmer.is_online AS farmer_is_online,
+                farmer.last_seen_at AS farmer_last_seen_at,
                 owner.name AS owner_name,
                 owner.phone AS owner_phone,
                 owner.email AS owner_email,
+                owner.is_online AS owner_is_online,
+                owner.last_seen_at AS owner_last_seen_at,
                 m.name AS machinery_name,
                 m.type AS machinery_type,
                 m.brand AS machinery_brand,
@@ -116,20 +236,25 @@ router.get("/conversations", async (req, res) => {
         const conversations = result.rows.map(row => {
             const isFarmer = String(row.farmer_id) === String(userId);
             const isAccepted = row.related_booking && row.related_booking.status === "accepted";
+            const otherPresence = isFarmer
+                ? buildPresenceInfo(row.owner_is_online, row.owner_last_seen_at)
+                : buildPresenceInfo(row.farmer_is_online, row.farmer_last_seen_at);
             const otherUser = isFarmer
                 ? {
                     id: row.owner_id,
                     name: row.owner_name,
                     role: "owner",
                     phone: isAccepted ? row.owner_phone : null,
-                    email: row.owner_email
+                    email: row.owner_email,
+                    ...otherPresence
                 }
                 : {
                     id: row.farmer_id,
                     name: row.farmer_name,
                     role: "farmer",
                     phone: row.farmer_phone,
-                    email: row.farmer_email
+                    email: row.farmer_email,
+                    ...otherPresence
                 };
 
             return {
@@ -158,7 +283,18 @@ router.get("/conversations", async (req, res) => {
             };
         });
 
-        res.json({ conversations });
+        const selfPresenceRes = await pool.query(
+            "SELECT is_online, last_seen_at, COALESCE(chat_status, 'auto') AS chat_status FROM users WHERE id = $1",
+            [userId]
+        );
+        const selfRow = selfPresenceRes.rows[0] || {};
+        res.json({
+            conversations,
+            self_presence: {
+                ...buildPresenceInfo(selfRow.is_online, selfRow.last_seen_at),
+                chat_status: selfRow.chat_status || "auto"
+            }
+        });
     } catch (error) {
         console.error("Failed to fetch conversations:", error.message);
         res.status(500).json({ message: "Could not fetch conversations." });
@@ -183,7 +319,8 @@ router.post("/conversations", async (req, res) => {
         const machineResult = await pool.query(
             `SELECT m.id, m.owner_id, m.name, m.type, m.brand, m.model,
                     m.price, m.price_unit, m.location, m.image_url,
-                    u.name AS owner_name, u.phone AS owner_phone, u.email AS owner_email
+                    u.name AS owner_name, u.phone AS owner_phone, u.email AS owner_email,
+                    u.is_online AS owner_is_online, u.last_seen_at AS owner_last_seen_at
              FROM machinery m
              JOIN users u ON u.id = m.owner_id
              WHERE m.id = $1`,
@@ -278,17 +415,19 @@ router.post("/conversations", async (req, res) => {
                 name: machine.owner_name,
                 role: "owner",
                 phone: isAccepted ? machine.owner_phone : null,
-                email: machine.owner_email
+                email: machine.owner_email,
+                ...buildPresenceInfo(machine.owner_is_online, machine.owner_last_seen_at)
             };
         } else {
-            const farmerRes = await pool.query("SELECT name, phone, email FROM users WHERE id = $1", [targetFarmerId]);
+            const farmerRes = await pool.query("SELECT name, phone, email, is_online, last_seen_at FROM users WHERE id = $1", [targetFarmerId]);
             const farmerRow = farmerRes.rows[0] || {};
             otherUser = {
                 id: targetFarmerId,
                 name: farmerRow.name || "Farmer",
                 role: "farmer",
                 phone: farmerRow.phone || null,
-                email: farmerRow.email || null
+                email: farmerRow.email || null,
+                ...buildPresenceInfo(farmerRow.is_online, farmerRow.last_seen_at)
             };
         }
 
@@ -345,7 +484,9 @@ router.get("/conversations/:id", async (req, res) => {
             `SELECT
                 c.id, c.farmer_id, c.owner_id, c.machinery_id, c.created_at, c.updated_at,
                 farmer.name AS farmer_name, farmer.phone AS farmer_phone, farmer.email AS farmer_email,
+                farmer.is_online AS farmer_is_online, farmer.last_seen_at AS farmer_last_seen_at,
                 owner.name AS owner_name, owner.phone AS owner_phone, owner.email AS owner_email,
+                owner.is_online AS owner_is_online, owner.last_seen_at AS owner_last_seen_at,
                 m.name AS machinery_name, m.type AS machinery_type, m.brand AS machinery_brand,
                 m.model AS machinery_model, m.price AS machinery_price, m.price_unit AS machinery_price_unit,
                 m.location AS machinery_location, m.image_url AS machinery_image_url,
@@ -395,20 +536,25 @@ router.get("/conversations/:id", async (req, res) => {
         }
 
         const isAccepted = row.related_booking && row.related_booking.status === "accepted";
+        const otherPresence = isFarmer
+            ? buildPresenceInfo(row.owner_is_online, row.owner_last_seen_at)
+            : buildPresenceInfo(row.farmer_is_online, row.farmer_last_seen_at);
         const otherUser = isFarmer
             ? {
                 id: row.owner_id,
                 name: row.owner_name,
                 role: "owner",
                 phone: isAccepted ? row.owner_phone : null,
-                email: row.owner_email
+                email: row.owner_email,
+                ...otherPresence
             }
             : {
                 id: row.farmer_id,
                 name: row.farmer_name,
                 role: "farmer",
                 phone: row.farmer_phone,
-                email: row.farmer_email
+                email: row.farmer_email,
+                ...otherPresence
             };
 
         res.json({
@@ -510,9 +656,17 @@ router.get("/conversations/:id/messages", async (req, res) => {
             [conversationId, userId]
         );
 
+        const otherParticipantId = String(conv.farmer_id) === String(userId) ? conv.owner_id : conv.farmer_id;
+        const presenceRes = await pool.query(
+            "SELECT is_online, last_seen_at FROM users WHERE id = $1",
+            [otherParticipantId]
+        );
+        const pRow = presenceRes.rows[0] || {};
+
         res.json({
             messages: messagesResult.rows,
-            marked_read_count: updateReadResult.rowCount
+            marked_read_count: updateReadResult.rowCount,
+            other_user_presence: buildPresenceInfo(pRow.is_online, pRow.last_seen_at)
         });
     } catch (error) {
         console.error("Failed to fetch messages:", error.message);

@@ -17,6 +17,8 @@ const RADIUS_STEPS = [5, 10, 15, 20, 25];
 export default function MachineryExplorer({
   listings,
   isSyncingDb,
+  cachedSyncInfo,
+  onRetrySync,
   searchQuery,
   onSearchChange,
   selectedCategory,
@@ -76,26 +78,40 @@ export default function MachineryExplorer({
   return (
     <section
       id="machinery"
-      className="bg-[#F4F8F4] py-16 sm:py-20 border-b border-emerald-950/10"
+      className="bg-[#F6F8F5] py-16 sm:py-20 border-b border-[#103D30]/10"
       aria-labelledby="explorer-heading"
     >
       <div className="mx-auto max-w-[1360px] px-4 sm:px-6 lg:px-8">
+        {cachedSyncInfo && (
+          <div className="mb-4 inline-flex flex-wrap items-center gap-2 rounded-full border border-[#F2C14E] bg-[#FEF8E6] px-4 py-1.5 text-xs font-bold text-[#103D30]">
+            <span>Showing saved offline snapshot · Live rates may update when online.</span>
+            {onRetrySync && (
+              <button
+                type="button"
+                onClick={onRetrySync}
+                className="rounded-full bg-[#103D30] px-2.5 py-0.5 text-[11px] font-bold text-[#F2C14E] cursor-pointer"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )}
         {/* Section Heading Row */}
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
-            <span className="inline-flex items-center gap-2 rounded-full bg-[#DCFCE7] px-3.5 py-1 text-xs font-extrabold tracking-wider text-[#14532D] uppercase">
-              <span className="h-2 w-2 rounded-full bg-[#16A34A]" />
+            <span className="inline-flex items-center gap-2 rounded-full bg-[#E8F5F0] px-3.5 py-1 text-xs font-extrabold tracking-wider text-[#103D30] uppercase">
+              <span className="h-2 w-2 rounded-full bg-[#087F5B]" />
               <span>Available Fleet Near Sullia</span>
             </span>
             <h2
               id="explorer-heading"
-              className="mt-3 font-display text-3xl font-extrabold tracking-tight text-[#072617] sm:text-4xl"
+              className="mt-3 font-display text-3xl font-extrabold tracking-tight text-[#103D30] sm:text-4xl"
             >
               Explore Verified Farm Machinery
             </h2>
-            <p className="mt-2 max-w-2xl text-sm sm:text-base text-[#355242]">
+            <p className="mt-2 max-w-2xl text-sm sm:text-base text-[#24352F]/85">
               Filter tractors, power tillers, adike sprayers, harvesters, and agricultural drones
-              within a <strong className="text-[#072617]">25 km Sullia service perimeter</strong>.
+              within a <strong className="text-[#103D30]">25 km Sullia service perimeter</strong>.
               Zero middleman fees.
             </p>
           </div>
@@ -262,7 +278,18 @@ export default function MachineryExplorer({
         </div>
 
         {/* Responsive Machinery Cards Grid (Desktop 3 cols, Tablet 2 cols, Mobile 1 col) */}
-        {filteredListings.length === 0 ? (
+        {isSyncingDb && filteredListings.length === 0 ? (
+          <div className="mt-5 grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3" aria-busy="true">
+            {[0, 1, 2].map((idx) => (
+              <div key={idx} className="rounded-[22px] border border-[#103D30]/10 bg-white p-4 space-y-3">
+                <div className="h-52 w-full rounded-xl amc-sf-shimmer" />
+                <div className="h-5 w-3/4 rounded amc-sf-shimmer" />
+                <div className="h-4 w-1/2 rounded amc-sf-shimmer" />
+                <div className="h-10 w-full rounded-xl amc-sf-shimmer" />
+              </div>
+            ))}
+          </div>
+        ) : filteredListings.length === 0 ? (
           <div className="mt-6 rounded-3xl border border-dashed border-emerald-900/25 bg-white p-12 text-center shadow-sm">
             <p className="font-display text-xl font-bold text-[#072617]">
               No machinery matched those filters
@@ -286,11 +313,17 @@ export default function MachineryExplorer({
                 className="group flex flex-col overflow-hidden rounded-[22px] border border-emerald-950/10 bg-white shadow-[0_8px_28px_rgba(7,38,23,0.06)] transition-all duration-300 hover:-translate-y-1.5 hover:border-[#16A34A]/50 hover:shadow-[0_20px_48px_rgba(7,38,23,0.12)]"
               >
                 {/* Card Media */}
-                <div className="relative h-56 w-full overflow-hidden bg-[#EBF3EC]">
+                <div className="relative h-56 w-full overflow-hidden bg-[#E8F5F0]">
                   <img
                     src={machine.image}
                     alt={machine.name}
                     loading="lazy"
+                    decoding="async"
+                    onError={(e) => {
+                      if (e.currentTarget.dataset.fallbackApplied) return;
+                      e.currentTarget.dataset.fallbackApplied = "1";
+                      e.currentTarget.src = "/images/Mahindra Tractor in Sunny Fields.png";
+                    }}
                     className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
                   />
                   <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-black/45 to-transparent" />

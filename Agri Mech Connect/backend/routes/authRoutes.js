@@ -270,6 +270,14 @@ router.post("/register", async (req, res) => {
     }
 });
 
+function normalizeRequestedLoginRole(role) {
+    if (typeof role !== "string") return null;
+    const normalized = role.trim().toLowerCase();
+    if (normalized === "owner" || normalized === "machinery_owner") return "owner";
+    if (normalized === "farmer") return "farmer";
+    return null;
+}
+
 // LOGIN
 router.post("/login", async (req, res) => {
     try {
@@ -282,25 +290,63 @@ router.post("/login", async (req, res) => {
             return res.status(400).json({ message: "Email and password are required." });
         }
 
-        const result = await pool.query("SELECT * FROM users WHERE email = $1", [email]);
+        const rawRole = body.role ?? body.selectedRole ?? body.accountRole;
+        const hasRequestedRole = rawRole !== undefined && rawRole !== null && String(rawRole).trim() !== "";
+        const requestedRole = hasRequestedRole ? normalizeRequestedLoginRole(String(rawRole)) : null;
+        if (hasRequestedRole && !requestedRole) {
+            return res.status(400).json({
+                code: "INVALID_ROLE",
+                message: "Please select either Farmer or Machinery Owner."
+            });
+        }
+
+        if (!process.env.JWT_SECRET) {
+            return res.status(503).json({
+                code: "AUTH_CONFIG_ERROR",
+                message: "Login is unavailable because JWT_SECRET is not configured in backend/.env."
+            });
+        }
+
+        const result = await pool.query("SELECT * FROM users WHERE LOWER(email) = $1", [email]);
 
         if (result.rows.length === 0) {
-            return res.status(401).json({ message: "Invalid email or password" });
+            return res.status(401).json({
+                code: "ACCOUNT_NOT_FOUND",
+                message: "No account found with this email address."
+            });
         }
 
         const user = result.rows[0];
         if (user.is_suspended) {
-            return res.status(403).json({ message: "This account is suspended. Contact AgriMachConnect support." });
+            return res.status(403).json({
+                code: "ACCOUNT_SUSPENDED",
+                message: "This account is suspended. Contact AgriMachConnect support."
+            });
         }
         const passwordMatch = user.password ? await bcrypt.compare(password, user.password) : false;
 
         if (!passwordMatch) {
             if (!user.password && user.google_id) {
                 return res.status(401).json({
+                    code: "GOOGLE_SIGN_IN_REQUIRED",
                     message: "This account was created with Google Sign-In. Please click 'Continue with Google' to log in."
                 });
             }
-            return res.status(401).json({ message: "Invalid email or password" });
+            return res.status(401).json({
+                code: "INVALID_PASSWORD",
+                message: "Incorrect password. Please try again."
+            });
+        }
+
+        if (requestedRole && user.role !== requestedRole) {
+            const registeredLabel = user.role === "owner" ? "Machinery Owner" : "Farmer";
+            const requestedLabel = requestedRole === "owner" ? "Machinery Owner" : "Farmer";
+            return res.status(403).json({
+                code: "ROLE_MISMATCH",
+                actualRole: user.role,
+                requestedRole,
+                message: `This account is registered as a ${registeredLabel}, not ${requestedLabel}. Please select ${registeredLabel} to log in.`
+            });
         }
 
         const token = createRoleSelectionToken(user);

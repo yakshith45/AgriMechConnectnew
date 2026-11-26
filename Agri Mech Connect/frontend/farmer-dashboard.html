@@ -18,6 +18,7 @@
     <link rel="stylesheet" href="css/style.css">
     <link rel="stylesheet" href="css/marketplace.css">
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+    <link rel="stylesheet" href="css/theme-system.css">
 </head>
 
 <body class="nearby-marketplace-page">
@@ -55,6 +56,10 @@
                     <span>Contact Us</span>
                 </a>
                 <div id="langSelectorMount" class="lang-selector-container"></div>
+                <a href="login.html?redirect=farmer-dashboard.html" id="navLoginLink"
+                    class="btn btn-sm btn-outline nav-guest-login-btn" data-i18n="nav.login" hidden>Login</a>
+                <a href="register.html?role=farmer&redirect=farmer-dashboard.html" id="navRegisterLink"
+                    class="btn btn-sm btn-accent nav-guest-register-btn" data-i18n="nav.register" hidden>Register</a>
                 <a href="index.html" id="logoutLink" class="btn btn-sm btn-outline nav-logout-btn"
                     data-i18n="nav.logout">Log out</a>
             </div>
@@ -605,14 +610,28 @@
     <!-- View Details Modal -->
     <dialog id="machineryDetailsModal" class="machinery-dialog machinery-details-modal" aria-labelledby="detailsTitle">
         <div class="machinery-details-card">
-            <button type="button" id="closeMachineryDetailsModal" class="dialog-close" aria-label="Close">×</button>
+            <header class="details-modal-header">
+                <div class="details-modal-header-main">
+                    <div class="details-header-badges">
+                        <span id="detailsCategoryBadge" class="details-category-badge">🚜 Machinery</span>
+                        <span id="detailsHeaderAvailabilityBadge" class="details-header-avail-badge is-available">Available</span>
+                    </div>
+                    <h2 id="detailsTitle" class="details-modal-title">Machinery Details</h2>
+                    <p id="detailsSubtitle" class="details-modal-subtitle" hidden></p>
+                </div>
+                <button type="button" id="closeMachineryDetailsModal" class="dialog-close details-modal-close"
+                    aria-label="Close machinery details modal">×</button>
+            </header>
             <div id="machineryDetailsBody" class="machinery-details-body"></div>
-            <div class="machinery-details-actions">
-                <button type="button" id="closeDetailsButton" class="btn btn-outline"
+            <footer class="machinery-details-actions">
+                <button type="button" id="closeDetailsButton" class="btn btn-outline details-close-btn"
                     data-i18n="common.close">Close</button>
-                <button type="button" id="detailsBookNowButton" class="btn btn-accent"
+                <button type="button" id="detailsChatOwnerButton" class="btn btn-outline details-owner-chat-btn" hidden>
+                    💬 Chat with Owner
+                </button>
+                <button type="button" id="detailsBookNowButton" class="btn btn-accent details-book-btn"
                     data-i18n="machinery.bookNow">Book Now</button>
-            </div>
+            </footer>
         </div>
     </dialog>
 
@@ -652,6 +671,28 @@
         </form>
     </dialog>
 
+    <!-- Sign-In / Registration Prompt Modal for Protected Actions -->
+    <dialog id="authPromptModal" class="machinery-dialog auth-prompt-dialog" aria-labelledby="authPromptTitle">
+        <div class="machinery-dialog-card auth-prompt-card">
+            <button type="button" id="closeAuthPromptModal" class="dialog-close" aria-label="Close">×</button>
+            <div class="auth-prompt-icon" aria-hidden="true">🔒</div>
+            <h2 id="authPromptTitle" class="auth-prompt-title">Farmer Login Required</h2>
+            <p id="authPromptDescription" class="auth-prompt-desc">
+                You can browse available machinery freely without an account. Sign in or create a free Farmer account to book machinery, send requests, contact owners, or view your bookings.
+            </p>
+            <div id="authPromptContext" class="auth-prompt-context-card" hidden></div>
+            <div class="auth-prompt-actions">
+                <a href="login.html?redirect=farmer-dashboard.html" id="authPromptLoginLink" class="btn btn-accent auth-prompt-cta">
+                    Log In to Continue
+                </a>
+                <a href="register.html?role=farmer&redirect=farmer-dashboard.html" id="authPromptRegisterLink" class="btn btn-outline auth-prompt-cta">
+                    Create Free Account
+                </a>
+            </div>
+            <button type="button" id="authPromptCancelBtn" class="auth-prompt-dismiss">Continue Browsing Listings</button>
+        </div>
+    </dialog>
+
     <footer class="marketplace-footer">
         <div class="footer-bottom">
             <div style="margin-bottom: 10px;">
@@ -667,6 +708,7 @@
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
     <script src="translations.js"></script>
     <script src="i18n.js"></script>
+    <script src="network-ui.js"></script>
     <script src="api.js"></script>
     <script src="farmer.js"></script>
     <script>

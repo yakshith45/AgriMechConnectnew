@@ -379,7 +379,13 @@ function renderOwnerBookings(bookings) {
     const pendingBadge = document.getElementById("ownerPendingBadge");
     const navCount = document.getElementById("ownerPendingNavCount");
 
-    if (summaryCount) summaryCount.textContent = String(pendingCount);
+    if (summaryCount) {
+        if (typeof window.animateOwnerStatCount === "function") {
+            window.animateOwnerStatCount(summaryCount, pendingCount);
+        } else {
+            summaryCount.textContent = String(pendingCount);
+        }
+    }
     if (pendingBadge) {
         pendingBadge.hidden = pendingCount === 0;
         pendingBadge.textContent = `${pendingCount} pending`;
@@ -792,8 +798,7 @@ function openBookingDetailsModal(booking) {
             acceptBtn.className = "btn btn-accent";
             acceptBtn.textContent = "✓ Accept Booking Request";
             acceptBtn.addEventListener("click", async () => {
-                detailsModal.close();
-                await updateBooking(booking.id, "accepted");
+                closeDetailsModalSmoothly(() => updateBooking(booking.id, "accepted"));
             });
 
             const rejectBtn = document.createElement("button");
@@ -801,8 +806,7 @@ function openBookingDetailsModal(booking) {
             rejectBtn.className = "btn btn-outline owner-reject-button";
             rejectBtn.textContent = "✕ Decline Request";
             rejectBtn.addEventListener("click", async () => {
-                detailsModal.close();
-                await updateBooking(booking.id, "rejected");
+                closeDetailsModalSmoothly(() => updateBooking(booking.id, "rejected"));
             });
 
             modalActions.append(acceptBtn, rejectBtn);
@@ -820,22 +824,35 @@ function openBookingDetailsModal(booking) {
         closeBtn.type = "button";
         closeBtn.className = "btn btn-outline";
         closeBtn.textContent = "Close";
-        closeBtn.addEventListener("click", () => detailsModal.close());
+        closeBtn.addEventListener("click", () => closeDetailsModalSmoothly());
         modalActions.append(closeBtn);
     }
 
     detailsModal.showModal();
 }
 
+function closeDetailsModalSmoothly(afterClose) {
+    if (typeof window.closeOwnerDialogAnimated === "function") {
+        window.closeOwnerDialogAnimated(detailsModal, afterClose);
+    } else if (detailsModal) {
+        if (detailsModal.open) detailsModal.close();
+        if (typeof afterClose === "function") afterClose();
+    }
+}
+
 if (modalCloseBtn && detailsModal) {
-    modalCloseBtn.addEventListener("click", () => detailsModal.close());
+    modalCloseBtn.addEventListener("click", () => closeDetailsModalSmoothly());
 }
 if (modalBottomCloseBtn && detailsModal) {
-    modalBottomCloseBtn.addEventListener("click", () => detailsModal.close());
+    modalBottomCloseBtn.addEventListener("click", () => closeDetailsModalSmoothly());
 }
 if (detailsModal) {
     detailsModal.addEventListener("click", (event) => {
-        if (event.target === detailsModal) detailsModal.close();
+        if (event.target === detailsModal) closeDetailsModalSmoothly();
+    });
+    detailsModal.addEventListener("cancel", (event) => {
+        event.preventDefault();
+        closeDetailsModalSmoothly();
     });
 }
 
@@ -854,21 +871,55 @@ async function loadOwnerBookings() {
         showOwnerMessage("Sign in and choose Machinery Owner access to view booking requests.", true);
         return;
     }
+    const isInitialEmpty = bookingContainer && bookingContainer.children.length === 0;
+    if (isInitialEmpty && window.AgriMachNetwork?.renderSkeleton) {
+        window.AgriMachNetwork.renderSkeleton(bookingContainer, "bookings", 2);
+    }
     try {
-        const result = await AgriMachApi.request("/bookings/owner", { headers: ownerHeaders() });
-        renderOwnerBookings(Array.isArray(result) ? result : []);
+        let list;
+        if (typeof AgriMachApi.requestCached === "function") {
+            const res = await AgriMachApi.requestCached("/bookings/owner", {
+                headers: ownerHeaders(),
+                cacheKey: "/bookings/owner"
+            });
+            list = Array.isArray(res.data) ? res.data : [];
+            if (res.fromCache) {
+                window.AgriMachNetwork?.showStaleBadge?.(bookingContainer?.parentElement, res.cachedAt, loadOwnerBookings);
+            } else {
+                window.AgriMachNetwork?.clearStaleBadge?.(bookingContainer?.parentElement);
+            }
+        } else {
+            const result = await AgriMachApi.request("/bookings/owner", { headers: ownerHeaders() });
+            list = Array.isArray(result) ? result : [];
+        }
+        window.AgriMachNetwork?.clearSkeleton?.(bookingContainer);
+        renderOwnerBookings(list);
         if (message) message.textContent = "";
     } catch (error) {
         console.error("Owner booking request failed:", error);
-        showOwnerMessage(error?.status === 403
+        window.AgriMachNetwork?.clearSkeleton?.(bookingContainer);
+        const errText = error?.status === 403
             ? "This session does not have active Machinery Owner access. Log out and sign in again, then choose Machinery Owner."
-            : error.message || "Could not load booking requests.", true);
+            : error.message || "Could not load booking requests.";
+        showOwnerMessage(errText, true);
+        if (bookingContainer && isInitialEmpty && window.AgriMachNetwork?.createErrorCard) {
+            bookingContainer.replaceChildren(
+                window.AgriMachNetwork.createErrorCard({
+                    title: "Could not load booking requests",
+                    message: errText,
+                    onRetry: loadOwnerBookings
+                })
+            );
+        }
     }
 }
 
+let bookingStatusUpdateInFlight = false;
 async function updateBooking(id, status) {
+    if (bookingStatusUpdateInFlight) return;
     const action = status === "accepted" ? "accept" : "reject";
     if (!window.confirm(`Are you sure you want to ${action} this booking request?`)) return;
+    bookingStatusUpdateInFlight = true;
     try {
         const result = await AgriMachApi.request(`/bookings/${id}/status`, {
             method: "PUT",
@@ -899,11 +950,14 @@ async function updateBooking(id, status) {
     } catch (error) {
         console.error("Booking status update failed:", error);
         showOwnerMessage(error.message || "Could not update this booking.", true);
+    } finally {
+        bookingStatusUpdateInFlight = false;
     }
 }
 
 // Initial load & Polling
 loadOwnerBookings();
+window.AgriMachNetwork?.registerRefresh?.("owner-bookings", loadOwnerBookings);
 const requestRefreshTimer = window.setInterval(loadOwnerBookings, 30000);
 window.addEventListener("beforeunload", () => window.clearInterval(requestRefreshTimer));
 

@@ -20,7 +20,9 @@
 
     // Force sign-in if unauthenticated
     if (!token || !currentUser || !currentUser.id) {
-        window.location.replace("login.html");
+        const currentPage = `${window.location.pathname.split("/").pop() || ""}${window.location.search || ""}`;
+        const safeReturn = window.AgriMachApi?.getSafeRedirectTarget?.(currentPage);
+        window.location.replace(safeReturn ? `login.html?redirect=${encodeURIComponent(safeReturn)}` : "login.html");
         return;
     }
 
@@ -35,7 +37,9 @@
     let lastPolledMessageId = 0;
     let chatPollTimer = null;
     let listPollTimer = null;
-    let currentFilter = "all"; // "all" | "unread" | "role"
+    let presenceTimer = null;
+    let selfPresence = { is_online: true, chat_status: "auto", last_seen_at: null };
+    let currentFilter = "all"; // "all" | "unread" | "online" | "role"
     let currentSearchTerm = "";
     let isSending = false;
     let attachedFile = null;
@@ -58,9 +62,22 @@
     const chatBackBtn = document.getElementById("chatBackBtn");
     const chatHeaderAvatar = document.getElementById("chatHeaderAvatar");
     const chatHeaderInitials = document.getElementById("chatHeaderInitials");
+    const chatHeaderOnlineDot = document.getElementById("chatHeaderOnlineDot");
     const chatHeaderName = document.getElementById("chatHeaderName");
     const chatHeaderRole = document.getElementById("chatHeaderRole");
     const chatHeaderStatus = document.getElementById("chatHeaderStatus");
+    const chatHeaderStatusText = document.getElementById("chatHeaderStatusText");
+    const chatOptionsBtn = document.getElementById("chatOptionsBtn");
+    const chatOptionsMenu = document.getElementById("chatOptionsMenu");
+    const chatOptionsStatusBadge = document.getElementById("chatOptionsStatusBadge");
+    const chatOptionsLastOnline = document.getElementById("chatOptionsLastOnline");
+    const chatOptDetailsBtn = document.getElementById("chatOptDetailsBtn");
+    const chatOptRefreshBtn = document.getElementById("chatOptRefreshBtn");
+    const chatOptScrollBtn = document.getElementById("chatOptScrollBtn");
+    const chatOptTogglePresenceBtn = document.getElementById("chatOptTogglePresenceBtn");
+    const chatOptTogglePresenceLabel = document.getElementById("chatOptTogglePresenceLabel");
+    const selfPresenceToggleBtn = document.getElementById("selfPresenceToggleBtn");
+    const selfPresenceLabel = document.getElementById("selfPresenceLabel");
     const chatMachineryBadge = document.getElementById("chatMachineryBadge");
     const chatMachineryThumb = document.getElementById("chatMachineryThumb");
     const chatMachineryTitle = document.getElementById("chatMachineryTitle");
@@ -192,6 +209,116 @@
         return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
     }
 
+    function formatLastOnline(user) {
+        if (user?.is_online) {
+            return {
+                isOnline: true,
+                badgeText: "Online",
+                shortText: "Online",
+                headerText: "Online",
+                dayTimeText: "Active now"
+            };
+        }
+
+        const rawTimestamp = user?.last_seen_at;
+        if (!rawTimestamp) {
+            return {
+                isOnline: false,
+                badgeText: "Offline",
+                shortText: "Offline",
+                headerText: "Offline",
+                dayTimeText: "No recent activity"
+            };
+        }
+
+        const date = new Date(rawTimestamp);
+        if (Number.isNaN(date.getTime())) {
+            return {
+                isOnline: false,
+                badgeText: "Offline",
+                shortText: "Offline",
+                headerText: "Offline",
+                dayTimeText: "No recent activity"
+            };
+        }
+
+        const now = new Date();
+        const startToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const startSeenDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const diffDays = Math.round((startToday - startSeenDay) / (1000 * 60 * 60 * 24));
+
+        const tFn = window.AgriMachI18n ? AgriMachI18n.t : (k, fb) => fb;
+        let dayLabel;
+        if (diffDays === 0) {
+            dayLabel = tFn("messages.today", "Today");
+        } else if (diffDays === 1) {
+            dayLabel = tFn("messages.yesterday", "Yesterday");
+        } else if (diffDays > 1 && diffDays < 7) {
+            dayLabel = date.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+        } else {
+            dayLabel = date.toLocaleDateString([], { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+        }
+
+        const timeLabel = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+        const dayTime = `${dayLabel}, ${timeLabel}`;
+
+        return {
+            isOnline: false,
+            badgeText: "Offline",
+            shortText: `Offline · ${dayTime}`,
+            headerText: `Offline · Last seen ${dayTime}`,
+            dayTimeText: dayTime
+        };
+    }
+
+    function updateSelfPresenceUI(presence) {
+        if (presence) {
+            selfPresence = { ...selfPresence, ...presence };
+        }
+        const manualOffline = selfPresence.chat_status === "offline";
+        const isOnline = !manualOffline && selfPresence.is_online !== false;
+
+        if (selfPresenceToggleBtn) {
+            selfPresenceToggleBtn.classList.toggle("is-online", isOnline);
+            selfPresenceToggleBtn.classList.toggle("is-offline", !isOnline);
+            selfPresenceToggleBtn.setAttribute("aria-pressed", isOnline ? "true" : "false");
+            selfPresenceToggleBtn.title = isOnline
+                ? "Your chat status is Online (click to appear Offline)"
+                : "Your chat status is Offline (click to appear Online)";
+        }
+        if (selfPresenceLabel) {
+            selfPresenceLabel.textContent = isOnline ? "Online" : "Offline";
+        }
+        if (chatOptTogglePresenceLabel) {
+            chatOptTogglePresenceLabel.textContent = isOnline
+                ? "Switch My Status to Offline"
+                : "Switch My Status to Online";
+        }
+    }
+
+    async function sendPresenceUpdate(status, manual = false, { keepalive = false } = {}) {
+        try {
+            if (keepalive && typeof fetch === "function") {
+                const base = window.AgriMachApi?.baseUrl || "http://127.0.0.1:5000/api";
+                await fetch(`${base}/chat/presence`, {
+                    method: "POST",
+                    headers: authHeaders(),
+                    body: JSON.stringify({ status, manual }),
+                    keepalive: true
+                });
+                return;
+            }
+            const res = await AgriMachApi.request("/chat/presence", {
+                method: "POST",
+                headers: authHeaders(),
+                body: JSON.stringify({ status, manual })
+            });
+            updateSelfPresenceUI(res);
+        } catch {
+            // Presence sync failure is non-blocking
+        }
+    }
+
     function getMachineryIcon(category) {
         const cat = (category || "").toLowerCase();
         if (cat.includes("tractor")) return "🚜";
@@ -243,7 +370,8 @@
         renderRoleQuickSuggestions();
 
         if (logoutBtn) {
-            logoutBtn.addEventListener("click", () => {
+            logoutBtn.addEventListener("click", async () => {
+                await sendPresenceUpdate("offline", false);
                 localStorage.removeItem("token");
                 localStorage.removeItem("user");
                 window.location.replace("index.html");
@@ -290,14 +418,39 @@
     // 5. Conversations List & Filter Pipeline
     // -------------------------------------------------------------------------
     async function loadConversations(autoSelectId = null) {
+        if (conversationsList && conversations.length === 0 && window.AgriMachNetwork?.renderSkeleton) {
+            window.AgriMachNetwork.renderSkeleton(conversationsList, "conversations", 5);
+        }
         try {
-            const data = await AgriMachApi.request("/chat/conversations", {
-                headers: authHeaders()
-            });
+            let data;
+            let fromCache = false;
+            let cachedAt = null;
+            if (typeof AgriMachApi.requestCached === "function") {
+                const res = await AgriMachApi.requestCached("/chat/conversations", {
+                    headers: authHeaders(),
+                    cacheKey: "/chat/conversations"
+                });
+                data = res.data;
+                fromCache = res.fromCache;
+                cachedAt = res.cachedAt;
+            } else {
+                data = await AgriMachApi.request("/chat/conversations", {
+                    headers: authHeaders()
+                });
+            }
 
             conversations = Array.isArray(data?.conversations) ? data.conversations : [];
+            if (data?.self_presence) {
+                updateSelfPresenceUI(data.self_presence);
+            }
+            window.AgriMachNetwork?.clearSkeleton?.(conversationsList);
             updateTotalUnreadBadge();
             applyFilters();
+            if (fromCache && conversationsList?.parentElement) {
+                window.AgriMachNetwork?.showStaleBadge?.(conversationsList.parentElement, cachedAt, () => loadConversations(activeConversationId));
+            } else if (conversationsList?.parentElement) {
+                window.AgriMachNetwork?.clearStaleBadge?.(conversationsList.parentElement);
+            }
 
             // Auto-select if requested
             if (autoSelectId) {
@@ -313,19 +466,26 @@
                 const stillExists = conversations.find(c => String(c.id) === String(activeConversationId));
                 if (stillExists) {
                     activeConversation = stillExists;
+                    updateActiveChatPresence(stillExists.other_user);
                     highlightSelectedCard();
                 }
             }
         } catch (error) {
             console.error("Failed to load conversations:", error);
-            if (conversationsList) {
-                conversationsList.innerHTML = `
-                    <div class="conv-empty-state">
-                        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg>
-                        <h3>Could not load messages</h3>
-                        <p>${escapeHtml(error.message || "Please check your network connection.")}</p>
-                    </div>
-                `;
+            window.AgriMachNetwork?.clearSkeleton?.(conversationsList);
+            if (conversationsList && conversations.length === 0) {
+                conversationsList.replaceChildren(
+                    window.AgriMachNetwork?.createErrorCard
+                        ? window.AgriMachNetwork.createErrorCard({
+                            title: "Could not load messages",
+                            message: error.message || "Please check your network connection.",
+                            onRetry: () => loadConversations(autoSelectId)
+                        })
+                        : Object.assign(document.createElement("div"), {
+                            className: "conv-empty-state",
+                            innerHTML: `<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><line x1="12" y1="8" x2="12" y2="12"></line><line x1="12" y1="16" x2="12.01" y2="16"></line></svg><h3>Could not load messages</h3><p>${escapeHtml(error.message || "Please check your network connection.")}</p>`
+                        })
+                );
             }
         }
     }
@@ -360,9 +520,12 @@
                 if (!matches) return false;
             }
 
-            // Tab Filter (All | Unread | Role)
+            // Tab Filter (All | Unread | Online | Role)
             if (currentFilter === "unread") {
                 return Number(conv.unread_count) > 0;
+            }
+            if (currentFilter === "online") {
+                return Boolean(conv.other_user?.is_online);
             }
             if (currentFilter === "role") {
                 // If current user is farmer, filter for owners; if owner, filter for farmers
@@ -438,20 +601,30 @@
             item.setAttribute("tabindex", "0");
             item.setAttribute("aria-selected", isSelected ? "true" : "false");
 
+            const presence = formatLastOnline(otherUser);
+            const otherRoleClass = otherUser.role === "owner" ? "role-owner" : "role-farmer";
+            const otherRoleText = otherUser.role === "owner" ? "Machinery Owner" : "Farmer";
+
             item.innerHTML = `
-                <div class="conv-avatar" style="background-color: ${avatarColor}">
-                    <span>${initials}</span>
-                    <span class="online-dot" aria-hidden="true"></span>
+                <div class="conv-avatar-wrap">
+                    <div class="conv-avatar" style="background-color: ${avatarColor}">
+                        <span>${initials}</span>
+                    </div>
+                    <span class="online-dot ${presence.isOnline ? "is-online" : "is-offline"}" aria-hidden="true"></span>
                 </div>
                 <div class="conv-details">
                     <div class="conv-row-top">
                         <h3 class="conv-user-name">${escapeHtml(otherUser.name || "User")}</h3>
                         <span class="conv-time">${timeDisplay}</span>
                     </div>
-                    <div class="conv-row-sub">
-                        <span class="conv-role-tag">${otherUser.role === "owner" ? "Machinery Owner" : "Farmer"}</span>
-                        ${conv.machinery?.name ? `<span class="conv-machinery-name">${machIcon} ${escapeHtml(conv.machinery.name)}</span>` : ""}
-                        ${bookingBadgeHtml}
+                    <div class="conv-row-meta">
+                        <span class="conv-role-badge ${otherRoleClass}">${otherRoleText}</span>
+                        ${conv.machinery?.name ? `<span class="conv-machinery-chip">${machIcon} ${escapeHtml(conv.machinery.name)}</span>` : ""}
+                        ${bookingBadgeHtml ? `<span class="conv-booking-pill status-${(conv.related_booking?.status || "pending").toLowerCase()}">#BK${conv.related_booking.id}</span>` : ""}
+                    </div>
+                    <div class="conv-presence-line ${presence.isOnline ? "is-online" : "is-offline"}">
+                        <span class="conv-presence-dot" aria-hidden="true"></span>
+                        <span>${escapeHtml(presence.shortText)}</span>
                     </div>
                     <div class="conv-row-bottom">
                         <p class="conv-message-snippet">${checkIconHtml}${snippetText}</p>
@@ -487,35 +660,31 @@
         });
     }
 
-    // -------------------------------------------------------------------------
-    // 6. Select & Open Active Conversation
-    // -------------------------------------------------------------------------
-    async function selectConversation(conv) {
+    function updateActiveChatPresence(otherUser) {
+        const presence = formatLastOnline(otherUser);
+        if (chatHeaderOnlineDot) {
+            chatHeaderOnlineDot.classList.toggle("is-online", presence.isOnline);
+            chatHeaderOnlineDot.classList.toggle("is-offline", !presence.isOnline);
+        }
+        if (chatHeaderStatus) {
+            chatHeaderStatus.classList.toggle("is-online", presence.isOnline);
+            chatHeaderStatus.classList.toggle("is-offline", !presence.isOnline);
+        }
+        if (chatHeaderStatusText) {
+            chatHeaderStatusText.textContent = presence.headerText;
+        }
+        if (chatOptionsStatusBadge) {
+            chatOptionsStatusBadge.textContent = presence.badgeText;
+            chatOptionsStatusBadge.classList.toggle("is-online", presence.isOnline);
+            chatOptionsStatusBadge.classList.toggle("is-offline", !presence.isOnline);
+        }
+        if (chatOptionsLastOnline) {
+            chatOptionsLastOnline.textContent = presence.dayTimeText;
+        }
+    }
+
+    function updateActiveChatHeader(conv) {
         if (!conv) return;
-
-        activeConversation = conv;
-        activeConversationId = conv.id;
-        highlightSelectedCard();
-
-        // Update URL query string seamlessly
-        try {
-            const url = new URL(window.location);
-            url.searchParams.set("conversation_id", conv.id);
-            history.replaceState(null, "", url.toString());
-        } catch {
-            // non-blocking
-        }
-
-        // On mobile, trigger full-screen chat slide
-        if (appContainer) {
-            appContainer.classList.add("mobile-chat-open");
-        }
-
-        // Display Chat Window
-        if (chatWelcomeScreen) chatWelcomeScreen.style.display = "none";
-        if (chatActiveView) chatActiveView.style.display = "flex";
-
-        // Update Chat Header Info
         const otherUser = conv.other_user || {};
         const otherName = otherUser.name || "User";
         const isOtherOwner = otherUser.role === "owner";
@@ -528,6 +697,8 @@
             chatHeaderRole.textContent = isOtherOwner ? (window.AgriMachI18n ? AgriMachI18n.t("roles.owner", "Machinery Owner") : "Machinery Owner") : (window.AgriMachI18n ? AgriMachI18n.t("roles.farmer", "Farmer") : "Farmer");
             chatHeaderRole.className = `chat-header-role-pill ${isOtherOwner ? "role-owner" : "role-farmer"}`;
         }
+
+        updateActiveChatPresence(otherUser);
 
         // Machinery & Booking Reference Info
         if (conv.machinery) {
@@ -561,6 +732,37 @@
                 chatContactPhoneBtn.style.display = "none";
             }
         }
+    }
+
+    // -------------------------------------------------------------------------
+    // 6. Select & Open Active Conversation
+    // -------------------------------------------------------------------------
+    async function selectConversation(conv) {
+        if (!conv) return;
+
+        activeConversation = conv;
+        activeConversationId = conv.id;
+        highlightSelectedCard();
+
+        // Update URL query string seamlessly
+        try {
+            const url = new URL(window.location);
+            url.searchParams.set("conversation_id", conv.id);
+            history.replaceState(null, "", url.toString());
+        } catch {
+            // non-blocking
+        }
+
+        // On mobile, trigger full-screen chat slide
+        if (appContainer) {
+            appContainer.classList.add("mobile-chat-open");
+        }
+
+        // Display Chat Window
+        if (chatWelcomeScreen) chatWelcomeScreen.style.display = "none";
+        if (chatActiveView) chatActiveView.style.display = "flex";
+
+        updateActiveChatHeader(conv);
 
         // Reset Unread Count in local state
         conv.unread_count = 0;
@@ -568,12 +770,16 @@
         highlightSelectedCard();
 
         // Loading message state
-        chatMessagesArea.innerHTML = `
-            <div class="chat-loading-indicator">
-                <span class="loading-spinner"></span>
-                <span>Connecting to chat history...</span>
-            </div>
-        `;
+        if (window.AgriMachNetwork?.renderSkeleton) {
+            window.AgriMachNetwork.renderSkeleton(chatMessagesArea, "chat-bubbles", 4);
+        } else {
+            chatMessagesArea.innerHTML = `
+                <div class="chat-loading-indicator">
+                    <span class="loading-spinner"></span>
+                    <span>Connecting to chat history...</span>
+                </div>
+            `;
+        }
 
         // Load Full Message History
         await loadConversationMessages(conv.id);
@@ -598,6 +804,14 @@
 
             activeMessages = Array.isArray(data?.messages) ? data.messages : [];
             lastPolledMessageId = activeMessages.length > 0 ? activeMessages[activeMessages.length - 1].id : 0;
+
+            if (data?.other_user_presence && activeConversation?.other_user) {
+                activeConversation.other_user = {
+                    ...activeConversation.other_user,
+                    ...data.other_user_presence
+                };
+                updateActiveChatPresence(activeConversation.other_user);
+            }
 
             renderMessagesTimeline();
             scrollToBottom(false);
@@ -760,9 +974,13 @@
             }
         } catch (error) {
             console.error("Failed to send message:", error);
-            // Roll back optimistic message on error
+            // Roll back optimistic message and restore unsent text so user never loses their message
             activeMessages = activeMessages.filter(m => m.id !== tempId);
             renderMessagesTimeline();
+            if (chatMessageInput && !chatMessageInput.value.trim()) {
+                chatMessageInput.value = text;
+                if (chatCharCount) chatCharCount.textContent = `${text.length} / 2000`;
+            }
 
             if (chatErrorBanner) {
                 chatErrorBanner.textContent = error.message || "Could not deliver message. Please retry.";
@@ -791,6 +1009,14 @@
             try {
                 const url = `/chat/conversations/${encodeURIComponent(convId)}/messages?since_id=${encodeURIComponent(lastPolledMessageId || 0)}`;
                 const data = await AgriMachApi.request(url, { headers: authHeaders() });
+
+                if (data?.other_user_presence && activeConversation?.other_user) {
+                    activeConversation.other_user = {
+                        ...activeConversation.other_user,
+                        ...data.other_user_presence
+                    };
+                    updateActiveChatPresence(activeConversation.other_user);
+                }
 
                 if (Array.isArray(data?.messages) && data.messages.length > 0) {
                     const newMsgs = data.messages.filter(nm => !activeMessages.some(m => String(m.id) === String(nm.id)));
@@ -823,6 +1049,16 @@
                 const data = await AgriMachApi.request("/chat/conversations", { headers: authHeaders() });
                 if (Array.isArray(data?.conversations)) {
                     conversations = data.conversations;
+                    if (data?.self_presence) {
+                        updateSelfPresenceUI(data.self_presence);
+                    }
+                    if (activeConversationId) {
+                        const updatedActive = conversations.find(c => String(c.id) === String(activeConversationId));
+                        if (updatedActive) {
+                            activeConversation = updatedActive;
+                            updateActiveChatPresence(updatedActive.other_user);
+                        }
+                    }
                     updateTotalUnreadBadge();
                     applyFilters();
                 }
@@ -893,6 +1129,8 @@
                 <div class="dialog-grid">
                     <div><small>${otherUser.role === "owner" ? "Machinery Owner" : "Farmer"}</small><strong>${escapeHtml(otherUser.name || "User")}</strong></div>
                     <div><small>Verified Phone</small><strong>${otherUser.phone ? escapeHtml(otherUser.phone) : "Hidden until booking acceptance"}</strong></div>
+                    <div><small>Availability Status</small><strong>${escapeHtml(formatLastOnline(otherUser).badgeText)}</strong></div>
+                    <div><small>Last Online</small><strong>${escapeHtml(formatLastOnline(otherUser).dayTimeText)}</strong></div>
                 </div>
             </div>
         `;
@@ -1056,10 +1294,101 @@
             });
         }
 
-        // Cleanup timers on unload
+        // Self Online/Offline Visibility Toggle
+        if (selfPresenceToggleBtn) {
+            selfPresenceToggleBtn.addEventListener("click", async () => {
+                const currentlyOnline = selfPresence.chat_status !== "offline" && selfPresence.is_online !== false;
+                const nextStatus = currentlyOnline ? "offline" : "online";
+                await sendPresenceUpdate(nextStatus, true);
+                loadConversations(activeConversationId);
+            });
+        }
+
+        // Chat Options Popover Menu
+        function closeChatOptionsMenu() {
+            if (chatOptionsMenu) chatOptionsMenu.setAttribute("hidden", "");
+            if (chatOptionsBtn) chatOptionsBtn.setAttribute("aria-expanded", "false");
+        }
+
+        if (chatOptionsBtn && chatOptionsMenu) {
+            chatOptionsBtn.addEventListener("click", (e) => {
+                e.stopPropagation();
+                const isHidden = chatOptionsMenu.hasAttribute("hidden");
+                if (isHidden) {
+                    chatOptionsMenu.removeAttribute("hidden");
+                    chatOptionsBtn.setAttribute("aria-expanded", "true");
+                } else {
+                    closeChatOptionsMenu();
+                }
+            });
+
+            document.addEventListener("click", (e) => {
+                if (!chatOptionsMenu.contains(e.target) && !chatOptionsBtn.contains(e.target)) {
+                    closeChatOptionsMenu();
+                }
+            });
+
+            document.addEventListener("keydown", (e) => {
+                if (e.key === "Escape") closeChatOptionsMenu();
+            });
+        }
+
+        if (chatOptDetailsBtn) {
+            chatOptDetailsBtn.addEventListener("click", () => {
+                closeChatOptionsMenu();
+                if (activeConversation) openBookingModal(activeConversation);
+            });
+        }
+
+        if (chatOptRefreshBtn) {
+            chatOptRefreshBtn.addEventListener("click", async () => {
+                closeChatOptionsMenu();
+                await loadConversations(activeConversationId);
+                if (activeConversationId) {
+                    await loadConversationMessages(activeConversationId);
+                }
+            });
+        }
+
+        if (chatOptScrollBtn) {
+            chatOptScrollBtn.addEventListener("click", () => {
+                closeChatOptionsMenu();
+                scrollToBottom(true);
+            });
+        }
+
+        if (chatOptTogglePresenceBtn) {
+            chatOptTogglePresenceBtn.addEventListener("click", async () => {
+                closeChatOptionsMenu();
+                const currentlyOnline = selfPresence.chat_status !== "offline" && selfPresence.is_online !== false;
+                await sendPresenceUpdate(currentlyOnline ? "offline" : "online", true);
+                loadConversations(activeConversationId);
+            });
+        }
+
+        // Cleanup timers & mark offline on unload/pagehide
+        if (presenceTimer) clearInterval(presenceTimer);
+        presenceTimer = window.setInterval(() => {
+            if (!document.hidden && selfPresence.chat_status !== "offline") {
+                sendPresenceUpdate("online", false);
+            }
+        }, 25000);
+
+        window.addEventListener("pagehide", () => {
+            sendPresenceUpdate("offline", false, { keepalive: true });
+        });
+
         window.addEventListener("beforeunload", () => {
             if (chatPollTimer) clearInterval(chatPollTimer);
             if (listPollTimer) clearInterval(listPollTimer);
+            if (presenceTimer) clearInterval(presenceTimer);
+        });
+
+        window.addEventListener("languageChanged", () => {
+            renderConversationsList();
+            if (activeConversation) {
+                updateActiveChatHeader(activeConversation);
+            }
         });
     }
 
@@ -1113,15 +1442,13 @@
     // -------------------------------------------------------------------------
     setupTopHeader();
     setupEventListeners();
+    sendPresenceUpdate("online", false);
     initializeFromUrl();
+    window.AgriMachNetwork?.registerRefresh?.("messages-app", async () => {
+        await loadConversations(activeConversationId);
+        if (activeConversationId) {
+            await loadConversationMessages(activeConversationId);
+        }
+    });
 
 })();
-
-
-window.addEventListener("languageChanged", () => {
-    if (typeof renderConversationsList === "function") renderConversationsList();
-    if (typeof renderActiveChatHeader === "function" && activeConversationId) {
-        const conv = allConversations.find(c => String(c.id) === String(activeConversationId));
-        if (conv) renderActiveChatHeader(conv);
-    }
-});

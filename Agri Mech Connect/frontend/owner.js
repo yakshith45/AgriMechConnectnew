@@ -121,6 +121,10 @@ const OWNER_STAT_CONFIG = {
 
 function ownerStatLoading() {
     ownerStatDialogContent.replaceChildren();
+    if (window.AgriMachNetwork?.createSkeletonMarkup) {
+        ownerStatDialogContent.innerHTML = window.AgriMachNetwork.createSkeletonMarkup("table", 3);
+        return;
+    }
     const loading = document.createElement("p");
     loading.className = "owner-stat-state is-loading";
     loading.textContent = "Loading live dashboard data…";
@@ -210,13 +214,77 @@ async function openOwnerStatDialog(type) {
     }
 }
 
+function animateOwnerStatCount(element, targetValue) {
+    if (!element) return;
+    const target = Number(targetValue);
+    if (!Number.isFinite(target) || target < 0) {
+        element.textContent = String(targetValue);
+        delete element.dataset.animatedTarget;
+        return;
+    }
+    const prevTarget = element.dataset.animatedTarget;
+    if (prevTarget === String(target) && element.textContent === String(target)) {
+        return;
+    }
+    element.dataset.animatedTarget = String(target);
+    const reduceMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion) {
+        element.textContent = String(target);
+        return;
+    }
+    const startVal = Number.isFinite(Number(element.textContent)) ? Number(element.textContent) : 0;
+    if (startVal === target) {
+        element.textContent = String(target);
+        return;
+    }
+    if (element._countRaf) window.cancelAnimationFrame(element._countRaf);
+    const startTime = performance.now();
+    const duration = 520;
+    const step = (now) => {
+        const elapsed = Math.min(1, (now - startTime) / duration);
+        const eased = 1 - Math.pow(1 - elapsed, 3);
+        const current = Math.round(startVal + (target - startVal) * eased);
+        element.textContent = String(current);
+        if (elapsed < 1) {
+            element._countRaf = window.requestAnimationFrame(step);
+        } else {
+            element.textContent = String(target);
+            element._countRaf = null;
+        }
+    };
+    element._countRaf = window.requestAnimationFrame(step);
+}
+window.animateOwnerStatCount = animateOwnerStatCount;
+
+function closeOwnerDialogAnimated(dialog, afterClose) {
+    if (!dialog || !dialog.open) return;
+    const reduceMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduceMotion || dialog.classList.contains("is-closing")) {
+        dialog.classList.remove("is-closing");
+        dialog.close();
+        if (typeof afterClose === "function") afterClose();
+        return;
+    }
+    dialog.classList.add("is-closing");
+    window.setTimeout(() => {
+        dialog.classList.remove("is-closing");
+        if (dialog.open) dialog.close();
+        if (typeof afterClose === "function") afterClose();
+    }, 185);
+}
+window.closeOwnerDialogAnimated = closeOwnerDialogAnimated;
+
 function setupOwnerStatDialog() {
     document.querySelectorAll("[data-owner-stat]").forEach(card => {
         card.addEventListener("click", () => openOwnerStatDialog(card.dataset.ownerStat));
     });
-    ownerStatDialogClose?.addEventListener("click", () => ownerStatDialog.close());
+    ownerStatDialogClose?.addEventListener("click", () => closeOwnerDialogAnimated(ownerStatDialog));
     ownerStatDialog?.addEventListener("click", event => {
-        if (event.target === ownerStatDialog) ownerStatDialog.close();
+        if (event.target === ownerStatDialog) closeOwnerDialogAnimated(ownerStatDialog);
+    });
+    ownerStatDialog?.addEventListener("cancel", event => {
+        event.preventDefault();
+        closeOwnerDialogAnimated(ownerStatDialog);
     });
 }
 
@@ -811,12 +879,27 @@ function renderListings(listings) {
     renderFilteredListings();
 }
 
+function ownerCardSvg(pathMarkup) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    svg.setAttribute("focusable", "false");
+    svg.classList.add("owner-card-inline-icon");
+    svg.innerHTML = pathMarkup;
+    return svg;
+}
+
 function renderFilteredListings() {
     listingsContainer.replaceChildren();
     const machineryCount = document.getElementById("ownerMachineryCount");
     const availableCount = document.getElementById("ownerAvailableCount");
-    if (machineryCount) machineryCount.textContent = String(allOwnerListings.length);
-    if (availableCount) availableCount.textContent = String(allOwnerListings.filter(l => getListingStatus(l) === "active").length);
+    animateOwnerStatCount(machineryCount, allOwnerListings.length);
+    animateOwnerStatCount(availableCount, allOwnerListings.filter(l => getListingStatus(l) === "active").length);
+
+    const selectedLocEl = document.getElementById("ownerSelectedLocation");
+    if (selectedLocEl && signedInOwner?.role === "owner" && signedInOwner?.selected_location) {
+        selectedLocEl.textContent = signedInOwner.selected_location;
+    }
 
     renderOwnerMap(allOwnerListings);
 
@@ -829,7 +912,23 @@ function renderFilteredListings() {
             expired: "No expired listings. Machinery whose availability end date has passed will appear here ready for renewal.",
             draft: "No draft listings. Listings marked unavailable or draft will appear here."
         };
-        listingStatus.textContent = messages[currentListingTab] || "No machinery found in this category.";
+        listingStatus.textContent = "";
+        const emptyCard = document.createElement("div");
+        emptyCard.className = "owner-empty-state";
+        const iconWrap = document.createElement("div");
+        iconWrap.className = "owner-empty-icon";
+        iconWrap.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"></path><path d="M17 8h3l2 3"></path></svg>`;
+        const msg = document.createElement("p");
+        msg.textContent = messages[currentListingTab] || "No machinery found in this category.";
+        emptyCard.append(iconWrap, msg);
+        if (currentListingTab === "active" || currentListingTab === "draft") {
+            const cta = document.createElement("a");
+            cta.href = "add-machinery.html";
+            cta.className = "owner-section-cta-btn";
+            cta.textContent = "+ Add New Machinery";
+            emptyCard.append(cta);
+        }
+        listingsContainer.append(emptyCard);
         return;
     }
     listingStatus.textContent = "";
@@ -838,24 +937,18 @@ function renderFilteredListings() {
         const card = document.createElement("article");
         const statusKey = getListingStatus(listing);
         card.className = `machinery-card owner-machinery-card is-status-${statusKey}`;
-        const content = document.createElement("div");
-        content.className = "owner-machinery-card-content";
-        const title = document.createElement("h3");
-        title.textContent = listing.name;
-        title.className = "owner-machinery-card-title";
-        const details = document.createElement("p");
-        details.className = "owner-machinery-card-details";
-        details.textContent = [
-            MACHINERY_CATEGORIES.includes(listing.type) ? listing.type : "Legacy machinery",
-            [listing.brand, listing.model].filter(Boolean).join(" "),
-            `${listing.location} · ₹${listing.price}/${listing.price_unit || "day"}`,
-        ].filter(Boolean).join(" · ");
 
-        const badgesContainer = document.createElement("div");
-        badgesContainer.className = "owner-card-badges";
+        const categoryInfo = ownerPhotoCategory(listing.type);
+        const photoWrap = createOwnerPhoto(listing);
+        const mediaOverlay = document.createElement("div");
+        mediaOverlay.className = "owner-card-media-overlay";
+
+        const typePill = document.createElement("span");
+        typePill.className = "owner-card-type-pill";
+        const categoryLabel = MACHINERY_CATEGORIES.includes(listing.type) ? listing.type : "Legacy machinery";
+        typePill.textContent = `${categoryInfo.icon} ${categoryLabel}`;
 
         const verStatus = String(listing.verification_status || "approved").toLowerCase();
-        // Status badge
         const statusBadge = document.createElement("span");
         if (verStatus === "rejected") {
             statusBadge.className = "owner-availability-badge is-rejected";
@@ -876,7 +969,38 @@ function renderFilteredListings() {
             statusBadge.className = "owner-availability-badge is-draft is-unavailable";
             statusBadge.textContent = "Draft / Inactive";
         }
-        badgesContainer.append(statusBadge);
+
+        mediaOverlay.append(typePill, statusBadge);
+        photoWrap.append(mediaOverlay);
+
+        const content = document.createElement("div");
+        content.className = "owner-machinery-card-content";
+
+        const headerRow = document.createElement("div");
+        headerRow.className = "owner-card-header-row";
+        const titleBlock = document.createElement("div");
+        const title = document.createElement("h3");
+        title.textContent = listing.name;
+        title.className = "owner-machinery-card-title";
+        titleBlock.append(title);
+        const brandModel = [listing.brand, listing.model].filter(Boolean).join(" ");
+        if (brandModel) {
+            const brandLine = document.createElement("p");
+            brandLine.className = "owner-card-brand-line";
+            brandLine.textContent = brandModel;
+            titleBlock.append(brandLine);
+        }
+
+        const priceTag = document.createElement("div");
+        priceTag.className = "owner-card-price-tag";
+        priceTag.append(document.createTextNode(`₹${listing.price}`));
+        const priceUnitEl = document.createElement("small");
+        priceUnitEl.textContent = `/${listing.price_unit || "day"}`;
+        priceTag.append(priceUnitEl);
+        headerRow.append(titleBlock, priceTag);
+
+        const badgesContainer = document.createElement("div");
+        badgesContainer.className = "owner-card-badges";
 
         if (verStatus === "approved" && listing.verification_confidence != null) {
             const aiBadge = document.createElement("span");
@@ -886,7 +1010,6 @@ function renderFilteredListings() {
             badgesContainer.append(aiBadge);
         }
 
-        // Date breakdown info badge
         if (statusKey === "active" && Array.isArray(listing.remaining_available_ranges) && listing.remaining_available_ranges.length > 0) {
             const availBadge = document.createElement("span");
             availBadge.className = "owner-avail-dates-badge";
@@ -909,23 +1032,41 @@ function renderFilteredListings() {
             badgesContainer.append(pendingBadge);
         }
 
+        const metaStack = document.createElement("div");
+        metaStack.className = "owner-card-meta-stack";
+        const locationRow = document.createElement("div");
+        locationRow.className = "owner-card-location-row";
+        locationRow.append(
+            ownerCardSvg('<path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle>'),
+            document.createTextNode(listing.location || "Pickup location set")
+        );
+        metaStack.append(locationRow);
+
         const specs = listing.specifications || {};
-        card.append(createOwnerPhoto(listing));
-        const specSummary = Object.entries(specs)
-            .filter(([key, value]) => key !== "supported_features" && value != null && value !== "")
-            .map(([key, value]) => `${key.replaceAll("_", " ")}: ${value}`).join(" · ");
-        if (specSummary) details.textContent += ` · ${specSummary}`;
+        const specEntries = Object.entries(specs)
+            .filter(([key, value]) => key !== "supported_features" && value != null && value !== "");
+        if (specEntries.length > 0) {
+            const specRow = document.createElement("div");
+            specRow.className = "owner-card-specs-chips";
+            for (const [key, value] of specEntries.slice(0, 4)) {
+                const chip = document.createElement("span");
+                chip.className = "owner-spec-chip";
+                chip.textContent = `${key.replaceAll("_", " ")}: ${value}`;
+                specRow.append(chip);
+            }
+            metaStack.append(specRow);
+        }
+
+        let aiNoteEl = null;
         if (verStatus !== "approved" && (listing.verification_reason || listing.admin_verification_note)) {
-            const aiNote = document.createElement("p");
-            aiNote.className = `owner-ai-note ${verStatus === "rejected" ? "is-rejected" : "is-pending-review"}`;
-            aiNote.textContent = listing.admin_verification_note || listing.verification_reason;
-            card.append(aiNote);
+            aiNoteEl = document.createElement("p");
+            aiNoteEl.className = `owner-ai-note ${verStatus === "rejected" ? "is-rejected" : "is-pending-review"}`;
+            aiNoteEl.textContent = listing.admin_verification_note || listing.verification_reason;
         }
 
         const actions = document.createElement("div");
         actions.className = "owner-machinery-card-actions";
 
-        // Renew Listing button for Expired listings
         if (statusKey === "expired" || currentListingTab === "expired") {
             const renewBtn = document.createElement("button");
             renewBtn.type = "button";
@@ -974,12 +1115,14 @@ function renderFilteredListings() {
             }
         }
 
-        if (bookingInfo) {
-            content.append(badgesContainer, title, details, bookingInfo, actions);
-        } else {
-            content.append(badgesContainer, title, details, actions);
-        }
-        card.append(content);
+        content.append(headerRow);
+        if (badgesContainer.children.length > 0) content.append(badgesContainer);
+        content.append(metaStack);
+        if (aiNoteEl) content.append(aiNoteEl);
+        if (bookingInfo) content.append(bookingInfo);
+        content.append(actions);
+
+        card.append(photoWrap, content);
         listingsContainer.append(card);
     }
 }
@@ -1024,8 +1167,17 @@ function openRenewModal(listing) {
     renewModal.showModal();
 }
 
-if (closeRenewListingModal) closeRenewListingModal.addEventListener("click", () => renewModal?.close());
-if (cancelRenewListing) cancelRenewListing.addEventListener("click", () => renewModal?.close());
+if (closeRenewListingModal) closeRenewListingModal.addEventListener("click", () => closeOwnerDialogAnimated(renewModal));
+if (cancelRenewListing) cancelRenewListing.addEventListener("click", () => closeOwnerDialogAnimated(renewModal));
+if (renewModal) {
+    renewModal.addEventListener("click", event => {
+        if (event.target === renewModal) closeOwnerDialogAnimated(renewModal);
+    });
+    renewModal.addEventListener("cancel", event => {
+        event.preventDefault();
+        closeOwnerDialogAnimated(renewModal);
+    });
+}
 
 if (renewStartDate) {
     renewStartDate.addEventListener("input", () => {
@@ -1071,7 +1223,7 @@ if (renewForm) {
                 })
             });
             showOwnerFormToast("Listing renewed successfully and republished as active!");
-            renewModal.close();
+            closeOwnerDialogAnimated(renewModal);
             // Switch to Active Listings tab
             currentListingTab = "active";
             document.querySelectorAll(".owner-tab-btn").forEach(btn => {
@@ -1102,6 +1254,11 @@ function initOwnerTabs() {
             btn.classList.add("active");
             btn.setAttribute("aria-selected", "true");
             currentListingTab = btn.dataset.tab;
+            if (listingsContainer) {
+                listingsContainer.classList.remove("is-tab-switching");
+                void listingsContainer.offsetWidth;
+                listingsContainer.classList.add("is-tab-switching");
+            }
             renderFilteredListings();
         });
     });
@@ -1114,10 +1271,30 @@ if (document.readyState === "loading") {
 }
 
 async function loadListings() {
-    listingStatus.textContent = "Loading your listings…";
+    const isInitialEmpty = listingsContainer && listingsContainer.children.length === 0;
+    if (isInitialEmpty && window.AgriMachNetwork?.renderSkeleton) {
+        window.AgriMachNetwork.renderSkeleton(listingsContainer, "machinery", 2);
+    } else if (listingStatus) {
+        listingStatus.textContent = "Loading your listings…";
+    }
     try {
-        const result = await AgriMachApi.request("/machinery-owner", { headers: authHeaders() });
-        const list = Array.isArray(result) ? result : [];
+        let list;
+        if (typeof AgriMachApi.requestCached === "function") {
+            const res = await AgriMachApi.requestCached("/machinery-owner", {
+                headers: authHeaders(),
+                cacheKey: "/machinery-owner"
+            });
+            list = Array.isArray(res.data) ? res.data : [];
+            if (res.fromCache) {
+                window.AgriMachNetwork?.showStaleBadge?.(listingsContainer?.parentElement, res.cachedAt, loadListings);
+            } else {
+                window.AgriMachNetwork?.clearStaleBadge?.(listingsContainer?.parentElement);
+            }
+        } else {
+            const result = await AgriMachApi.request("/machinery-owner", { headers: authHeaders() });
+            list = Array.isArray(result) ? result : [];
+        }
+        window.AgriMachNetwork?.clearSkeleton?.(listingsContainer);
         renderListings(list);
         const editParam = new URLSearchParams(window.location.search).get("edit");
         if (editParam && list.length) {
@@ -1126,7 +1303,17 @@ async function loadListings() {
         }
     } catch (error) {
         console.error("Owner listings request failed:", error);
+        window.AgriMachNetwork?.clearSkeleton?.(listingsContainer);
         setMessage(listingStatus, error.message || "Could not load your listings.", true);
+        if (listingsContainer && isInitialEmpty && window.AgriMachNetwork?.createErrorCard) {
+            listingsContainer.replaceChildren(
+                window.AgriMachNetwork.createErrorCard({
+                    title: "Could not load machinery listings",
+                    message: error.message || "Check your connection and retry.",
+                    onRetry: loadListings
+                })
+            );
+        }
     }
 }
 
@@ -1155,13 +1342,28 @@ function renderOwnerConversations(conversations) {
     for (const conversation of conversations.slice(0, 4)) {
         const card = document.createElement("article");
         card.className = "owner-message-card";
+
+        const mainWrap = document.createElement("div");
+        mainWrap.className = "owner-message-main";
+
+        const farmerName = conversation.other_user?.name || "Farmer";
+        const avatar = document.createElement("div");
+        avatar.className = "owner-message-avatar";
+        avatar.setAttribute("aria-hidden", "true");
+        avatar.textContent = farmerName.trim().charAt(0).toUpperCase() || "F";
+
         const details = document.createElement("div");
         details.className = "owner-message-card-copy";
+
+        const topRow = document.createElement("div");
+        topRow.className = "owner-message-top-row";
         const title = document.createElement("h3");
-        title.textContent = conversation.other_user?.name || "Farmer";
+        title.textContent = farmerName;
         const machinery = document.createElement("p");
         machinery.className = "owner-message-machinery";
         machinery.textContent = conversation.machinery?.name || "Machinery conversation";
+        topRow.append(title, machinery);
+
         const preview = document.createElement("p");
         preview.className = "owner-message-preview";
         preview.textContent = conversation.last_message?.message_text || "No messages in this conversation yet.";
@@ -1169,7 +1371,9 @@ function renderOwnerConversations(conversations) {
         timestamp.textContent = conversation.last_message?.created_at
             ? formatMessageDate(conversation.last_message.created_at)
             : "No messages yet";
-        details.append(title, machinery, preview, timestamp);
+        details.append(topRow, preview, timestamp);
+        mainWrap.append(avatar, details);
+
         const actions = document.createElement("div");
         actions.className = "owner-message-card-actions";
         if (Number(conversation.unread_count) > 0) {
@@ -1180,11 +1384,11 @@ function renderOwnerConversations(conversations) {
         }
         const openButton = document.createElement("button");
         openButton.type = "button";
-        openButton.className = "btn btn-sm btn-outline";
-        openButton.textContent = "Open conversation";
+        openButton.className = "btn btn-sm btn-outline owner-open-chat-btn";
+        openButton.textContent = "Open chat →";
         openButton.addEventListener("click", () => openOwnerConversation(conversation));
         actions.append(openButton);
-        card.append(details, actions);
+        card.append(mainWrap, actions);
         recentMessagesContainer.append(card);
     }
 }
@@ -1213,7 +1417,7 @@ async function loadOwnerMessages() {
     if (unreadResult.status === "fulfilled") {
         const count = Number(unreadResult.value?.total_unread);
         if (Number.isInteger(count) && count >= 0) {
-            unreadCount.textContent = String(count);
+            animateOwnerStatCount(unreadCount, count);
             unreadNavCount.textContent = String(count);
             unreadNavCount.hidden = count === 0;
             unreadSummary.textContent = count === 1 ? "1 unread message" : `${count} unread messages`;
@@ -1614,4 +1818,12 @@ window.addEventListener("languageChanged", async (e) => {
             console.warn("Owner pickup location refresh error:", err);
         }
     }
+});
+
+window.AgriMachNetwork?.registerRefresh?.("owner-dashboard", async () => {
+    await Promise.allSettled([
+        loadListings(),
+        loadOwnerMessages(),
+        typeof loadOwnerBookings === "function" ? loadOwnerBookings() : Promise.resolve()
+    ]);
 });

@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
+  Award,
   BadgeCheck,
   Calendar,
   CheckCircle2,
@@ -7,10 +8,16 @@ import {
   Lock,
   MapPin,
   Navigation,
+  Phone,
   Star,
   X,
 } from "lucide-react";
-import { createBookingRequest, getSavedSession } from "../services/api";
+import {
+  createBookingRequest,
+  fetchAuthorizedOwnerContact,
+  fetchFarmerBookings,
+  getSavedSession,
+} from "../services/api";
 
 function localTodayISO() {
   const now = new Date();
@@ -37,6 +44,7 @@ export default function MachineryDetailModal({
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [bookingConfirmed, setBookingConfirmed] = useState(null);
+  const [authorizedOwnerPhone, setAuthorizedOwnerPhone] = useState(null);
 
   useEffect(() => {
     setStartDate(today);
@@ -44,7 +52,40 @@ export default function MachineryDetailModal({
     setPolicyAccepted(false);
     setErrorMsg("");
     setBookingConfirmed(null);
-  }, [machine?.id, today]);
+    setAuthorizedOwnerPhone(null);
+
+    let active = true;
+    const { token } = getSavedSession();
+    if (!machine?.dbId || !token || currentUser?.role !== "farmer") {
+      return undefined;
+    }
+
+    (async () => {
+      try {
+        const bookings = await fetchFarmerBookings(token);
+        if (!active || !Array.isArray(bookings)) return;
+        const accepted = bookings.find(
+          (b) =>
+            String(b.machinery_id) === String(machine.dbId) &&
+            String(b.status || "").toLowerCase() === "accepted"
+        );
+        if (!accepted?.id) {
+          setAuthorizedOwnerPhone(null);
+          return;
+        }
+        const contact = await fetchAuthorizedOwnerContact(token, accepted.id);
+        if (active) {
+          setAuthorizedOwnerPhone(contact?.owner_phone || null);
+        }
+      } catch {
+        if (active) setAuthorizedOwnerPhone(null);
+      }
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [machine?.id, machine?.dbId, currentUser?.role, today]);
 
   const daysCount = useMemo(() => {
     if (!startDate) return 1;
@@ -183,12 +224,29 @@ export default function MachineryDetailModal({
                 <Clock className="h-4 w-4 text-[#4ADE80]" />
                 <span>Operating Hours: {machine.operatingHours}</span>
               </p>
-              <p className="flex items-start gap-2 text-emerald-200/90">
-                <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#FACC15]" />
-                <span>
-                  Privacy Guard: Owner contact unlocks automatically after booking approval.
-                </span>
+              <p className="flex items-center gap-2 text-emerald-100">
+                <Award className="h-4 w-4 text-[#FACC15]" />
+                <span>Completed Rentals: {Number.isFinite(Number(machine.rentalsCount)) ? Number(machine.rentalsCount) : 0}</span>
               </p>
+              {authorizedOwnerPhone ? (
+                <p className="flex items-center gap-2 text-[#86EFAC]">
+                  <Phone className="h-4 w-4 shrink-0 text-[#4ADE80]" />
+                  <span>
+                    Owner Contact:{" "}
+                    <a
+                      href={`tel:${String(authorizedOwnerPhone).replace(/[^\d+]/g, "")}`}
+                      className="font-bold text-white underline hover:text-[#FACC15]"
+                    >
+                      {authorizedOwnerPhone}
+                    </a>
+                  </span>
+                </p>
+              ) : (
+                <p className="flex items-start gap-2 text-emerald-200/90">
+                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-[#FACC15]" />
+                  <span>Contact details available after booking acceptance</span>
+                </p>
+              )}
             </div>
 
             <button

@@ -222,7 +222,7 @@
 
         function showPhotoError(message) {
             if (!errorBox) return;
-            errorBox.innerHTML = `<span aria-hidden="true" style="font-size:1.15rem;margin-right:8px;">⚠️</span> <span>${message}</span>`;
+            errorBox.innerHTML = `<span class="photo-error-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"></path><line x1="12" y1="9" x2="12" y2="13"></line><line x1="12" y1="17" x2="12.01" y2="17"></line></svg></span> <span>${message}</span>`;
             errorBox.style.display = "flex";
         }
 
@@ -342,7 +342,7 @@
                     setPrimaryBtn.type = "button";
                     setPrimaryBtn.className = "btn-thumb-action";
                     setPrimaryBtn.setAttribute("title", "Make this the main machinery photo");
-                    setPrimaryBtn.textContent = "★ Set Primary";
+                    setPrimaryBtn.innerHTML = `<svg class="mach-svg-icon mach-svg-xs" viewBox="0 0 24 24" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon></svg> Set Primary`;
                     setPrimaryBtn.addEventListener("click", (e) => {
                         e.stopPropagation();
                         uploadedImagesList.forEach(item => item.isPrimary = false);
@@ -358,7 +358,7 @@
                 replaceBtn.type = "button";
                 replaceBtn.className = "btn-thumb-action";
                 replaceBtn.setAttribute("title", "Select a replacement image file");
-                replaceBtn.textContent = "🔄 Replace";
+                replaceBtn.innerHTML = `<svg class="mach-svg-icon mach-svg-xs" viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg> Replace`;
                 replaceBtn.addEventListener("click", (e) => {
                     e.stopPropagation();
                     const replaceInput = document.createElement("input");
@@ -962,6 +962,12 @@
         modal.addEventListener("click", (e) => {
             if (e.target === modal) closeModal();
         });
+
+        document.addEventListener("keydown", (e) => {
+            if (e.key === "Escape" && modal.classList.contains("is-open")) {
+                closeModal();
+            }
+        });
     }
 
     /* ==========================================================================
@@ -1073,6 +1079,24 @@
         }
     }
 
+    function initScrollReveal() {
+        const targets = document.querySelectorAll(".listing-section-card, #ownerListingsSection");
+        if (!targets.length || typeof window.IntersectionObserver !== "function") return;
+        const reduceMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        if (reduceMotion) return;
+
+        const observer = new IntersectionObserver((entries, obs) => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    entry.target.classList.add("is-in-view");
+                    obs.unobserve(entry.target);
+                }
+            });
+        }, { threshold: 0.08, rootMargin: "0px 0px -30px 0px" });
+
+        targets.forEach(el => observer.observe(el));
+    }
+
     function init() {
         initStepper();
         initCharCounter();
@@ -1084,6 +1108,7 @@
         initDraftSystem();
         initPreviewModal();
         initValidationAndSuccess();
+        initScrollReveal();
     }
 
     if (document.readyState === "loading") {

@@ -280,5 +280,82 @@ test("Farmer-Machinery Owner Chat System API Suite", async (t) => {
         assert.equal(pollRes.body.messages.length, 1);
         assert.equal(pollRes.body.messages[0].id, replyMessageId);
         assert.equal(pollRes.body.messages[0].message_text, replyText);
+        assert.ok(pollRes.body.other_user_presence, "Messages endpoint must return other_user_presence");
+        assert.equal(typeof pollRes.body.other_user_presence.is_online, "boolean");
+    });
+
+    await t.test("Presence & Chat Options: tracks Online/Offline state and last_seen_at timestamp", async () => {
+        // Owner goes offline manually
+        const offRes = await request("/api/chat/presence", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${ownerToken}` },
+            body: { status: "offline", manual: true }
+        });
+        assert.equal(offRes.status, 200);
+        assert.equal(offRes.body.is_online, false);
+        assert.equal(offRes.body.chat_status, "offline");
+        assert.ok(offRes.body.last_seen_at, "Offline presence must preserve exact last_seen_at timestamp");
+
+        // Farmer fetches conversations & messages and sees owner is Offline with last_seen_at
+        const convListForFarmer = await request("/api/chat/conversations", {
+            headers: { Authorization: `Bearer ${farmerToken}` }
+        });
+        assert.equal(convListForFarmer.status, 200);
+        const ownerEntry = convListForFarmer.body.conversations[0];
+        assert.equal(ownerEntry.other_user.is_online, false);
+        assert.ok(ownerEntry.other_user.last_seen_at);
+
+        // Even if owner fetches unread count while manually offline, manual offline preference holds
+        await request("/api/chat/unread-count", {
+            headers: { Authorization: `Bearer ${ownerToken}` }
+        });
+        const msgForFarmerWhileOff = await request(`/api/chat/conversations/${conversationId}/messages`, {
+            headers: { Authorization: `Bearer ${farmerToken}` }
+        });
+        assert.equal(msgForFarmerWhileOff.status, 200);
+        assert.equal(msgForFarmerWhileOff.body.other_user_presence.is_online, false);
+
+        // Owner switches back online manually
+        const onRes = await request("/api/chat/presence", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${ownerToken}` },
+            body: { status: "online", manual: true }
+        });
+        assert.equal(onRes.status, 200);
+        assert.equal(onRes.body.is_online, true);
+        assert.equal(onRes.body.chat_status, "auto");
+
+        // Farmer now sees owner as Online
+        const msgForFarmerWhileOn = await request(`/api/chat/conversations/${conversationId}/messages`, {
+            headers: { Authorization: `Bearer ${farmerToken}` }
+        });
+        assert.equal(msgForFarmerWhileOn.status, 200);
+        assert.equal(msgForFarmerWhileOn.body.other_user_presence.is_online, true);
+        assert.ok(msgForFarmerWhileOn.body.other_user_presence.last_seen_at);
+    });
+
+    await t.test("Messages UI exposes redesigned theme, Online/Offline controls, and Last Online day/time", () => {
+        const fs = require("node:fs");
+        const path = require("node:path");
+        const frontendDir = path.resolve(__dirname, "../../frontend");
+        const html = fs.readFileSync(path.join(frontendDir, "messages.html"), "utf8");
+        const js = fs.readFileSync(path.join(frontendDir, "messages.js"), "utf8");
+        const css = fs.readFileSync(path.join(frontendDir, "css/messages.css"), "utf8");
+
+        assert.match(html, /id="selfPresenceToggleBtn"/);
+        assert.match(html, /data-filter="online"/);
+        assert.match(html, /id="chatHeaderStatusText"/);
+        assert.match(html, /id="chatOptionsMenu"/);
+        assert.match(html, /id="chatOptionsLastOnline"/);
+
+        assert.match(js, /function formatLastOnline/);
+        assert.match(js, /function updateActiveChatPresence/);
+        assert.match(js, /\/chat\/presence/);
+        assert.match(js, /conv-presence-line/);
+
+        assert.match(css, /@keyframes msgNavBeam/);
+        assert.match(css, /@keyframes presencePulse/);
+        assert.match(css, /\.chat-options-popover/);
+        assert.match(css, /\.online-dot\.is-offline/);
     });
 });

@@ -2721,9 +2721,59 @@ body.lang-kn .bookings-pagination {
    Profile Dropdown Redesign (Reference Screenshot 2), Completed Tab & Thumbnails
    ========================================================================== */
 
-/* Navbar Brand & Layout Enhancements */
+/* ==========================================================================
+   AgriMachConnect - My Bookings UI/UX & Animation Redesign Layer
+   ========================================================================== */
+
+body.bookings-page {
+    background-color: #f3f9f5;
+    background-image:
+        radial-gradient(ellipse 75% 42% at 12% 0%, rgba(16, 185, 129, 0.09) 0%, transparent 62%),
+        radial-gradient(ellipse 65% 38% at 92% 10%, rgba(234, 179, 8, 0.08) 0%, transparent 58%);
+}
+
+/* Navbar Brand, Gradient & Animated Emerald Bottom Light Beam */
+header.bookings-header-nav,
 .bookings-header-nav {
-    background: #063B2E !important;
+    background: linear-gradient(135deg, #042419 0%, #063B2E 58%, #074636 100%) !important;
+    border-bottom: 1px solid rgba(52, 211, 153, 0.24);
+    box-shadow: 0 8px 30px rgba(3, 21, 11, 0.34), 0 1px 18px rgba(16, 185, 129, 0.14);
+}
+
+header.bookings-header-nav::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: -1px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent 0%, rgba(16, 185, 129, 0.35) 25%, #34d399 50%, rgba(250, 204, 21, 0.72) 60%, rgba(16, 185, 129, 0.35) 75%, transparent 100%);
+    background-size: 220% 100%;
+    animation: navEmeraldBeam 9s linear infinite;
+    pointer-events: none;
+}
+
+@keyframes navEmeraldBeam {
+    0% { background-position: 200% 0; }
+    100% { background-position: -200% 0; }
+}
+
+header.bookings-header-nav .nav-link {
+    padding: 9px 16px;
+    color: rgba(236, 253, 245, 0.9);
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease, color 200ms ease, box-shadow 200ms ease;
+}
+
+header.bookings-header-nav .nav-link:hover {
+    color: #ffffff;
+    background: rgba(52, 211, 153, 0.16);
+    transform: translateY(-1px);
+}
+
+header.bookings-header-nav .nav-link.nav-pill-active {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%);
+    border: 1px solid rgba(110, 231, 183, 0.48);
+    box-shadow: 0 4px 16px rgba(5, 150, 105, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
 .nav-brand-container {
@@ -3023,26 +3073,612 @@ body.lang-kn .bookings-pagination {
     color: #dc2626 !important;
 }
 
-/* Hero Section Enhancements */
+/* Hero Section Redesign & Animated Moving-Light Effects */
+.bookings-hero-card {
+    background: linear-gradient(125deg, #042419 0%, #063B2E 52%, #094937 100%);
+    border: 1.5px solid rgba(52, 211, 153, 0.3);
+    border-radius: 24px;
+    padding: clamp(24px, 3.6vw, 36px);
+    box-shadow: 0 20px 46px rgba(4, 36, 25, 0.2), 0 0 32px rgba(16, 185, 129, 0.14);
+    gap: 28px;
+    isolation: isolate;
+    animation: heroCardEntrance 0.52s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes heroCardEntrance {
+    from {
+        opacity: 0;
+        transform: translateY(-10px) scale(0.99);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.bookings-hero-card::before,
+.bookings-hero-card::after {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 0;
+}
+
+.bookings-hero-card::before {
+    width: 320px;
+    height: 320px;
+    top: -120px;
+    left: -70px;
+    background: radial-gradient(circle, rgba(16, 185, 129, 0.24) 0%, transparent 70%);
+    filter: blur(18px);
+    animation: heroOrbDrift 10s ease-in-out infinite alternate;
+}
+
+.bookings-hero-card::after {
+    width: 280px;
+    height: 280px;
+    bottom: -110px;
+    right: 16%;
+    background: radial-gradient(circle, rgba(250, 204, 21, 0.18) 0%, transparent 72%);
+    filter: blur(22px);
+    animation: heroOrbDrift 12s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes heroOrbDrift {
+    0% { transform: translate(0, 0) scale(1); }
+    100% { transform: translate(24px, -14px) scale(1.08); }
+}
+
+.bookings-hero-card .hero-overlay {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(112deg, transparent 22%, rgba(52, 211, 153, 0.12) 44%, rgba(250, 204, 21, 0.11) 53%, transparent 74%);
+    background-size: 240% 100%;
+    animation: heroBeamSweep 10s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 1;
+}
+
+@keyframes heroBeamSweep {
+    0% { background-position: 180% 0; }
+    50% { background-position: -40% 0; }
+    100% { background-position: 180% 0; }
+}
+
+.bookings-hero-card .hero-icon-badge {
+    width: 60px;
+    height: 60px;
+    border-radius: 18px;
+    background: linear-gradient(135deg, rgba(16, 185, 129, 0.28) 0%, rgba(5, 150, 105, 0.55) 100%);
+    border: 1.5px solid rgba(250, 204, 21, 0.45);
+    color: #fef08a;
+    box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25), 0 0 20px rgba(16, 185, 129, 0.28);
+    animation: heroIconFloat 5s ease-in-out infinite;
+}
+
+@keyframes heroIconFloat {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+}
+
+.bookings-hero-card .hero-tag {
+    padding: 5px 13px;
+    background: rgba(16, 185, 129, 0.2);
+    border: 1px solid rgba(52, 211, 153, 0.45);
+    color: #ecfdf5;
+    margin-bottom: 10px;
+    backdrop-filter: blur(8px);
+}
+
+.bookings-hero-card .hero-tag svg {
+    stroke: #34d399 !important;
+}
+
+.bookings-hero-card .hero-text h1 {
+    color: #ffffff;
+    font-size: clamp(1.85rem, 3.4vw, 2.45rem);
+    text-shadow: 0 2px 14px rgba(0, 0, 0, 0.28);
+}
+
+.bookings-hero-card .hero-text p {
+    color: rgba(236, 253, 245, 0.88);
+    font-size: 0.96rem;
+    line-height: 1.55;
+    max-width: 590px;
+}
+
 .hero-policy-pill {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    padding: 4px 12px;
+    gap: 7px;
+    padding: 6px 14px;
     border-radius: 999px;
-    background: rgba(16, 185, 129, 0.15);
-    border: 1px solid rgba(52, 211, 153, 0.35);
-    color: #d1fae5;
-    font-size: 0.8rem;
+    background: rgba(234, 179, 8, 0.16);
+    border: 1px solid rgba(250, 204, 21, 0.42);
+    color: #fef08a;
+    font-size: 0.82rem;
     font-weight: 700;
-    margin-top: 10px;
+    margin-top: 12px;
+    width: fit-content;
+    backdrop-filter: blur(8px);
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
+}
+
+.hero-policy-pill svg {
+    stroke: #facc15 !important;
+}
+
+.bookings-hero-card .hero-graphic {
+    position: relative;
+    z-index: 2;
+    max-width: 390px;
+    height: 175px;
+    border-radius: 18px;
+    border: 1.5px solid rgba(250, 204, 21, 0.28);
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.34), 0 0 24px rgba(250, 204, 21, 0.14);
+}
+
+.bookings-hero-card .hero-tractor-img {
+    transition: transform 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+    mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.45) 0%, black 26%);
+    -webkit-mask-image: linear-gradient(to right, rgba(0, 0, 0, 0.45) 0%, black 26%);
+}
+
+.bookings-hero-card:hover .hero-tractor-img {
+    transform: scale(1.04);
+}
+
+/* Status Tabs Dock Polish */
+.bookings-tabs-bar {
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1.5px solid rgba(16, 185, 129, 0.18);
+    border-radius: 20px;
+    padding: 9px;
+    box-shadow: 0 8px 24px rgba(6, 45, 25, 0.05), 0 0 18px rgba(16, 185, 129, 0.05);
+}
+
+.status-tab {
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease, border-color 200ms ease, box-shadow 200ms ease, color 200ms ease;
+}
+
+.status-tab:hover {
+    background: #effaf3;
+    transform: translateY(-2px);
+}
+
+.status-tab:active {
+    transform: translateY(0) scale(0.98);
+}
+
+.status-tab.active[data-status="all"] {
+    background: linear-gradient(135deg, #064e3b 0%, #059669 100%);
+    border-color: #059669;
+    color: #ffffff;
+    box-shadow: 0 6px 18px rgba(5, 150, 105, 0.28);
+}
+
+.status-tab.active[data-status="all"] .badge-all {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+
+.status-tab.active[data-status="pending"] {
+    background: linear-gradient(135deg, #fef3c7 0%, #fde68a 100%);
+    border-color: #f59e0b;
+    box-shadow: 0 4px 14px rgba(245, 158, 11, 0.18);
+}
+
+.status-tab.active[data-status="accepted"] {
+    background: linear-gradient(135deg, #dcfce7 0%, #d1fae5 100%);
+    border-color: #10b981;
+    box-shadow: 0 4px 14px rgba(16, 185, 129, 0.18);
+}
+
+.status-tab.active[data-status="rejected"] {
+    background: linear-gradient(135deg, #fee2e2 0%, #fecaca 100%);
+    border-color: #f87171;
+    box-shadow: 0 4px 14px rgba(239, 68, 68, 0.16);
+}
+
+.status-tab.active[data-status="cancelled"] {
+    background: linear-gradient(135deg, #f1f5f9 0%, #e2e8f0 100%);
+    border-color: #94a3b8;
+    box-shadow: 0 4px 12px rgba(71, 85, 105, 0.14);
+}
+
+.tab-badge {
+    transition: transform 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.status-tab.active .tab-badge {
+    transform: scale(1.07);
+}
+
+/* Search & Date Filter Dock Polish */
+.bookings-filters-bar {
+    background: rgba(255, 255, 255, 0.96);
+    border: 1.5px solid rgba(16, 185, 129, 0.18);
+    border-radius: 18px;
+    box-shadow: 0 8px 22px rgba(6, 45, 25, 0.05);
+}
+
+.filter-search-icon,
+.date-side-icon {
+    stroke: #059669;
+}
+
+#bookingSearchInput,
+.unified-date-picker-wrap {
+    border: 1.5px solid #cbd5e1;
+    border-radius: 12px;
+    background: #f8fcf9;
+}
+
+#bookingSearchInput:focus,
+.unified-date-picker-wrap:focus-within {
+    border-color: #10b981;
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.14);
+    background: #ffffff;
+}
+
+.filter-apply-btn {
+    position: relative;
+    overflow: hidden;
+    background: linear-gradient(135deg, #059669 0%, #047857 100%);
+    border-color: #047857;
+    box-shadow: 0 5px 16px rgba(5, 150, 105, 0.28);
+    transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease, filter 200ms ease;
+}
+
+.filter-apply-btn::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(115deg, transparent 30%, rgba(255, 255, 255, 0.26) 50%, transparent 70%);
+    transform: translateX(-120%);
+    transition: transform 0.55s ease;
+    pointer-events: none;
+}
+
+.filter-apply-btn:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 22px rgba(5, 150, 105, 0.38);
+    filter: brightness(1.04);
+}
+
+.filter-apply-btn:hover::after {
+    transform: translateX(120%);
+}
+
+.filter-apply-btn:active,
+.filter-reset-btn:active {
+    transform: translateY(0) scale(0.97);
+}
+
+.filter-reset-btn {
+    border: 1.5px solid #cbd5e1;
+    transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease, transform 180ms ease;
+}
+
+.filter-reset-btn:hover {
+    border-color: #10b981;
+    color: #065f46;
+    background: #ecfdf5;
+    transform: translateY(-1px);
+}
+
+.filter-reset-btn svg {
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.filter-reset-btn:hover svg {
+    transform: rotate(-160deg);
+}
+
+/* Bookings Cards Elevation, Status Bars & Micro-Interactions */
+.bookings-grid {
+    gap: 22px;
+}
+
+.booking-card {
+    border: 1.5px solid rgba(16, 185, 129, 0.16);
+    border-radius: 20px;
+    box-shadow: 0 10px 28px rgba(6, 45, 25, 0.05), 0 0 14px rgba(16, 185, 129, 0.04);
+    transition: transform 280ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 280ms ease, border-color 280ms ease;
+    overflow: hidden;
+    animation: bookingCardReveal 0.42s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+@keyframes bookingCardReveal {
+    from {
+        opacity: 0;
+        transform: translateY(16px) scale(0.985);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+    }
+}
+
+.booking-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 3.5px;
+    background: linear-gradient(90deg, #059669, #34d399);
+    opacity: 0.78;
+}
+
+.booking-card.card-pending::before {
+    background: linear-gradient(90deg, #d97706, #facc15);
+}
+
+.booking-card.card-accepted::before {
+    background: linear-gradient(90deg, #059669, #10b981, #facc15);
+    opacity: 1;
+}
+
+.booking-card.card-rejected::before,
+.booking-card.card-cancelled::before {
+    background: linear-gradient(90deg, #ef4444, #f87171);
+    opacity: 0.72;
+}
+
+.booking-card.card-completed::before {
+    background: linear-gradient(90deg, #0284c7, #10b981);
+}
+
+.booking-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 20px 42px rgba(6, 59, 46, 0.13), 0 0 22px rgba(16, 185, 129, 0.16);
+    border-color: rgba(16, 185, 129, 0.48);
+}
+
+.booking-card.card-accepted {
+    border-color: rgba(16, 185, 129, 0.38);
+    box-shadow: 0 10px 28px rgba(16, 185, 129, 0.11);
+}
+
+.booking-card.card-accepted:hover {
+    border-color: #10b981;
+    box-shadow: 0 22px 44px rgba(5, 150, 105, 0.18), 0 0 24px rgba(16, 185, 129, 0.22);
+}
+
+.card-booking-id {
+    font-size: 0.78rem;
+    color: #334155;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    padding: 3px 9px;
+    border-radius: 999px;
+}
+
+.card-machine-banner-wrap::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(120deg, transparent 28%, rgba(255, 255, 255, 0.12) 50%, transparent 72%);
+    transform: translateX(-110%);
+    transition: transform 0.65s ease;
+    pointer-events: none;
+}
+
+.booking-card:hover .card-machine-banner-wrap::after {
+    transform: translateX(110%);
+}
+
+.card-pickup-location {
+    background: #f6fbf7;
+    border: 1px solid #e0eee4;
+    border-radius: 12px;
+    padding: 10px 12px;
+    gap: 4px;
+}
+
+.pickup-address {
+    color: #1e293b;
+    font-weight: 600;
+}
+
+.card-details-list {
+    border-top-color: #eef4f0;
+}
+
+.card-detail-item {
+    grid-template-columns: 124px 1fr;
+    gap: 10px;
+}
+
+.detail-rupee-icon {
+    color: #d97706;
+}
+
+.btn-message-owner {
+    background: linear-gradient(135deg, #064e3b 0%, #059669 100%);
+    border-radius: 10px;
+    padding: 8px 15px;
+    box-shadow: 0 4px 12px rgba(5, 150, 105, 0.25);
+    transition: transform 180ms ease, box-shadow 180ms ease, filter 180ms ease;
+}
+
+.btn-message-owner:hover {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%);
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(5, 150, 105, 0.34);
+}
+
+.btn-view-details {
+    background: #f8fafc;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 8px 15px;
+    transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.btn-view-details:hover {
+    background: #ecfdf5;
+    border-color: #10b981;
+    color: #064e3b;
+    transform: translateY(-1px);
+}
+
+.cancel-booking-btn {
+    border-radius: 10px;
+    transition: transform 180ms ease, background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.cancel-booking-btn:hover:not(:disabled) {
+    transform: translateY(-1px);
+}
+
+/* Modal & Empty State Button Consistency */
+.details-modal {
+    width: min(720px, calc(100% - 28px));
+    border: 1.5px solid rgba(16, 185, 129, 0.3);
+    box-shadow: 0 26px 72px rgba(3, 28, 21, 0.34), 0 0 32px rgba(16, 185, 129, 0.16);
+    animation: modalScaleIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.details-modal::backdrop,
+.pickup-route-modal::backdrop,
+.cancel-modal::backdrop {
+    background: rgba(3, 28, 21, 0.68);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+}
+
+.details-modal-header {
+    background: linear-gradient(135deg, #042419 0%, #063B2E 100%);
+    padding: 18px 24px;
+    border-bottom: 2px solid rgba(234, 179, 8, 0.35);
+}
+
+.details-modal-content {
+    padding: 22px 24px;
+    background: linear-gradient(180deg, #ffffff 0%, #f9fcfa 100%);
+}
+
+.details-specs-grid {
+    padding: 16px;
+    background: #f8faf9;
+    border-radius: 14px;
+    border: 1px solid rgba(16, 185, 129, 0.22);
+}
+
+.details-spec-item {
+    padding: 9px 11px;
+    border-radius: 10px;
+    background: #ffffff;
+    border: 1px solid rgba(16, 185, 129, 0.14);
+}
+
+.details-modal .btn,
+.bookings-empty-state .btn,
+.cancel-modal .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 10px 18px;
+    border-radius: 10px;
+    font-weight: 700;
+    font-size: 0.9rem;
+    cursor: pointer;
+    text-decoration: none;
+    transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease, border-color 180ms ease;
+}
+
+.details-modal .btn-outline,
+.bookings-empty-state .btn-outline,
+.cancel-modal .btn-outline {
+    background: #ffffff;
+    border: 1.5px solid #cbd5e1;
+    color: #334155;
+}
+
+.details-modal .btn-outline:hover,
+.bookings-empty-state .btn-outline:hover,
+.cancel-modal .btn-outline:hover {
+    background: #f1f5f9;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.details-modal .btn-accent,
+.bookings-empty-state .btn-accent {
+    background: linear-gradient(135deg, #ffe082 0%, #facc15 48%, #eab308 100%);
+    border: 1px solid rgba(202, 138, 4, 0.45);
+    color: #052e16;
+    font-weight: 800;
+    box-shadow: 0 6px 18px rgba(234, 179, 8, 0.34);
+}
+
+.details-modal .btn-accent:hover,
+.bookings-empty-state .btn-accent:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 10px 24px rgba(234, 179, 8, 0.44);
+}
+
+.bookings-empty-state {
+    border: 1.5px dashed rgba(16, 185, 129, 0.35);
+    background: linear-gradient(180deg, #ffffff 0%, #f8fcf9 100%);
+    box-shadow: 0 12px 32px rgba(6, 45, 25, 0.05);
+}
+
+.pagination-btn {
+    border-radius: 10px;
+    border: 1.5px solid #cbd5e1;
+    transition: transform 180ms ease, border-color 180ms ease, background-color 180ms ease, color 180ms ease, box-shadow 180ms ease;
+}
+
+.pagination-btn:hover:not(:disabled) {
+    border-color: #10b981;
+    color: #065f46;
+    background: #ecfdf5;
+    transform: translateY(-1px);
+}
+
+.pagination-btn.active {
+    background: linear-gradient(135deg, #059669 0%, #047857 100%);
+    border-color: #047857;
+    box-shadow: 0 4px 14px rgba(5, 150, 105, 0.32);
+}
+
+@media (max-width: 768px) {
+    .bookings-hero-card {
+        padding: 22px 18px;
+        gap: 18px;
+    }
+
+    .bookings-hero-card .hero-graphic {
+        max-width: 100%;
+        width: 100%;
+        height: 150px;
+    }
+
+    .bookings-hero-card .hero-tractor-img {
+        mask-image: none;
+        -webkit-mask-image: none;
+    }
+}
+
+@media (max-width: 560px) {
+    .card-detail-item {
+        grid-template-columns: 112px 1fr;
+    }
 }
 
 /* Completed Tab & Badge Styles */
 .status-tab.active[data-status="completed"] {
-    background: #e0f2fe !important;
-    border-color: #7dd3fc !important;
+    background: linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%) !important;
+    border-color: #38bdf8 !important;
     color: #0369a1 !important;
+    box-shadow: 0 4px 14px rgba(14, 165, 233, 0.16);
 }
 
 .badge-completed {
@@ -3072,35 +3708,35 @@ body.lang-kn .bookings-pagination {
     align-items: center;
     gap: 6px;
     margin-top: 8px;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
     overflow-x: auto;
     padding: 2px 0;
 }
 
 .card-thumb-btn {
-    width: 46px;
+    width: 48px;
     height: 36px;
-    border-radius: 6px;
+    border-radius: 8px;
     overflow: hidden;
-    border: 1px solid #d1d5db;
+    border: 1.5px solid #cbd5e1;
     background: #062817;
     cursor: pointer;
-    padding: 0;
+    padding: 2px;
     flex-shrink: 0;
-    transition: all 0.18s ease;
+    transition: transform 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
 }
 
 .card-thumb-btn:hover,
 .card-thumb-btn.active {
-    border-color: #059669;
-    box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.45);
-    transform: scale(1.05);
+    border-color: #10b981;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.38);
+    transform: translateY(-1px) scale(1.04);
 }
 
 .card-thumb-img {
     width: 100%;
     height: 100%;
-    object-fit: cover;
+    object-fit: contain;
     display: block;
 }
 
@@ -3109,10 +3745,10 @@ body.lang-kn .bookings-pagination {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    background: #f8fafc;
-    border: 1px solid #e2e8f0;
+    background: linear-gradient(135deg, #f8faf9 0%, #f0fdf4 100%);
+    border: 1px solid rgba(16, 185, 129, 0.22);
     border-radius: 14px;
-    padding: 14px 20px;
+    padding: 16px 22px;
     margin: 16px 0;
 }
 
@@ -3120,14 +3756,14 @@ body.lang-kn .bookings-pagination {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     position: relative;
     z-index: 2;
 }
 
 .timeline-dot {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
     border-radius: 50%;
     background: #e2e8f0;
     color: #64748b;
@@ -3139,9 +3775,9 @@ body.lang-kn .bookings-pagination {
 }
 
 .timeline-step.is-completed .timeline-dot {
-    background: #059669;
+    background: linear-gradient(135deg, #10b981, #059669);
     color: #ffffff;
-    box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.2);
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.22);
 }
 
 .timeline-step.is-rejected .timeline-dot,
@@ -3151,7 +3787,7 @@ body.lang-kn .bookings-pagination {
 }
 
 .timeline-label {
-    font-size: 0.74rem;
+    font-size: 0.75rem;
     font-weight: 700;
     color: #64748b;
 }
@@ -3163,14 +3799,16 @@ body.lang-kn .bookings-pagination {
 .timeline-line {
     flex: 1;
     height: 3px;
+    border-radius: 999px;
     background: #e2e8f0;
     margin: 0 8px;
     position: relative;
-    top: -10px;
+    top: -11px;
+    transition: background-color 0.3s ease;
 }
 
 .timeline-line.is-completed {
-    background: #059669;
+    background: linear-gradient(90deg, #059669, #34d399);
 }
 
 /* Modal Eyebrow */
@@ -3178,7 +3816,7 @@ body.lang-kn .bookings-pagination {
     font-size: 0.72rem;
     font-weight: 800;
     letter-spacing: 0.08em;
-    color: #059669;
+    color: #facc15;
     text-transform: uppercase;
 }
 
@@ -3190,5 +3828,24 @@ body.lang-kn .bookings-pagination {
         animation-duration: 0.01ms !important;
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
+    }
+
+    header.bookings-header-nav::after,
+    .bookings-hero-card::before,
+    .bookings-hero-card::after,
+    .hero-overlay,
+    .hero-icon-badge,
+    .route-pulse-beacon,
+    .nav-notification-dot.pulse-active {
+        animation: none !important;
+    }
+
+    .booking-card:hover,
+    .status-tab:hover,
+    .nav-link:hover,
+    .filter-apply-btn:hover,
+    .bookings-hero-card:hover .hero-tractor-img,
+    .booking-card:hover .card-machine-banner-img {
+        transform: none !important;
     }
 }

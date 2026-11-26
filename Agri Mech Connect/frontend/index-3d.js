@@ -428,8 +428,31 @@
         });
     }
 
-    // 5. Scroll-Triggered Metric Counters
+    // 5. Scroll-Triggered Metric Counters & Fade-Up Reveal
     function initScrollCounters() {
+        const metricsSection = document.querySelector(".home-metrics-bar");
+        const metricCards = Array.from(document.querySelectorAll(".home-metric-card"));
+        const prefersReducedMotion = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+        if (metricsSection && metricCards.length) {
+            metricCards.forEach((card, index) => {
+                card.style.setProperty("--metric-delay", `${index * 90}ms`);
+            });
+            if (!prefersReducedMotion && typeof IntersectionObserver === "function") {
+                metricsSection.classList.add("metrics-reveal-ready");
+                const revealObserver = new IntersectionObserver((entries, obs) => {
+                    entries.forEach(entry => {
+                        if (!entry.isIntersecting) return;
+                        metricsSection.classList.add("is-visible");
+                        obs.unobserve(entry.target);
+                    });
+                }, { threshold: 0.15 });
+                revealObserver.observe(metricsSection);
+            } else {
+                metricsSection.classList.add("is-visible");
+            }
+        }
+
         const counters = document.querySelectorAll(".counter-val");
         if (!counters.length) return;
 

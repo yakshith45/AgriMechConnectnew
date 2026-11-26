@@ -15,6 +15,144 @@
     let currentPage = 1;
     const PAGE_SIZE = 6;
     let pendingCancelBookingId = null;
+    let activeDetailsBookingId = null;
+    const authorizedOwnerContacts = new Map();
+    const pendingOwnerContactRequests = new Map();
+
+    function escapeHtmlText(value) {
+        return String(value ?? "").replace(/[&<>"']/g, ch => ({
+            "&": "&amp;",
+            "<": "&lt;",
+            ">": "&gt;",
+            "\"": "&quot;",
+            "'": "&#39;"
+        }[ch]));
+    }
+
+    function pruneAuthorizedOwnerContacts(bookings = allBookings) {
+        if (!Array.isArray(bookings)) {
+            authorizedOwnerContacts.clear();
+            return;
+        }
+        const acceptedIds = new Set(
+            bookings
+                .filter(b => b && b.id != null && String(b.status || "").toLowerCase() === "accepted")
+                .map(b => String(b.id))
+        );
+        for (const key of authorizedOwnerContacts.keys()) {
+            if (!acceptedIds.has(key)) {
+                authorizedOwnerContacts.delete(key);
+            }
+        }
+    }
+
+    async function fetchAuthorizedOwnerContact(bookingId) {
+        if (!token || bookingId == null) return null;
+        const key = String(bookingId);
+        const matchingBooking = allBookings.find(
+            b => String(b.id) === key && String(b.status || "").toLowerCase() === "accepted"
+        );
+        if (!matchingBooking) {
+            authorizedOwnerContacts.delete(key);
+            return null;
+        }
+        if (pendingOwnerContactRequests.has(key)) {
+            return pendingOwnerContactRequests.get(key);
+        }
+
+        const requestPromise = (async () => {
+            try {
+                const res = await AgriMachApi.request(
+                    `/bookings/${encodeURIComponent(key)}/owner-contact`,
+                    {
+                        headers: farmerHeaders(),
+                        noRetry: true
+                    }
+                );
+                const phone = typeof res?.owner_phone === "string" && res.owner_phone.trim()
+                    ? res.owner_phone.trim()
+                    : null;
+                const entry = {
+                    authorized: true,
+                    owner_name: res?.owner_name || matchingBooking.owner_name || null,
+                    owner_phone: phone
+                };
+                authorizedOwnerContacts.set(key, entry);
+                return entry;
+            } catch (error) {
+                if (error?.status === 401 || error?.status === 403 || error?.status === 404) {
+                    authorizedOwnerContacts.delete(key);
+                    return { authorized: false, owner_phone: null };
+                }
+                return null;
+            } finally {
+                pendingOwnerContactRequests.delete(key);
+            }
+        })();
+
+        pendingOwnerContactRequests.set(key, requestPromise);
+        return requestPromise;
+    }
+
+    function renderAcceptedPhoneOrNoticeHtml(booking, contactEntry, includeCopy = true) {
+        if (String(booking?.status || "").toLowerCase() !== "accepted") {
+            return `<span class="owner-contact-link">Contact details available after booking acceptance</span>`;
+        }
+        if (contactEntry?.authorized && contactEntry.owner_phone) {
+            const safePhone = escapeHtmlText(contactEntry.owner_phone);
+            const telHref = String(contactEntry.owner_phone).replace(/[^\d+]/g, "");
+            return `
+                <a href="tel:${telHref}" class="owner-contact-link">${safePhone}</a>
+                ${includeCopy ? `
+                    <button type="button" class="contact-copy-btn" data-copy-phone="${safePhone}" title="Copy phone number" aria-label="Copy phone number">
+                        <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+                    </button>
+                ` : ""}
+            `;
+        }
+        if (contactEntry?.authorized && !contactEntry.owner_phone) {
+            return `<span class="owner-contact-link">Phone number not registered by owner</span>`;
+        }
+        if (contactEntry && contactEntry.authorized === false) {
+            return `<span class="owner-contact-link">Contact details available after booking acceptance</span>`;
+        }
+        return `<span class="owner-contact-link">Verifying owner contact...</span>`;
+    }
+
+    function bindCopyPhoneButton(rootEl) {
+        const copyBtn = rootEl?.querySelector("[data-copy-phone]");
+        if (!copyBtn || copyBtn.dataset.boundCopy === "true") return;
+        copyBtn.dataset.boundCopy = "true";
+        copyBtn.addEventListener("click", async (e) => {
+            e.stopPropagation();
+            const phone = copyBtn.dataset.copyPhone;
+            if (!phone) return;
+
+            let copied = false;
+            try {
+                if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
+                    await navigator.clipboard.writeText(phone);
+                    copied = true;
+                }
+            } catch (_) {}
+
+            if (!copied) {
+                try {
+                    const temp = document.createElement("textarea");
+                    temp.value = phone;
+                    temp.style.position = "fixed";
+                    temp.style.left = "-9999px";
+                    temp.style.top = "-9999px";
+                    document.body.appendChild(temp);
+                    temp.select();
+                    copied = document.execCommand("copy");
+                    document.body.removeChild(temp);
+                } catch (_) {}
+            }
+
+            showToast(copied ? `Copied phone number ${phone} to clipboard!` : `Phone: ${phone}`);
+        });
+    }
 
     // Authentication & Current User
     const token = localStorage.getItem("token");
@@ -23,6 +161,19 @@
         currentUser = JSON.parse(localStorage.getItem("user") || "null");
     } catch (e) {
         currentUser = null;
+    }
+
+    if (!token || !currentUser || !currentUser.id) {
+        window.location.replace("login.html?redirect=my-bookings.html");
+        return;
+    }
+    if (currentUser.role === "owner") {
+        window.location.replace("owner-dashboard.html");
+        return;
+    }
+    if (currentUser.role !== "farmer") {
+        window.location.replace("login.html");
+        return;
     }
 
     // DOM Elements - Bookings Grid & Controls
@@ -618,7 +769,7 @@
      */
     function createBookingCard(booking, cardIndex = 0) {
         const card = document.createElement("article");
-        card.className = `booking-card ${booking.status === "accepted" ? "card-accepted" : ""}`.trim();
+        card.className = `booking-card card-${booking.status || "pending"}`.trim();
         card.id = `booking-card-${booking.id}`;
         card.style.animationDelay = `${cardIndex * 0.05}s`;
 
@@ -733,32 +884,26 @@
             `;
         }
 
-        // Privacy Guard: Owner Phone & Chat button ONLY if booking is accepted!
-        let ownerContactHtml = "";
-        if (booking.status === "accepted") {
-            const phoneText = booking.owner_phone || (i18n ? i18n.t("myBookings.ownerContact", "Contact Available") : "Contact Available");
-            const phonePillHtml = booking.owner_phone ? `
-                <div class="owner-contact-pill">
-                    <a href="tel:${booking.owner_phone}" class="owner-contact-link">${booking.owner_phone}</a>
-                    <button type="button" class="contact-copy-btn" data-copy-phone="${booking.owner_phone}" title="Copy phone number" aria-label="Copy phone number">
-                        <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
-                    </button>
-                </div>
-            ` : `
-                <div class="owner-contact-pill">
-                    <span class="owner-contact-link">${phoneText}</span>
-                </div>
-            `;
+        // Privacy Guard: Always show Owner Contact row; reveal real phone ONLY if authorized by backend after acceptance
+        const isAccepted = String(booking.status || "").toLowerCase() === "accepted";
+        const contactEntry = isAccepted ? authorizedOwnerContacts.get(String(booking.id)) : null;
+        const showChatButton = isAccepted && !(contactEntry && contactEntry.authorized === false);
+        const phonePillContent = isAccepted
+            ? renderAcceptedPhoneOrNoticeHtml(booking, contactEntry, true)
+            : `<span class="owner-contact-link">Contact details available after booking acceptance</span>`;
 
-            ownerContactHtml = `
-                <div class="card-detail-item card-detail-contact">
-                    <div class="detail-label">
-                        <svg class="detail-icon" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
-                        <span>${ownerContactLabel}</span>
-                    </div>
-                    <div class="detail-value detail-value-contact">
-                        <div class="owner-contact-row">
-                            ${phonePillHtml}
+        const ownerContactHtml = `
+            <div class="card-detail-item card-detail-contact">
+                <div class="detail-label">
+                    <svg class="detail-icon" viewBox="0 0 24 24"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>
+                    <span>${ownerContactLabel}</span>
+                </div>
+                <div class="detail-value detail-value-contact">
+                    <div class="owner-contact-row">
+                        <div class="owner-contact-pill">
+                            ${phonePillContent}
+                        </div>
+                        ${showChatButton ? `
                             <button type="button" class="btn-card-chat"
                                     data-chat-machinery="${booking.machinery_id}"
                                     data-chat-booking="${booking.id}"
@@ -770,11 +915,11 @@
                                 </svg>
                                 <span>${chatBtnText}</span>
                             </button>
-                        </div>
+                        ` : ""}
                     </div>
                 </div>
-            `;
-        }
+            </div>
+        `;
 
         // Action Buttons Row (Unified Cancellation 2-Hour Window for Pending and Accepted)
         let actionsRowHtml = "";
@@ -922,6 +1067,7 @@
             </div>
 
             ${statusNoticeHtml}
+            ${actionsRowHtml}
         `;
 
         // Thumbnail click switcher
@@ -939,47 +1085,28 @@
         });
 
         // Image fallback handler
-        const imgEl = card.querySelector(".card-machine-img");
+        const imgEl = card.querySelector(".card-machine-banner-img");
         if (imgEl) {
             imgEl.addEventListener("error", () => {
                 const wrap = imgEl.parentElement;
                 if (wrap) {
-                    wrap.innerHTML = `<div class="card-machine-placeholder" aria-hidden="true">${catIcon}</div>`;
+                    wrap.innerHTML = `<div class="card-machine-banner-placeholder" aria-hidden="true">${catIcon}</div>`;
                 }
             }, { once: true });
         }
 
-        // Copy contact button handler
-        const copyBtn = card.querySelector("[data-copy-phone]");
-        if (copyBtn) {
-            copyBtn.addEventListener("click", async (e) => {
-                e.stopPropagation();
-                const phone = copyBtn.dataset.copyPhone;
-                if (!phone) return;
-
-                let copied = false;
-                try {
-                    if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
-                        await navigator.clipboard.writeText(phone);
-                        copied = true;
-                    }
-                } catch (_) {}
-
-                if (!copied) {
-                    try {
-                        const temp = document.createElement("textarea");
-                        temp.value = phone;
-                        temp.style.position = "fixed";
-                        temp.style.left = "-9999px";
-                        temp.style.top = "-9999px";
-                        document.body.appendChild(temp);
-                        temp.select();
-                        copied = document.execCommand("copy");
-                        document.body.removeChild(temp);
-                    } catch (_) {}
+        // Copy contact button handler + live backend authorization check when accepted
+        bindCopyPhoneButton(card);
+        if (isAccepted && (!contactEntry || !contactEntry.authorized)) {
+            void fetchAuthorizedOwnerContact(booking.id).then(resolved => {
+                const pill = card.querySelector(".card-detail-contact .owner-contact-pill");
+                if (pill) {
+                    pill.innerHTML = renderAcceptedPhoneOrNoticeHtml(booking, resolved, true);
+                    bindCopyPhoneButton(card);
                 }
-
-                showToast(copied ? `Copied phone number ${phone} to clipboard!` : `Phone: ${phone}`);
+                if (resolved && resolved.authorized === false) {
+                    card.querySelector(".btn-card-chat")?.remove();
+                }
             });
         }
 
@@ -1036,6 +1163,7 @@
      */
     function openBookingDetailsModal(booking) {
         if (!detailsModal || !detailsModalContent) return;
+        activeDetailsBookingId = booking.id;
 
         const { icon: catIcon, label: catLabel } = getMachineryCategory(booking.machinery_type);
         const formattedDate = formatDateDisplay(booking.booking_date);
@@ -1069,10 +1197,18 @@
             }
         }
 
-        // Privacy: Show owner phone ONLY if accepted
-        const phoneDisplay = (booking.status === "accepted" && booking.owner_phone)
-            ? `<a href="tel:${booking.owner_phone}" style="color:#059669;font-weight:700;">${booking.owner_phone}</a>`
-            : `<em style="color:#64748b;font-size:0.85rem;">${(window.AgriMachI18n ? AgriMachI18n.t("myBookings.hiddenForPrivacy", "Hidden for privacy until booking acceptance") : "Hidden for privacy until booking acceptance")}</em>`;
+        // Privacy: Show owner phone ONLY after backend confirms accepted booking
+        const isAcceptedBooking = String(booking.status || "").toLowerCase() === "accepted";
+        const modalContactEntry = isAcceptedBooking ? authorizedOwnerContacts.get(String(booking.id)) : null;
+        const phoneDisplay = isAcceptedBooking
+            ? (modalContactEntry?.authorized && modalContactEntry.owner_phone
+                ? `<a href="tel:${String(modalContactEntry.owner_phone).replace(/[^\d+]/g, "")}" style="color:#059669;font-weight:700;">${escapeHtmlText(modalContactEntry.owner_phone)}</a>`
+                : modalContactEntry?.authorized
+                    ? `<em style="color:#64748b;font-size:0.85rem;">Phone number not registered by owner</em>`
+                    : modalContactEntry && modalContactEntry.authorized === false
+                        ? `<em style="color:#64748b;font-size:0.85rem;">Contact details available after booking acceptance</em>`
+                        : `<em style="color:#64748b;font-size:0.85rem;">Verifying owner contact...</em>`)
+            : `<em style="color:#64748b;font-size:0.85rem;">Contact details available after booking acceptance</em>`;
 
         const bIdLabel = window.AgriMachI18n ? AgriMachI18n.t("myBookings.bookingId", "Booking ID") : "Booking ID";
         const statusLabel = window.AgriMachI18n ? AgriMachI18n.t("bookings.status", "Status") : "Status";
@@ -1167,7 +1303,7 @@
                 </div>
                 <div class="details-spec-item">
                     <strong>${contactLabel}</strong>
-                    <span>${phoneDisplay}</span>
+                    <span id="modalOwnerContactVal">${phoneDisplay}</span>
                 </div>
                 <div class="details-spec-item" style="grid-column: 1 / -1;">
                     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
@@ -1229,6 +1365,23 @@
             detailsModal.close();
             openFarmerConversation(booking);
         });
+
+        if (isAcceptedBooking) {
+            void fetchAuthorizedOwnerContact(booking.id).then(resolved => {
+                if (activeDetailsBookingId !== booking.id) return;
+                const valEl = detailsModalContent.querySelector("#modalOwnerContactVal");
+                if (!valEl) return;
+                if (resolved?.authorized && resolved.owner_phone) {
+                    const safePhone = escapeHtmlText(resolved.owner_phone);
+                    const telHref = String(resolved.owner_phone).replace(/[^\d+]/g, "");
+                    valEl.innerHTML = `<a href="tel:${telHref}" style="color:#059669;font-weight:700;">${safePhone}</a>`;
+                } else if (resolved?.authorized) {
+                    valEl.innerHTML = `<em style="color:#64748b;font-size:0.85rem;">Phone number not registered by owner</em>`;
+                } else {
+                    valEl.innerHTML = `<em style="color:#64748b;font-size:0.85rem;">Contact details available after booking acceptance</em>`;
+                }
+            });
+        }
 
         if (typeof detailsModal.showModal === "function") {
             detailsModal.showModal();
@@ -1572,6 +1725,7 @@
                 body: JSON.stringify({ status: "cancelled" })
             });
 
+            authorizedOwnerContacts.delete(String(idToCancel));
             closeCancelConfirmationModal();
             showToast(result.message || "Booking successfully cancelled.");
             showMessage(result.message || "Booking request cancelled.", false);
@@ -1603,20 +1757,52 @@
                 toggleSkeletons(true);
             }
 
-            const result = await AgriMachApi.request("/bookings/farmer", {
-                headers: farmerHeaders()
-            });
+            const cacheWrap = bookingList?.parentElement;
+            let result;
+            if (typeof AgriMachApi.requestCached === "function") {
+                const res = await AgriMachApi.requestCached("/bookings/farmer", {
+                    headers: farmerHeaders(),
+                    cacheKey: "/bookings/farmer"
+                });
+                result = res.data;
+                if (res.fromCache) {
+                    window.AgriMachNetwork?.showStaleBadge?.(cacheWrap, res.cachedAt, loadFarmerBookings);
+                } else {
+                    window.AgriMachNetwork?.clearStaleBadge?.(cacheWrap);
+                }
+            } else {
+                result = await AgriMachApi.request("/bookings/farmer", {
+                    headers: farmerHeaders()
+                });
+            }
 
             allBookings = Array.isArray(result) ? result : [];
+            pruneAuthorizedOwnerContacts(allBookings);
             toggleSkeletons(false);
             showMessage("");
 
             updateTabCounts();
             applyCurrentFilters();
+            if (detailsModal?.open && activeDetailsBookingId != null) {
+                const refreshed = allBookings.find(b => String(b.id) === String(activeDetailsBookingId));
+                if (refreshed) {
+                    openBookingDetailsModal(refreshed);
+                }
+            }
         } catch (error) {
             console.error("Farmer bookings fetch failed:", error);
             toggleSkeletons(false);
-            showMessage(error.message || "Could not load your machinery bookings.", true);
+            const errMsg = error instanceof Error ? error.message : "Could not load your machinery bookings.";
+            showMessage(errMsg, true);
+            if (allBookings.length === 0 && bookingList && window.AgriMachNetwork?.createErrorCard) {
+                bookingList.replaceChildren(
+                    window.AgriMachNetwork.createErrorCard({
+                        title: "Could not load your bookings",
+                        message: errMsg,
+                        onRetry: loadFarmerBookings
+                    })
+                );
+            }
         }
     }
 
@@ -1786,6 +1972,7 @@
 
         if (logoutBtn) {
             logoutBtn.addEventListener("click", () => {
+                AgriMachApi.clearUserCache?.();
                 localStorage.removeItem("token");
                 localStorage.removeItem("user");
                 window.location.href = "login.html";
@@ -1834,12 +2021,28 @@
 
         // Listen for language change events
         window.addEventListener("languageChanged", () => {
-            renderBookingsList();
+            renderCurrentPage();
             updateTabCounts();
         });
 
         // Auto-refresh bookings list every 30 seconds
+        // Auto-refresh bookings list every 30 seconds and on tab/focus/status broadcast
         const refreshTimer = window.setInterval(loadFarmerBookings, 30000);
+        document.addEventListener("visibilitychange", () => {
+            if (!document.hidden) void loadFarmerBookings();
+        });
+        window.addEventListener("focus", () => {
+            void loadFarmerBookings();
+        });
+        window.addEventListener("storage", (event) => {
+            if (event.key === "agri_mech_booking_sync") void loadFarmerBookings();
+        });
+        if (typeof BroadcastChannel !== "undefined") {
+            try {
+                const syncChannel = new BroadcastChannel("agri_mech_bookings");
+                syncChannel.onmessage = () => void loadFarmerBookings();
+            } catch (_) {}
+        }
         window.addEventListener("beforeunload", () => {
             window.clearInterval(refreshTimer);
         });
@@ -1850,5 +2053,8 @@
     setupEventListeners();
     loadUnreadCount();
     loadFarmerBookings();
+    window.AgriMachNetwork?.registerRefresh?.("my-bookings", async () => {
+        await Promise.allSettled([loadFarmerBookings(), loadUnreadCount()]);
+    });
 
 })();

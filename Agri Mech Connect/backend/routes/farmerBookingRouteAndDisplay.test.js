@@ -42,6 +42,9 @@ test('Farmer My Bookings Interactive Route and Range Validation Suite', async (t
         assert.ok(css.includes('.card-duration-chip'), 'Must contain .card-duration-chip');
         assert.ok(css.includes('.menu-location-card'), 'Must contain .menu-location-card for saved location');
         assert.ok(css.includes('.booking-status-timeline'), 'Must contain .booking-status-timeline');
+        assert.ok(css.includes('heroBeamSweep'), 'Must contain @keyframes heroBeamSweep animation');
+        assert.ok(css.includes('navEmeraldBeam'), 'Must contain @keyframes navEmeraldBeam animation');
+        assert.ok(css.includes('bookingCardReveal'), 'Must contain @keyframes bookingCardReveal card entrance');
     });
 
     // 3. Validate Date Range and Inclusive Days Duration Logic
@@ -106,6 +109,9 @@ test('Farmer My Bookings Interactive Route and Range Validation Suite', async (t
         assert.ok(js.includes('routeModalCloseBtn.addEventListener'), 'Must wire close button');
         assert.ok(js.includes('useCurrentLocationBtn.addEventListener'), 'Must wire GPS button');
         assert.ok(js.includes('google.com/maps/dir'), 'Must generate Google Maps directions URL');
+        assert.ok(js.includes('openBookingDetailsModal'), 'Must define openBookingDetailsModal');
+        assert.ok(js.includes('${actionsRowHtml}'), 'Must render actionsRowHtml inside createBookingCard');
+        assert.ok(!js.includes('renderBookingsList()'), 'Must invoke renderCurrentPage() on language change');
     });
 
     // 6. Validate Profile Dropdown matching Reference Screenshot 2
