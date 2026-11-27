@@ -14,8 +14,6 @@ const pickupAddressInput = document.getElementById("location");
 const pickupSearchResults = document.getElementById("pickupSearchResults");
 const pickupLocationMessage = document.getElementById("pickupLocationMessage");
 const useCurrentPickupLocationButton = document.getElementById("useCurrentPickupLocation");
-const recentMessagesContainer = document.getElementById("ownerRecentMessages");
-const messagesStatus = document.getElementById("ownerMessagesStatus");
 const chatDialog = document.getElementById("ownerChatDialog");
 const chatHistory = document.getElementById("ownerChatHistory");
 const chatStatus = document.getElementById("ownerChatStatus");
@@ -214,34 +212,76 @@ async function openOwnerStatDialog(type) {
     }
 }
 
-function animateOwnerStatCount(element, targetValue) {
+function setOwnerStatLoadingState(element, loading, fallbackText = "—") {
     if (!element) return;
+    element.classList?.toggle("is-stat-loading", Boolean(loading));
+    element.setAttribute?.("aria-busy", loading ? "true" : "false");
+    if (!loading && element.textContent === "—") {
+        element.textContent = fallbackText;
+    }
+}
+
+function animateOwnerStatCount(element, targetValue, options = {}) {
+    if (!element) return;
+    element.classList?.remove("is-stat-loading");
+    element.setAttribute?.("aria-busy", "false");
+
     const target = Number(targetValue);
     if (!Number.isFinite(target) || target < 0) {
-        element.textContent = String(targetValue);
+        element.textContent = String(targetValue ?? "—");
         delete element.dataset.animatedTarget;
         return;
     }
+
     const prevTarget = element.dataset.animatedTarget;
-    if (prevTarget === String(target) && element.textContent === String(target)) {
+    const isInitialReveal = element.dataset.hasAnimated !== "true" || options.fromZero === true;
+    if (!isInitialReveal && prevTarget === String(target) && element.textContent === String(target)) {
         return;
     }
+
     element.dataset.animatedTarget = String(target);
+    element.dataset.hasAnimated = "true";
+
     const reduceMotion = typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduceMotion) {
+        if (element._countRaf) {
+            window.cancelAnimationFrame(element._countRaf);
+            element._countRaf = null;
+        }
         element.textContent = String(target);
         return;
     }
-    const startVal = Number.isFinite(Number(element.textContent)) ? Number(element.textContent) : 0;
+
+    const triggerPulse = () => {
+        if (!element.classList) return;
+        element.classList.remove("is-stat-updated");
+        void element.offsetWidth;
+        element.classList.add("is-stat-updated");
+    };
+
+    const startVal = isInitialReveal
+        ? 0
+        : (Number.isFinite(Number(element.textContent)) ? Number(element.textContent) : 0);
+
+    element.textContent = String(startVal);
+    element.dataset.countStart = String(startVal);
+
     if (startVal === target) {
-        element.textContent = String(target);
+        triggerPulse();
         return;
     }
+
     if (element._countRaf) window.cancelAnimationFrame(element._countRaf);
-    const startTime = performance.now();
-    const duration = 520;
+    const startTime = typeof performance !== "undefined" && typeof performance.now === "function"
+        ? performance.now()
+        : Date.now();
+    const duration = Number.isFinite(options.duration)
+        ? Math.max(250, options.duration)
+        : (isInitialReveal ? 1350 : 750);
+
     const step = (now) => {
-        const elapsed = Math.min(1, (now - startTime) / duration);
+        const currentNow = typeof now === "number" ? now : Date.now();
+        const elapsed = Math.min(1, Math.max(0, (currentNow - startTime) / duration));
         const eased = 1 - Math.pow(1 - elapsed, 3);
         const current = Math.round(startVal + (target - startVal) * eased);
         element.textContent = String(current);
@@ -250,6 +290,7 @@ function animateOwnerStatCount(element, targetValue) {
         } else {
             element.textContent = String(target);
             element._countRaf = null;
+            triggerPulse();
         }
     };
     element._countRaf = window.requestAnimationFrame(step);
@@ -419,12 +460,40 @@ function createOwnerMap(element, center, zoom = 12) {
     });
     window.L.circle(SULLIA_CENTER, {
         radius: 25000,
-        color: "#b48b36",
-        fillColor: "#d6b35c",
-        fillOpacity: 0.08,
-        weight: 1
+        color: "#087F5B",
+        fillColor: "#F2C14E",
+        fillOpacity: 0.06,
+        weight: 1.5,
+        dashArray: "6 5"
     }).addTo(map);
     return map;
+}
+
+function createOwnerMapIcon(variant = "available") {
+    if (!window.L || typeof window.L.divIcon !== "function") return null;
+    const isOwner = variant === "owner";
+    const isAvailable = variant === "available";
+    const bg = isOwner ? "#103D30" : (isAvailable ? "#087F5B" : "#64748B");
+    const ring = isOwner ? "#F2C14E" : "#FFFFFF";
+    const inner = isOwner
+        ? '<circle cx="12" cy="12" r="4.5" fill="#F2C14E"></circle>'
+        : '<path d="M7 14h8l2-4H9l-2 4Z" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linejoin="round"></path><circle cx="9.5" cy="15.5" r="1.5" fill="#FFFFFF"></circle><circle cx="14.5" cy="15.5" r="1.5" fill="#FFFFFF"></circle>';
+    return window.L.divIcon({
+        className: `owner-map-div-icon is-${variant}`,
+        html: `<span class="owner-map-pin-badge" style="background:${bg};border-color:${ring};"><svg viewBox="0 0 24 24" aria-hidden="true">${inner}</svg></span>`,
+        iconSize: [34, 34],
+        iconAnchor: [17, 17],
+        popupAnchor: [0, -16]
+    });
+}
+
+function fitOwnerDashboardMap(points = [], fallbackCenter = SULLIA_CENTER) {
+    if (!ownerMap || !ownerListingLayer) return;
+    if (points.length && typeof ownerListingLayer.getBounds === "function") {
+        ownerMap.fitBounds(ownerListingLayer.getBounds().pad(0.18), { maxZoom: 13 });
+    } else {
+        ownerMap.setView(fallbackCenter, 12);
+    }
 }
 
 function renderOwnerMap(listings) {
@@ -439,12 +508,18 @@ function renderOwnerMap(listings) {
         ownerMap = createOwnerMap(mapElement, center);
         if (!ownerMap) return;
         ownerListingLayer = window.L.featureGroup().addTo(ownerMap);
+        document.getElementById("ownerFitMapBtn")?.addEventListener("click", () => {
+            fitOwnerDashboardMap(ownerMap._lastPoints || [], center);
+        });
     }
     ownerListingLayer.clearLayers();
     const points = [];
     if (Number.isFinite(savedLatitude) && Number.isFinite(savedLongitude)) {
-        const selectedLocationMarker = window.L.marker([savedLatitude, savedLongitude])
-            .bindPopup("Your confirmed owner location");
+        const ownerIcon = createOwnerMapIcon("owner");
+        const selectedLocationMarker = window.L.marker(
+            [savedLatitude, savedLongitude],
+            ownerIcon ? { icon: ownerIcon } : undefined
+        ).bindPopup(`<strong>Your Confirmed Owner Base</strong><br>${escapeMapText(signedInOwner?.selected_location || "Sullia Service Zone")}`);
         ownerListingLayer.addLayer(selectedLocationMarker);
         points.push([savedLatitude, savedLongitude]);
     }
@@ -452,13 +527,21 @@ function renderOwnerMap(listings) {
         const latitude = Number(listing.latitude);
         const longitude = Number(listing.longitude);
         if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) continue;
-        const marker = window.L.marker([latitude, longitude])
-            .bindPopup(`<strong>${escapeMapText(listing.name)}</strong><br>${escapeMapText(listing.location)}<br>${listing.availability ? "Available" : "Unavailable"}`);
+        const statusKey = getListingStatus(listing);
+        const variant = statusKey === "active" ? "available" : "inactive";
+        const listingIcon = createOwnerMapIcon(variant);
+        const rateLabel = listing.price != null ? `₹${escapeMapText(listing.price)}/${escapeMapText(listing.price_unit || "day")}` : "";
+        const marker = window.L.marker(
+            [latitude, longitude],
+            listingIcon ? { icon: listingIcon } : undefined
+        ).bindPopup(
+            `<strong>${escapeMapText(listing.name)}</strong><br>${escapeMapText(listing.location || "Pickup location")}<br><span>${rateLabel}${rateLabel ? " · " : ""}${listing.availability ? "Available" : "Unavailable"}</span>`
+        );
         ownerListingLayer.addLayer(marker);
         points.push([latitude, longitude]);
     }
-    if (points.length) ownerMap.fitBounds(ownerListingLayer.getBounds().pad(0.15), { maxZoom: 13 });
-    else ownerMap.setView(center, 12);
+    ownerMap._lastPoints = points;
+    fitOwnerDashboardMap(points, center);
     window.setTimeout(() => ownerMap.invalidateSize(), 0);
 }
 
@@ -897,8 +980,11 @@ function renderFilteredListings() {
     animateOwnerStatCount(availableCount, allOwnerListings.filter(l => getListingStatus(l) === "active").length);
 
     const selectedLocEl = document.getElementById("ownerSelectedLocation");
-    if (selectedLocEl && signedInOwner?.role === "owner" && signedInOwner?.selected_location) {
-        selectedLocEl.textContent = signedInOwner.selected_location;
+    if (selectedLocEl) {
+        selectedLocEl.textContent =
+            signedInOwner?.selected_location ||
+            allOwnerListings.find(l => l.location)?.location ||
+            "Sullia service zone (25 km)";
     }
 
     renderOwnerMap(allOwnerListings);
@@ -1303,6 +1389,8 @@ async function loadListings() {
         }
     } catch (error) {
         console.error("Owner listings request failed:", error);
+        setOwnerStatLoadingState(document.getElementById("ownerMachineryCount"), false);
+        setOwnerStatLoadingState(document.getElementById("ownerAvailableCount"), false);
         window.AgriMachNetwork?.clearSkeleton?.(listingsContainer);
         setMessage(listingStatus, error.message || "Could not load your listings.", true);
         if (listingsContainer && isInitialEmpty && window.AgriMachNetwork?.createErrorCard) {
@@ -1317,12 +1405,6 @@ async function loadListings() {
     }
 }
 
-function setOwnerMessagesStatus(text, isError = false) {
-    if (!messagesStatus) return;
-    messagesStatus.className = `form-feedback ${isError ? "error" : ""}`;
-    messagesStatus.textContent = text;
-}
-
 function formatMessageDate(dateValue) {
     const date = new Date(dateValue);
     if (Number.isNaN(date.getTime())) return "Date unavailable";
@@ -1332,105 +1414,31 @@ function formatMessageDate(dateValue) {
     }).format(date);
 }
 
-function renderOwnerConversations(conversations) {
-    recentMessagesContainer.replaceChildren();
-    if (!conversations.length) {
-        setOwnerMessagesStatus("No conversations yet. Messages from farmers will appear here.");
-        return;
-    }
-    setOwnerMessagesStatus("");
-    for (const conversation of conversations.slice(0, 4)) {
-        const card = document.createElement("article");
-        card.className = "owner-message-card";
-
-        const mainWrap = document.createElement("div");
-        mainWrap.className = "owner-message-main";
-
-        const farmerName = conversation.other_user?.name || "Farmer";
-        const avatar = document.createElement("div");
-        avatar.className = "owner-message-avatar";
-        avatar.setAttribute("aria-hidden", "true");
-        avatar.textContent = farmerName.trim().charAt(0).toUpperCase() || "F";
-
-        const details = document.createElement("div");
-        details.className = "owner-message-card-copy";
-
-        const topRow = document.createElement("div");
-        topRow.className = "owner-message-top-row";
-        const title = document.createElement("h3");
-        title.textContent = farmerName;
-        const machinery = document.createElement("p");
-        machinery.className = "owner-message-machinery";
-        machinery.textContent = conversation.machinery?.name || "Machinery conversation";
-        topRow.append(title, machinery);
-
-        const preview = document.createElement("p");
-        preview.className = "owner-message-preview";
-        preview.textContent = conversation.last_message?.message_text || "No messages in this conversation yet.";
-        const timestamp = document.createElement("small");
-        timestamp.textContent = conversation.last_message?.created_at
-            ? formatMessageDate(conversation.last_message.created_at)
-            : "No messages yet";
-        details.append(topRow, preview, timestamp);
-        mainWrap.append(avatar, details);
-
-        const actions = document.createElement("div");
-        actions.className = "owner-message-card-actions";
-        if (Number(conversation.unread_count) > 0) {
-            const unread = document.createElement("span");
-            unread.className = "owner-message-unread";
-            unread.textContent = `${conversation.unread_count} unread`;
-            actions.append(unread);
-        }
-        const openButton = document.createElement("button");
-        openButton.type = "button";
-        openButton.className = "btn btn-sm btn-outline owner-open-chat-btn";
-        openButton.textContent = "Open chat →";
-        openButton.addEventListener("click", () => openOwnerConversation(conversation));
-        actions.append(openButton);
-        card.append(mainWrap, actions);
-        recentMessagesContainer.append(card);
-    }
-}
-
 async function loadOwnerMessages() {
     const unreadCount = document.getElementById("ownerUnreadCount");
     const unreadNavCount = document.getElementById("ownerUnreadNavCount");
-    const unreadSummary = document.getElementById("ownerMessagesUnreadSummary");
-    if (!ownerToken || signedInOwner?.role !== "owner") return;
-
-    const [conversationsResult, unreadResult] = await Promise.allSettled([
-        AgriMachApi.request("/chat/conversations", { headers: authHeaders() }),
-        AgriMachApi.request("/chat/unread-count", { headers: authHeaders() })
-    ]);
-    if (conversationsResult.status === "fulfilled") {
-        const conversations = conversationsResult.value?.conversations;
-        if (!Array.isArray(conversations)) {
-            setOwnerMessagesStatus("The chat service returned an invalid conversations response.", true);
-        } else {
-            renderOwnerConversations(conversations);
-        }
-    } else {
-        console.error("Owner conversations request failed:", conversationsResult.reason);
-        setOwnerMessagesStatus(conversationsResult.reason?.message || "Could not load recent conversations.", true);
+    if (!ownerToken || signedInOwner?.role !== "owner") {
+        setOwnerStatLoadingState(unreadCount, false);
+        return;
     }
-    if (unreadResult.status === "fulfilled") {
-        const count = Number(unreadResult.value?.total_unread);
+
+    try {
+        const result = await AgriMachApi.request("/chat/unread-count", { headers: authHeaders() });
+        const count = Number(result?.total_unread);
         if (Number.isInteger(count) && count >= 0) {
-            animateOwnerStatCount(unreadCount, count);
-            unreadNavCount.textContent = String(count);
-            unreadNavCount.hidden = count === 0;
-            unreadSummary.textContent = count === 1 ? "1 unread message" : `${count} unread messages`;
+            if (unreadCount) animateOwnerStatCount(unreadCount, count);
+            if (unreadNavCount) {
+                unreadNavCount.textContent = String(count);
+                unreadNavCount.hidden = count === 0;
+            }
         } else {
-            unreadCount.textContent = "—";
-            unreadNavCount.hidden = true;
-            unreadSummary.textContent = "Unread count unavailable";
+            setOwnerStatLoadingState(unreadCount, false);
+            if (unreadNavCount) unreadNavCount.hidden = true;
         }
-    } else {
-        console.error("Owner unread message count request failed:", unreadResult.reason);
-        unreadCount.textContent = "—";
-        unreadNavCount.hidden = true;
-        unreadSummary.textContent = "Unread count unavailable";
+    } catch (error) {
+        console.error("Owner unread message count request failed:", error);
+        setOwnerStatLoadingState(unreadCount, false);
+        if (unreadNavCount) unreadNavCount.hidden = true;
     }
 }
 
@@ -1458,14 +1466,6 @@ function renderOwnerChatMessages(messages) {
         chatHistory.append(item);
     }
     chatHistory.scrollTop = chatHistory.scrollHeight;
-}
-
-function openOwnerConversation(conversation) {
-    if (!conversation || !conversation.id) {
-        window.location.href = "messages.html";
-        return;
-    }
-    window.location.href = `messages.html?conversation_id=${encodeURIComponent(conversation.id)}`;
 }
 
 async function updateAvailability(listing) {
@@ -1529,6 +1529,9 @@ if (machineryForm) {
             loadListings();
             void loadOwnerMessages();
         } else {
+            setOwnerStatLoadingState(document.getElementById("ownerMachineryCount"), false);
+            setOwnerStatLoadingState(document.getElementById("ownerAvailableCount"), false);
+            setOwnerStatLoadingState(document.getElementById("ownerUnreadCount"), false);
             if (listingStatus) listingStatus.textContent = "Log in to view and manage your published listings.";
         }
     }

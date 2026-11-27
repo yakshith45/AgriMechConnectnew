@@ -16,7 +16,13 @@ test('contact.html exists and contains high-level architecture matching brand st
     assert.match(html, /id="langSelectorMount"/, 'Header must mount the multilingual language selector');
     assert.match(html, /href="index\.html"/, 'Header must link to home');
     assert.match(html, /href="aboutus\.html"/, 'Header must link to about us');
+    assert.match(html, /href="terms-and-conditions\.html"/, 'Header must link to terms and conditions');
     assert.match(html, /href="contact\.html"\s+class="ct-nav-link active"/, 'Contact nav link must be marked active');
+    assert.match(html, /href="login\.html"/, 'Header must link to login');
+
+    const headerMatch = html.match(/<header[\s\S]*?<\/header>/i);
+    assert.ok(headerMatch, 'Contact page must contain top header');
+    assert.doesNotMatch(headerMatch[0], /nav\.availableMachinery|farmer-dashboard\.html|Available Machinery|data-lucide="tractor"/i, 'Contact header must not render Available Machinery nav link');
 
     // Hero Section & Metrics
     assert.match(html, /ct-hero/, 'Must contain hero section');

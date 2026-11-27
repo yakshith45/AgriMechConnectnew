@@ -10,19 +10,16 @@ const token = localStorage.getItem("token");
 const container = document.getElementById("bookingList");
 const message = document.getElementById("bookingMessage");
 
-// Modal Elements
+// Modal & 3D Flip-Card State
 const detailsModal = document.getElementById("ownerBookingDetailsModal");
 const modalCloseBtn = document.getElementById("closeOwnerBookingModal");
 const modalBottomCloseBtn = document.getElementById("ownerBookingModalCloseBtn");
-const modalStatus = document.getElementById("modalBookingStatus");
-const modalCategory = document.getElementById("modalBookingCategory");
-const modalTitle = document.getElementById("ownerBookingModalTitle");
-const modalSubtitle = document.getElementById("ownerBookingModalSubtitle");
-const modalBody = document.getElementById("ownerBookingModalBody");
-const modalActions = document.getElementById("ownerBookingModalActions");
-
-let modalLeafletMap = null;
+const flippedBookingIds = new Set();
+const inlineBookingMaps = new Map();
+const flipMapCleanupTimers = new Map();
+const flipInvalidateTimers = new Map();
 let currentBookingsCache = [];
+let lastBookingsSignature = null;
 
 function ownerHeaders(json = false) {
     return {
@@ -216,129 +213,278 @@ function getBookingImages(booking) {
 }
 
 // ==========================================================================
-// Booking Card Rendering
+// Coordinate, Timing & Pricing Helpers
 // ==========================================================================
 
-function createBookingCard(booking) {
-    const card = document.createElement("article");
-    card.className = "owner-booking-card";
-    card.dataset.bookingId = booking.id;
+function parseCoordinate(value) {
+    if (value === null || value === undefined) return null;
+    const raw = String(value).trim();
+    if (!raw) return null;
+    const num = Number(raw);
+    return Number.isFinite(num) ? num : null;
+}
 
-    const catInfo = bookingCategory(booking.machinery_type);
-    const startDate = booking.booking_date;
-    const endDate = booking.booking_end_date || booking.booking_date;
-    const inclusiveDays = calculateInclusiveDays(startDate, endDate);
-    const dateRangeStr = formatDateRangeCard(startDate, endDate);
-    const timeStr = `${formatTime12h(booking.start_time)} – ${formatTime12h(booking.end_time)}`;
-    const durationLabel = `${inclusiveDays} ${inclusiveDays === 1 ? "day" : "days"}`;
+function hasValidCoords(lat, lng) {
+    return (
+        lat !== null &&
+        lng !== null &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180 &&
+        (lat !== 0 || lng !== 0)
+    );
+}
 
-    const rentalRate = booking.rental_rate != null ? Number(booking.rental_rate) : Number(booking.price || 0);
-    const rentalUnit = booking.rental_unit || booking.price_unit || "day";
-    const totalAmount = booking.estimated_total != null ? Number(booking.estimated_total) : (rentalRate * (rentalUnit === "hour" ? inclusiveDays * 8 : inclusiveDays));
+function formatBookingTimeRange(startTime, endTime) {
+    const startFmt = formatTime12h(startTime);
+    const endFmt = formatTime12h(endTime);
+    if (startFmt && endFmt) return `${startFmt} – ${endFmt}`;
+    if (startFmt) return `From ${startFmt}`;
+    if (endFmt) return `Until ${endFmt}`;
+    return "";
+}
 
+function parseBookingSpecs(rawSpecs) {
+    let specs = rawSpecs;
+    if (typeof specs === "string") {
+        try {
+            specs = JSON.parse(specs);
+        } catch (e) {
+            specs = null;
+        }
+    }
+    return specs && typeof specs === "object" ? specs : null;
+}
+
+function buildGoogleMapsUrl(pickupLat, pickupLng, pickupLoc) {
+    if (hasValidCoords(pickupLat, pickupLng)) {
+        return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${pickupLat},${pickupLng}`)}`;
+    }
+    if (pickupLoc && String(pickupLoc).trim()) {
+        return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(String(pickupLoc).trim())}`;
+    }
+    return null;
+}
+
+function getBookingStatusLabels() {
     const tSt = window.AgriMachI18n ? AgriMachI18n.t : (k, fb) => fb;
-    const statusLabels = {
+    return {
+        pending: tSt("status.pending", "Pending Confirmation"),
+        accepted: tSt("status.accepted", "Booking Accepted"),
+        rejected: tSt("status.rejected", "Booking Rejected"),
+        cancelled: tSt("status.cancelled", "Cancelled by Farmer"),
+        completed: tSt("status.completed", "Completed")
+    };
+}
+
+function getBookingCardStatusLabels() {
+    const tSt = window.AgriMachI18n ? AgriMachI18n.t : (k, fb) => fb;
+    return {
         pending: tSt("status.pending", "Pending"),
         accepted: tSt("status.accepted", "Accepted"),
         rejected: tSt("status.rejected", "Rejected"),
         cancelled: tSt("status.cancelled", "Cancelled"),
         completed: tSt("status.completed", "Completed")
     };
-    const statusText = statusLabels[booking.status] || booking.status;
+}
 
-    // 1. Machinery Photo Media Container (with badges overlay)
-    const mediaWrap = document.createElement("div");
-    mediaWrap.className = "owner-booking-card-media";
+function getBookingComputedMetrics(booking) {
+    const startDate = booking.booking_date;
+    const endDate = booking.booking_end_date || booking.booking_date;
+    const inclusiveDays = calculateInclusiveDays(startDate, endDate);
+    const durationText = `${inclusiveDays} ${inclusiveDays === 1 ? "day" : "days"}`;
+    const timeRangeStr = formatBookingTimeRange(booking.start_time, booking.end_time);
+    const rentalRate = booking.rental_rate != null ? Number(booking.rental_rate) : Number(booking.price || 0);
+    const rentalUnit = booking.rental_unit || booking.price_unit || "day";
+    const totalAmount = booking.estimated_total != null
+        ? Number(booking.estimated_total)
+        : (rentalRate * (rentalUnit === "hour" ? inclusiveDays * 8 : inclusiveDays));
+    const pickupLoc = booking.pickup_location || booking.location || "Location provided by owner";
+    const pickupLat = parseCoordinate(booking.pickup_latitude ?? booking.latitude);
+    const pickupLng = parseCoordinate(booking.pickup_longitude ?? booking.longitude);
+    const farmerLat = parseCoordinate(booking.farmer_latitude);
+    const farmerLng = parseCoordinate(booking.farmer_longitude);
 
-    const images = getBookingImages(booking);
-    const mainImg = document.createElement("img");
-    mainImg.src = images[0];
-    mainImg.alt = booking.machinery_name || "Machinery";
-    mainImg.className = "owner-booking-card-img";
-    mainImg.loading = "lazy";
-    mainImg.onerror = () => {
-        mainImg.src = catInfo.defaultImage;
-        mainImg.onerror = null;
+    return {
+        startDate,
+        endDate,
+        inclusiveDays,
+        durationText,
+        timeRangeStr,
+        rentalRate,
+        rentalUnit,
+        totalAmount,
+        pickupLoc,
+        pickupLat,
+        pickupLng,
+        farmerLat,
+        farmerLng,
+        hasPickupCoords: hasValidCoords(pickupLat, pickupLng),
+        hasFarmerCoords: hasValidCoords(farmerLat, farmerLng)
     };
-    mediaWrap.append(mainImg);
+}
 
-    const badgesOverlay = document.createElement("div");
-    badgesOverlay.className = "owner-booking-card-badges";
-    badgesOverlay.innerHTML = `
-        <span class="owner-card-cat-badge">${catInfo.icon} ${escapeHtml(catInfo.label)}</span>
-        <span class="booking-status-chip status-${booking.status}">${escapeHtml(statusText)}</span>
-    `;
-    mediaWrap.append(badgesOverlay);
+function clearBookingFlipTimers(bookingId) {
+    const key = String(bookingId);
+    if (flipMapCleanupTimers.has(key)) {
+        window.clearTimeout?.(flipMapCleanupTimers.get(key));
+        flipMapCleanupTimers.delete(key);
+    }
+    if (flipInvalidateTimers.has(key)) {
+        for (const tid of flipInvalidateTimers.get(key)) {
+            window.clearTimeout?.(tid);
+        }
+        flipInvalidateTimers.delete(key);
+    }
+}
 
-    // 2. Header with Title & Request ID
-    const header = document.createElement("div");
-    header.className = "owner-booking-card-header";
-    header.innerHTML = `
-        <div>
-            <h3 class="owner-booking-machine-title">${escapeHtml(booking.machinery_name || "Machinery")}</h3>
-            <span class="owner-booking-req-id">Request #${booking.id} · Farmer: ${escapeHtml(booking.farmer_name || "Registered Farmer")}</span>
-        </div>
-    `;
+function destroyInlineBookingMap(bookingId) {
+    const key = String(bookingId);
+    const existing = inlineBookingMaps.get(key);
+    if (existing) {
+        try {
+            existing.remove();
+        } catch (e) {
+            console.debug("Leaflet map cleanup warning:", e);
+        }
+        inlineBookingMaps.delete(key);
+    }
+}
 
-    // 3. Complete Booking Dates Box (Calendar and Clock Icons)
-    const dateBox = document.createElement("div");
-    dateBox.className = "owner-booking-date-box";
-    dateBox.innerHTML = `
-        <div class="owner-booking-date-row">
-            <span aria-hidden="true">📅</span>
-            <span>${escapeHtml(dateRangeStr)}</span>
-        </div>
-        <div class="owner-booking-time-row">
-            <span aria-hidden="true">🕒</span>
-            <span>${escapeHtml(timeStr)}</span>
-        </div>
-        <span class="owner-booking-duration-pill">Duration: ${escapeHtml(durationLabel)}</span>
-    `;
+function cleanupInlineBookingMaps() {
+    for (const id of Array.from(flipMapCleanupTimers.keys())) {
+        clearBookingFlipTimers(id);
+    }
+    for (const id of Array.from(flipInvalidateTimers.keys())) {
+        clearBookingFlipTimers(id);
+    }
+    for (const id of Array.from(inlineBookingMaps.keys())) {
+        destroyInlineBookingMap(id);
+    }
+}
 
-    // 4. Pricing Box
-    const pricingBox = document.createElement("div");
-    pricingBox.className = "owner-booking-pricing-box";
-    pricingBox.innerHTML = `
-        <div class="owner-booking-daily-price">
-            Rate: <strong>${formatInr(rentalRate)}</strong> / ${escapeHtml(rentalUnit)}
-        </div>
-        <div class="owner-booking-total-amount">
-            Total: ${formatInr(totalAmount)}
-        </div>
-    `;
+function createBookingMarkerIcon(kind) {
+    const isPickup = kind === "pickup";
+    return window.L.divIcon({
+        className: "owner-map-pin-wrapper",
+        html: `<span class="owner-map-pin-badge ${isPickup ? "owner-map-pin-badge--pickup" : "owner-map-pin-badge--farmer"}" aria-hidden="true">${isPickup ? "🚜" : "👤"}</span>`,
+        iconSize: [28, 28],
+        iconAnchor: [14, 14],
+        popupAnchor: [0, -14]
+    });
+}
 
-    // 5. Farmer & Pickup Details
-    const metaList = document.createElement("div");
-    metaList.className = "owner-booking-meta-list";
-    const pickupLoc = booking.pickup_location || booking.location || "Sullia, Dakshina Kannada";
-    metaList.innerHTML = `
-        <div class="owner-booking-meta-row">
-            <strong>Farmer:</strong> <span>${escapeHtml(booking.farmer_name || "Registered Farmer")}</span>
-        </div>
-        ${booking.farmer_phone ? `
-        <div class="owner-booking-meta-row">
-            <strong>Phone:</strong> <span>${escapeHtml(booking.farmer_phone)}</span>
-        </div>` : ""}
-        <div class="owner-booking-meta-row">
-            <strong>Pickup:</strong> <span>📍 ${escapeHtml(pickupLoc)}</span>
-        </div>
-    `;
+function initInlineBookingMap(mapContainer, booking, metrics) {
+    if (!mapContainer || !window.L) return;
+    if (!metrics.hasPickupCoords && !metrics.hasFarmerCoords) return;
 
-    // 6. Action Buttons
-    const actions = document.createElement("div");
-    actions.className = "owner-booking-actions";
+    const key = String(booking.id);
+    clearBookingFlipTimers(key);
+    destroyInlineBookingMap(key);
 
-    const viewDetailsBtn = document.createElement("button");
-    viewDetailsBtn.type = "button";
-    viewDetailsBtn.className = "btn btn-outline";
-    viewDetailsBtn.textContent = "👁️ View Details";
-    viewDetailsBtn.addEventListener("click", () => openBookingDetailsModal(booking));
-    actions.append(viewDetailsBtn);
+    const initialCenter = metrics.hasPickupCoords
+        ? [metrics.pickupLat, metrics.pickupLng]
+        : [metrics.farmerLat, metrics.farmerLng];
 
+    const map = window.L.map(mapContainer, { scrollWheelZoom: false }).setView(initialCenter, 14);
+    window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        maxZoom: 19,
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
+    }).addTo(map);
+
+    const bounds = [];
+
+    if (metrics.hasPickupCoords) {
+        const pickupMarker = window.L.marker([metrics.pickupLat, metrics.pickupLng], {
+            icon: createBookingMarkerIcon("pickup")
+        }).addTo(map);
+
+        pickupMarker.bindTooltip(`🚜 Pickup: ${booking.machinery_name || "Machinery"}`, {
+            direction: "top",
+            offset: [0, -14]
+        });
+        pickupMarker.bindPopup(
+            `<strong>🚜 Machinery Pickup Location</strong><br>${escapeHtml(booking.machinery_name || "Machinery")}<br>📍 ${escapeHtml(metrics.pickupLoc)}`
+        );
+        bounds.push([metrics.pickupLat, metrics.pickupLng]);
+        if (!metrics.hasFarmerCoords) {
+            pickupMarker.openPopup();
+        }
+    }
+
+    if (metrics.hasFarmerCoords) {
+        const farmerMarker = window.L.marker([metrics.farmerLat, metrics.farmerLng], {
+            icon: createBookingMarkerIcon("farmer")
+        }).addTo(map);
+
+        farmerMarker.bindTooltip(`👤 Farmer: ${booking.farmer_name || "Registered Farmer"}`, {
+            direction: "top",
+            offset: [0, -14]
+        });
+        farmerMarker.bindPopup(
+            `<strong>👤 Farmer Location</strong><br>${escapeHtml(booking.farmer_name || "Registered Farmer")}${booking.farmer_location ? `<br>📍 ${escapeHtml(booking.farmer_location)}` : ""}`
+        );
+        bounds.push([metrics.farmerLat, metrics.farmerLng]);
+    }
+
+    if (bounds.length > 1) {
+        map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
+    }
+
+    inlineBookingMaps.set(key, map);
+    const invalidateIds = [180, 760].map((delay) =>
+        window.setTimeout(() => {
+            const active = inlineBookingMaps.get(key);
+            if (!active) return;
+            active.invalidateSize();
+            if (bounds.length > 1 && typeof active.fitBounds === "function") {
+                active.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
+            }
+        }, delay)
+    );
+    flipInvalidateTimers.set(key, invalidateIds);
+}
+
+function setFaceInteractivity(faceEl, isActive) {
+    if (!faceEl) return;
+    faceEl.setAttribute("aria-hidden", isActive ? "false" : "true");
+    try {
+        faceEl.inert = !isActive;
+    } catch (err) {
+        // Fallback if inert property assignment throws in restricted environments
+    }
+    if (typeof faceEl.querySelectorAll === "function") {
+        const controls = faceEl.querySelectorAll(".owner-card-focusable");
+        controls.forEach((node) => {
+            if (typeof node.setAttribute !== "function") return;
+            if (isActive) {
+                if (node.dataset && node.dataset.prevTabindex !== undefined) {
+                    if (node.dataset.prevTabindex === "") {
+                        node.removeAttribute?.("tabindex");
+                    } else {
+                        node.setAttribute("tabindex", node.dataset.prevTabindex);
+                    }
+                    delete node.dataset.prevTabindex;
+                } else {
+                    node.removeAttribute?.("tabindex");
+                }
+            } else {
+                if (node.dataset && node.dataset.prevTabindex === undefined) {
+                    const cur = typeof node.getAttribute === "function" ? node.getAttribute("tabindex") : null;
+                    node.dataset.prevTabindex = cur ?? "";
+                }
+                node.setAttribute("tabindex", "-1");
+            }
+        });
+    }
+}
+
+function appendDecisionAndChatControls(actionBar, booking) {
     if (booking.status === "pending") {
         const acceptBtn = document.createElement("button");
         acceptBtn.type = "button";
-        acceptBtn.className = "btn btn-accent";
+        acceptBtn.className = "btn btn-accent owner-card-focusable";
         acceptBtn.textContent = window.AgriMachI18n ? AgriMachI18n.t("ownerDashboard.acceptBtn", "Accept") : "Accept";
         acceptBtn.addEventListener("click", (e) => {
             e.stopPropagation();
@@ -347,183 +493,26 @@ function createBookingCard(booking) {
 
         const rejectBtn = document.createElement("button");
         rejectBtn.type = "button";
-        rejectBtn.className = "btn btn-outline owner-reject-button";
+        rejectBtn.className = "btn btn-outline owner-reject-button owner-card-focusable";
         rejectBtn.textContent = window.AgriMachI18n ? AgriMachI18n.t("ownerDashboard.rejectBtn", "Decline") : "Decline";
         rejectBtn.addEventListener("click", (e) => {
             e.stopPropagation();
             updateBooking(booking.id, "rejected");
         });
 
-        actions.append(acceptBtn, rejectBtn);
+        actionBar.append(acceptBtn, rejectBtn);
     }
 
     if (booking.machinery_id && booking.farmer_id) {
         const chatLink = document.createElement("a");
-        chatLink.className = "btn btn-outline";
+        chatLink.className = "btn btn-outline owner-card-focusable";
         chatLink.href = `messages.html?machinery_id=${encodeURIComponent(booking.machinery_id)}&farmer_id=${encodeURIComponent(booking.farmer_id)}&booking_id=${encodeURIComponent(booking.id)}`;
         chatLink.textContent = "💬 Message Farmer";
-        actions.append(chatLink);
+        actionBar.append(chatLink);
     }
-
-    card.append(mediaWrap, header, dateBox, pricingBox, metaList, actions);
-    return card;
 }
 
-function renderOwnerBookings(bookings) {
-    if (!container) return;
-    currentBookingsCache = bookings;
-    container.replaceChildren();
-
-    const pendingCount = bookings.filter(b => b.status === "pending").length;
-    const summaryCount = document.getElementById("ownerBookingCount");
-    const pendingBadge = document.getElementById("ownerPendingBadge");
-    const navCount = document.getElementById("ownerPendingNavCount");
-
-    if (summaryCount) {
-        if (typeof window.animateOwnerStatCount === "function") {
-            window.animateOwnerStatCount(summaryCount, pendingCount);
-        } else {
-            summaryCount.textContent = String(pendingCount);
-        }
-    }
-    if (pendingBadge) {
-        pendingBadge.hidden = pendingCount === 0;
-        pendingBadge.textContent = `${pendingCount} pending`;
-    }
-    if (navCount) {
-        navCount.hidden = pendingCount === 0;
-        navCount.textContent = String(pendingCount);
-    }
-
-    if (!bookings.length) {
-        const empty = document.createElement("p");
-        empty.className = "feature-card";
-        empty.textContent = "No real booking requests have been made for your machinery yet.";
-        container.append(empty);
-        return;
-    }
-
-    bookings.forEach(booking => {
-        container.append(createBookingCard(booking));
-    });
-}
-
-// ==========================================================================
-// Expanded Booking Details Modal View
-// ==========================================================================
-
-function openBookingDetailsModal(booking) {
-    if (!detailsModal || !modalBody) return;
-
-    const catInfo = bookingCategory(booking.machinery_type);
-    const startDate = booking.booking_date;
-    const endDate = booking.booking_end_date || booking.booking_date;
-    const inclusiveDays = calculateInclusiveDays(startDate, endDate);
-    const formattedFromDate = formatDateLong(startDate);
-    const formattedToDate = formatDateLong(endDate);
-    const formattedStartTime = formatTime12h(booking.start_time);
-    const formattedEndTime = formatTime12h(booking.end_time);
-    const durationText = `${inclusiveDays} ${inclusiveDays === 1 ? "day" : "days"}`;
-
-    const rentalRate = booking.rental_rate != null ? Number(booking.rental_rate) : Number(booking.price || 0);
-    const rentalUnit = booking.rental_unit || booking.price_unit || "day";
-    const totalAmount = booking.estimated_total != null ? Number(booking.estimated_total) : (rentalRate * (rentalUnit === "hour" ? inclusiveDays * 8 : inclusiveDays));
-    const pickupLoc = booking.pickup_location || booking.location || "Sullia, Dakshina Kannada";
-
-    const tSt = window.AgriMachI18n ? AgriMachI18n.t : (k, fb) => fb;
-    const statusLabels = {
-        pending: tSt("status.pending", "Pending Confirmation"),
-        accepted: tSt("status.accepted", "Booking Accepted"),
-        rejected: tSt("status.rejected", "Booking Rejected"),
-        cancelled: tSt("status.cancelled", "Cancelled by Farmer"),
-        completed: tSt("status.completed", "Completed")
-    };
-
-    if (modalStatus) {
-        modalStatus.textContent = statusLabels[booking.status] || booking.status;
-        modalStatus.className = `owner-booking-modal-badge status-${booking.status}`;
-    }
-    if (modalCategory) {
-        modalCategory.textContent = `${catInfo.icon} ${catInfo.label}`;
-    }
-    if (modalTitle) {
-        modalTitle.textContent = booking.machinery_name || "Machinery Booking";
-    }
-    if (modalSubtitle) {
-        modalSubtitle.textContent = `Booking Request #${booking.id} · Requested on ${formatDateLong(booking.created_at || startDate)}`;
-    }
-
-    modalBody.replaceChildren();
-
-    // 1. Premium Machinery Photo Gallery (Hero Image + Thumbnail Strip)
-    const gallerySection = document.createElement("div");
-    gallerySection.className = "owner-modal-gallery-sec";
-
-    const heroFrame = document.createElement("div");
-    heroFrame.className = "owner-gallery-hero";
-
-    const images = getBookingImages(booking);
-    const heroImg = document.createElement("img");
-    heroImg.src = images[0];
-    heroImg.alt = booking.machinery_name || "Machinery";
-    heroImg.className = "owner-gallery-hero-img";
-    heroImg.onerror = () => {
-        heroImg.src = catInfo.defaultImage;
-        heroImg.onerror = null;
-    };
-    heroFrame.append(heroImg);
-
-    const heroBadges = document.createElement("div");
-    heroBadges.className = "owner-gallery-badges-overlay";
-    heroBadges.innerHTML = `
-        <span class="owner-gallery-cat-chip">${catInfo.icon} ${escapeHtml(catInfo.label)}</span>
-        <span class="booking-status-chip status-${booking.status}">${escapeHtml(statusLabels[booking.status] || booking.status)}</span>
-    `;
-    heroFrame.append(heroBadges);
-    gallerySection.append(heroFrame);
-
-    // Thumbnail strip if multiple photos exist
-    if (images.length > 1) {
-        const thumbStrip = document.createElement("div");
-        thumbStrip.className = "owner-gallery-thumbnails";
-
-        images.forEach((imgSrc, idx) => {
-            const thumbBtn = document.createElement("button");
-            thumbBtn.type = "button";
-            thumbBtn.className = `owner-gallery-thumb-btn ${idx === 0 ? "is-active" : ""}`;
-            thumbBtn.setAttribute("aria-label", `View photo ${idx + 1}`);
-
-            const thumbImg = document.createElement("img");
-            thumbImg.src = imgSrc;
-            thumbImg.alt = `Thumbnail ${idx + 1}`;
-            thumbImg.loading = "lazy";
-            thumbImg.onerror = () => { thumbImg.src = catInfo.defaultImage; };
-            thumbBtn.append(thumbImg);
-
-            thumbBtn.addEventListener("click", () => {
-                thumbStrip.querySelectorAll(".owner-gallery-thumb-btn").forEach(b => b.classList.remove("is-active"));
-                thumbBtn.classList.add("is-active");
-
-                // Smooth crossfade transition
-                heroImg.classList.add("fade-out");
-                setTimeout(() => {
-                    heroImg.src = imgSrc;
-                    heroImg.classList.remove("fade-out");
-                }, 180);
-            });
-
-            thumbStrip.append(thumbBtn);
-        });
-
-        gallerySection.append(thumbStrip);
-    }
-
-    modalBody.append(gallerySection);
-
-    // 2. Booking Status Timeline Component
-    const timelineSection = document.createElement("div");
-    timelineSection.className = "owner-modal-timeline-sec";
-
+function buildBookingTimelineMarkup(booking, startDate, endDate) {
     let step2Status = "is-completed";
     let step2Desc = "Request reviewed";
     let step3Status = "is-completed";
@@ -552,83 +541,36 @@ function openBookingDetailsModal(booking) {
         progressWidth = "100%";
     }
 
-    timelineSection.innerHTML = `
-        <h4 class="owner-booking-modal-sec-title">⏱️ Booking Status Timeline</h4>
+    return `
+        <h4 class="owner-inline-section-title">⏱️ Booking Status &amp; Timeline</h4>
         <div class="owner-booking-timeline">
             <div class="owner-timeline-progress" style="width: ${progressWidth};"></div>
-            
             <div class="owner-timeline-step is-completed">
                 <div class="owner-timeline-node">✓</div>
                 <span class="owner-timeline-title">Submitted</span>
-                <span class="owner-timeline-desc">${formatDateMedium(booking.created_at || startDate)}</span>
+                <span class="owner-timeline-desc">${escapeHtml(formatDateMedium(booking.created_at || startDate))}</span>
             </div>
-
             <div class="owner-timeline-step ${step2Status}">
                 <div class="owner-timeline-node">${step2Status === "is-completed" ? "✓" : "2"}</div>
                 <span class="owner-timeline-title">Owner Review</span>
-                <span class="owner-timeline-desc">${step2Desc}</span>
+                <span class="owner-timeline-desc">${escapeHtml(step2Desc)}</span>
             </div>
-
             <div class="owner-timeline-step ${step3Status}">
                 <div class="owner-timeline-node">${step3Status === "is-rejected" ? "✕" : (step3Status === "is-completed" ? "✓" : "3")}</div>
-                <span class="owner-timeline-title">${step3Label}</span>
-                <span class="owner-timeline-desc">${step3Desc}</span>
+                <span class="owner-timeline-title">${escapeHtml(step3Label)}</span>
+                <span class="owner-timeline-desc">${escapeHtml(step3Desc)}</span>
             </div>
-
             <div class="owner-timeline-step ${booking.status === "completed" ? "is-completed" : ""}">
                 <div class="owner-timeline-node">${booking.status === "completed" ? "✓" : "📅"}</div>
                 <span class="owner-timeline-title">Rental Period</span>
-                <span class="owner-timeline-desc">${formatDateMedium(startDate)} – ${formatDateMedium(endDate)}</span>
+                <span class="owner-timeline-desc">${escapeHtml(formatDateMedium(startDate))} – ${escapeHtml(formatDateMedium(endDate))}</span>
             </div>
         </div>
     `;
-    modalBody.append(timelineSection);
+}
 
-    // 3. Separate Visual Labels for From Date, To Date & Duration (Grid)
-    const datesGrid = document.createElement("div");
-    datesGrid.className = "owner-booking-dates-grid";
-    datesGrid.innerHTML = `
-        <div class="owner-booking-date-stat-card is-highlight">
-            <span class="owner-booking-stat-label">📅 Booking Start Date (From)</span>
-            <span class="owner-booking-stat-val">${escapeHtml(formattedFromDate)}</span>
-            <span class="owner-booking-stat-sub">From ${escapeHtml(formattedStartTime)}</span>
-        </div>
-        <div class="owner-booking-date-stat-card is-highlight">
-            <span class="owner-booking-stat-label">📅 Booking End Date (To)</span>
-            <span class="owner-booking-stat-val">${escapeHtml(formattedToDate)}</span>
-            <span class="owner-booking-stat-sub">Until ${escapeHtml(formattedEndTime)}</span>
-        </div>
-        <div class="owner-booking-date-stat-card">
-            <span class="owner-booking-stat-label">🕒 Daily Operating Hours</span>
-            <span class="owner-booking-stat-val">${escapeHtml(formattedStartTime)} – ${escapeHtml(formattedEndTime)}</span>
-            <span class="owner-booking-stat-sub">Farmer scheduled daily window</span>
-        </div>
-        <div class="owner-booking-date-stat-card">
-            <span class="owner-booking-stat-label">⏳ Total Booking Duration</span>
-            <span class="owner-booking-stat-val">${escapeHtml(durationText)}</span>
-            <span class="owner-booking-stat-sub">Inclusive rental days</span>
-        </div>
-        <div class="owner-booking-date-stat-card">
-            <span class="owner-booking-stat-label">🏷️ Daily Rental Rate</span>
-            <span class="owner-booking-stat-val">${formatInr(rentalRate)}</span>
-            <span class="owner-booking-stat-sub">per ${escapeHtml(rentalUnit)}</span>
-        </div>
-        <div class="owner-booking-date-stat-card is-highlight">
-            <span class="owner-booking-stat-label">💰 Total Rental Amount</span>
-            <span class="owner-booking-stat-val" style="color:#078A55;">${formatInr(totalAmount)}</span>
-            <span class="owner-booking-stat-sub">Estimated for ${escapeHtml(durationText)}</span>
-        </div>
-    `;
-    modalBody.append(datesGrid);
-
-    // 4. Machinery Specifications Section
-    let specs = booking.specifications;
-    if (typeof specs === "string") {
-        try { specs = JSON.parse(specs); } catch (e) {}
-    }
-    const machineSection = document.createElement("div");
-    machineSection.className = "owner-booking-modal-section";
-
+function buildMachinerySpecsHtml(booking, catInfo, pickupLoc) {
+    const specs = parseBookingSpecs(booking.specifications);
     let specsHtml = `
         <div class="owner-booking-spec-item">
             <span>Machinery Name</span>
@@ -643,192 +585,534 @@ function openBookingDetailsModal(booking) {
             <strong>📍 ${escapeHtml(pickupLoc)}</strong>
         </div>
         <div class="owner-booking-spec-item">
-            <span>Current Status</span>
+            <span>Booking Status</span>
             <strong style="text-transform:capitalize;">${escapeHtml(booking.status)}</strong>
         </div>
     `;
 
-    if (specs && typeof specs === "object") {
-        if (specs.tank_capacity_l != null) {
-            specsHtml += `
-            <div class="owner-booking-spec-item">
-                <span>Tank Capacity</span>
-                <strong>${escapeHtml(specs.tank_capacity_l)} Litres</strong>
-            </div>`;
-        }
-        if (specs.battery_endurance_minutes != null) {
-            specsHtml += `
-            <div class="owner-booking-spec-item">
-                <span>Battery Endurance</span>
-                <strong>${escapeHtml(specs.battery_endurance_minutes)} minutes</strong>
-            </div>`;
-        }
-        if (specs.payload_capacity_kg != null) {
-            specsHtml += `
-            <div class="owner-booking-spec-item">
-                <span>Payload Capacity</span>
-                <strong>${escapeHtml(specs.payload_capacity_kg)} kg</strong>
-            </div>`;
-        }
-        if (specs.condition != null) {
-            specsHtml += `
-            <div class="owner-booking-spec-item">
-                <span>Condition</span>
-                <strong>${escapeHtml(specs.condition)}</strong>
-            </div>`;
+    if (specs) {
+        const optionalSpecs = [
+            ["brand", "Brand", ""],
+            ["model", "Model", ""],
+            ["fuel_type", "Fuel Type", ""],
+            ["year", "Model Year", ""],
+            ["horsepower_hp", "Horsepower", "HP"],
+            ["tank_capacity_l", "Tank Capacity", "Litres"],
+            ["battery_endurance_minutes", "Battery Endurance", "minutes"],
+            ["payload_capacity_kg", "Payload Capacity", "kg"],
+            ["working_width_cm", "Working Width", "cm"],
+            ["condition", "Condition", ""]
+        ];
+        for (const [key, label, suffix] of optionalSpecs) {
+            if (specs[key] != null && String(specs[key]).trim() !== "") {
+                specsHtml += `
+                    <div class="owner-booking-spec-item">
+                        <span>${escapeHtml(label)}</span>
+                        <strong>${escapeHtml(specs[key])}${suffix ? ` ${escapeHtml(suffix)}` : ""}</strong>
+                    </div>`;
+            }
         }
     }
+    return specsHtml;
+}
 
-    machineSection.innerHTML = `
-        <h4 class="owner-booking-modal-sec-title">🚜 Machinery Specifications</h4>
-        <div class="owner-booking-specs-grid">
-            ${specsHtml}
+function populateBookingBackDetails(backFace, booking, onBackToSummary) {
+    backFace.replaceChildren();
+
+    const catInfo = bookingCategory(booking.machinery_type);
+    const metrics = getBookingComputedMetrics(booking);
+    const statusLabels = getBookingStatusLabels();
+    const statusText = statusLabels[booking.status] || booking.status;
+    const images = getBookingImages(booking);
+    const formattedFromDate = formatDateLong(metrics.startDate);
+    const formattedToDate = formatDateLong(metrics.endDate);
+    const formattedStartTime = formatTime12h(booking.start_time);
+    const formattedEndTime = formatTime12h(booking.end_time);
+
+    // 1. Back Face Fixed Header (Title, Booking ID, Status & Quick Return Button)
+    const backHeader = document.createElement("div");
+    backHeader.className = "owner-flip-back-header";
+
+    const headMain = document.createElement("div");
+    headMain.className = "owner-flip-back-head-main";
+
+    const headerThumb = document.createElement("img");
+    headerThumb.src = images[0];
+    headerThumb.alt = booking.machinery_name || "Machinery";
+    headerThumb.className = "owner-flip-back-thumb";
+    headerThumb.onerror = () => {
+        headerThumb.src = catInfo.defaultImage;
+        headerThumb.onerror = null;
+    };
+
+    const titleWrap = document.createElement("div");
+    titleWrap.className = "owner-flip-back-title-wrap";
+    titleWrap.innerHTML = `
+        <h3 class="owner-flip-back-title">${escapeHtml(booking.machinery_name || "Machinery")}</h3>
+        <div class="owner-flip-back-sub">
+            <span>Request #${escapeHtml(booking.id)}</span>
+            <span>·</span>
+            <span>${catInfo.icon} ${escapeHtml(catInfo.label)}</span>
+            <span class="booking-status-chip status-${escapeHtml(booking.status)}">${escapeHtml(statusText)}</span>
         </div>
     `;
-    modalBody.append(machineSection);
+    headMain.append(headerThumb, titleWrap);
 
-    // 5. Farmer Contact Information Section
+    const headerBackBtn = document.createElement("button");
+    headerBackBtn.type = "button";
+    headerBackBtn.className = "owner-flip-back-icon-btn owner-card-focusable";
+    headerBackBtn.setAttribute("aria-label", "Back to Summary");
+    headerBackBtn.title = "Back to Summary";
+    headerBackBtn.textContent = "↩";
+    headerBackBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onBackToSummary();
+    });
+
+    backHeader.append(headMain, headerBackBtn);
+    backFace.append(backHeader);
+
+    // 2. Scrollable Back Face Body
+    const scrollBody = document.createElement("div");
+    scrollBody.className = "owner-flip-back-scroll";
+
+    // 2A. Machinery Photo Gallery & Complete Details
+    const machinerySection = document.createElement("div");
+    machinerySection.className = "owner-inline-section";
+
+    const sectionTitle = document.createElement("h4");
+    sectionTitle.className = "owner-inline-section-title";
+    sectionTitle.textContent = "🚜 Machinery Details";
+    machinerySection.append(sectionTitle);
+
+    const heroWrap = document.createElement("div");
+    heroWrap.className = "owner-inline-gallery-hero";
+    const heroImg = document.createElement("img");
+    heroImg.src = images[0];
+    heroImg.alt = `${booking.machinery_name || "Machinery"} detail photo`;
+    heroImg.onerror = () => {
+        heroImg.src = catInfo.defaultImage;
+        heroImg.onerror = null;
+    };
+    heroWrap.append(heroImg);
+    machinerySection.append(heroWrap);
+
+    if (images.length > 1) {
+        const strip = document.createElement("div");
+        strip.className = "owner-inline-gallery-strip";
+        images.forEach((src, idx) => {
+            const btn = document.createElement("button");
+            btn.type = "button";
+            btn.className = `owner-gallery-thumb-btn owner-card-focusable ${idx === 0 ? "is-active" : ""}`;
+            btn.setAttribute("aria-label", `View machinery photo ${idx + 1}`);
+            const tImg = document.createElement("img");
+            tImg.src = src;
+            tImg.alt = `Machinery photo ${idx + 1}`;
+            tImg.loading = "lazy";
+            tImg.onerror = () => { tImg.src = catInfo.defaultImage; };
+            btn.append(tImg);
+            btn.addEventListener("click", () => {
+                strip.querySelectorAll(".owner-gallery-thumb-btn").forEach(b => b.classList.remove("is-active"));
+                btn.classList.add("is-active");
+                heroImg.src = src;
+                headerThumb.src = src;
+            });
+            strip.append(btn);
+        });
+        machinerySection.append(strip);
+    }
+
+    const specsGrid = document.createElement("div");
+    specsGrid.className = "owner-booking-specs-grid";
+    specsGrid.style.marginTop = "12px";
+    specsGrid.innerHTML = buildMachinerySpecsHtml(booking, catInfo, metrics.pickupLoc);
+    machinerySection.append(specsGrid);
+    scrollBody.append(machinerySection);
+
+    // 2B. Dates, Time, Duration & Pricing Breakdown
+    const datesSection = document.createElement("div");
+    datesSection.className = "owner-inline-section";
+    datesSection.innerHTML = `
+        <h4 class="owner-inline-section-title">📅 Rental Dates, Timing &amp; Pricing</h4>
+        <div class="owner-booking-dates-grid">
+            <div class="owner-booking-date-stat-card is-highlight">
+                <span class="owner-booking-stat-label">📅 Start Date</span>
+                <span class="owner-booking-stat-val">${escapeHtml(formattedFromDate || "Not specified")}</span>
+                <span class="owner-booking-stat-sub">${formattedStartTime ? `Starts ${escapeHtml(formattedStartTime)}` : "Start time not specified"}</span>
+            </div>
+            <div class="owner-booking-date-stat-card is-highlight">
+                <span class="owner-booking-stat-label">📅 End Date</span>
+                <span class="owner-booking-stat-val">${escapeHtml(formattedToDate || "Not specified")}</span>
+                <span class="owner-booking-stat-sub">${formattedEndTime ? `Ends ${escapeHtml(formattedEndTime)}` : "End time not specified"}</span>
+            </div>
+            <div class="owner-booking-date-stat-card">
+                <span class="owner-booking-stat-label">🕒 Scheduled Hours</span>
+                <span class="owner-booking-stat-val">${escapeHtml(metrics.timeRangeStr || "Not specified")}</span>
+                <span class="owner-booking-stat-sub">Booking time window</span>
+            </div>
+            <div class="owner-booking-date-stat-card">
+                <span class="owner-booking-stat-label">⏳ Total Duration</span>
+                <span class="owner-booking-stat-val">${escapeHtml(metrics.durationText)}</span>
+                <span class="owner-booking-stat-sub">Inclusive booking period</span>
+            </div>
+            <div class="owner-booking-date-stat-card">
+                <span class="owner-booking-stat-label">🏷️ Rental Price</span>
+                <span class="owner-booking-stat-val">${formatInr(metrics.rentalRate)}</span>
+                <span class="owner-booking-stat-sub">per ${escapeHtml(metrics.rentalUnit)}</span>
+            </div>
+            <div class="owner-booking-date-stat-card is-highlight">
+                <span class="owner-booking-stat-label">💰 Total Amount</span>
+                <span class="owner-booking-stat-val" style="color:#087F5B;">${formatInr(metrics.totalAmount)}</span>
+                <span class="owner-booking-stat-sub">Calculated for ${escapeHtml(metrics.durationText)}</span>
+            </div>
+        </div>
+    `;
+    scrollBody.append(datesSection);
+
+    // 2C. Farmer Information & Permitted Location
     const farmerSection = document.createElement("div");
-    farmerSection.className = "owner-booking-modal-section";
+    farmerSection.className = "owner-inline-section";
     farmerSection.innerHTML = `
-        <h4 class="owner-booking-modal-sec-title">👤 Farmer Information</h4>
+        <h4 class="owner-inline-section-title">👤 Farmer Information</h4>
         <div class="owner-booking-specs-grid">
             <div class="owner-booking-spec-item">
                 <span>Farmer Name</span>
                 <strong>${escapeHtml(booking.farmer_name || "Registered Farmer")}</strong>
             </div>
-            ${booking.farmer_phone ? `
             <div class="owner-booking-spec-item">
                 <span>Contact Phone</span>
-                <strong><a href="tel:${escapeHtml(booking.farmer_phone)}" style="color:#078A55;text-decoration:underline;">📞 ${escapeHtml(booking.farmer_phone)}</a></strong>
-            </div>` : ""}
+                <strong>${booking.farmer_phone
+                    ? `<a class="owner-card-focusable" href="tel:${escapeHtml(booking.farmer_phone)}" style="color:#087F5B;text-decoration:underline;">📞 ${escapeHtml(booking.farmer_phone)}</a>`
+                    : "Not available"}</strong>
+            </div>
             ${booking.farmer_email ? `
             <div class="owner-booking-spec-item">
                 <span>Email Address</span>
-                <strong><a href="mailto:${escapeHtml(booking.farmer_email)}" style="color:#078A55;text-decoration:underline;">✉️ ${escapeHtml(booking.farmer_email)}</a></strong>
+                <strong><a class="owner-card-focusable" href="mailto:${escapeHtml(booking.farmer_email)}" style="color:#087F5B;text-decoration:underline;">✉️ ${escapeHtml(booking.farmer_email)}</a></strong>
             </div>` : ""}
-            ${booking.farmer_location ? `
             <div class="owner-booking-spec-item">
-                <span>Farmer Confirmed Location</span>
-                <strong>📍 ${escapeHtml(booking.farmer_location)}</strong>
-            </div>` : ""}
+                <span>Farmer Location</span>
+                <strong>${booking.farmer_location ? `📍 ${escapeHtml(booking.farmer_location)}` : "Not shared / not available"}</strong>
+            </div>
         </div>
     `;
-    modalBody.append(farmerSection);
+    scrollBody.append(farmerSection);
 
-    // 6. Large Interactive Leaflet Map Displaying Pickup Coordinates & Location
-    const pickupLat = Number(booking.pickup_latitude);
-    const pickupLng = Number(booking.pickup_longitude);
-    const farmerLat = Number(booking.farmer_latitude);
-    const farmerLng = Number(booking.farmer_longitude);
+    // 2D. Pickup Address & Interactive Pickup Coordinates Map
+    const mapSection = document.createElement("div");
+    mapSection.className = "owner-inline-section";
+    const mapsUrl = buildGoogleMapsUrl(metrics.pickupLat, metrics.pickupLng, metrics.pickupLoc);
 
-    const hasPickupCoords = Number.isFinite(pickupLat) && Number.isFinite(pickupLng);
-    const hasFarmerCoords = Number.isFinite(farmerLat) && Number.isFinite(farmerLng);
+    let mapBodyHtml = "";
+    if (!metrics.hasPickupCoords && !metrics.hasFarmerCoords) {
+        mapBodyHtml = `<p class="owner-inline-map-fallback">Saved GPS coordinates are not available for this booking yet. Refer to the pickup address below or open Google Maps to view the location.</p>`;
+    } else if (!window.L) {
+        mapBodyHtml = `<p class="owner-inline-map-fallback">Interactive map tiles could not be loaded right now. Use Google Maps below to inspect the saved coordinates.</p>`;
+    } else {
+        mapBodyHtml = `<div class="owner-booking-inline-map" id="bookingInlineMap-${escapeHtml(booking.id)}" aria-label="Interactive pickup map for booking #${escapeHtml(booking.id)}"></div>`;
+    }
 
-    if ((hasPickupCoords || hasFarmerCoords) && window.L) {
-        const mapSection = document.createElement("div");
-        mapSection.className = "owner-booking-modal-section";
-        mapSection.innerHTML = `
-            <h4 class="owner-booking-modal-sec-title">📍 Equipment Pickup & Location Map</h4>
-            <p style="font-size:0.86rem;color:#52635B;margin:0 0 8px 0;">
-                <strong>Pickup Point:</strong> ${escapeHtml(pickupLoc)}
-            </p>
-            <div id="modalInteractiveMap" class="owner-booking-modal-map"></div>
-        `;
-        modalBody.append(mapSection);
+    const legendItems = [];
+    if (metrics.hasPickupCoords) {
+        legendItems.push(`<span class="owner-map-legend-item"><span class="owner-map-dot owner-map-dot--pickup" aria-hidden="true"></span>Machinery Pickup Point</span>`);
+    }
+    if (metrics.hasFarmerCoords) {
+        legendItems.push(`<span class="owner-map-legend-item"><span class="owner-map-dot owner-map-dot--farmer" aria-hidden="true"></span>Farmer Location</span>`);
+    }
 
-        window.setTimeout(() => {
-            const mapContainer = document.getElementById("modalInteractiveMap");
-            if (mapContainer) {
-                if (modalLeafletMap) {
-                    modalLeafletMap.remove();
-                    modalLeafletMap = null;
-                }
+    mapSection.innerHTML = `
+        <h4 class="owner-inline-section-title">📍 Pickup Address &amp; Interactive Map</h4>
+        <div class="owner-booking-specs-grid" style="margin-bottom:10px;">
+            <div class="owner-booking-spec-item" style="grid-column: 1 / -1;">
+                <span>Pickup Address</span>
+                <strong>📍 ${escapeHtml(metrics.pickupLoc)}</strong>
+            </div>
+        </div>
+        ${legendItems.length ? `<div class="owner-inline-map-legend">${legendItems.join("")}</div>` : ""}
+        ${mapBodyHtml}
+        <div class="owner-inline-map-actions">
+            <span class="owner-inline-coords-note">
+                ${metrics.hasPickupCoords
+                    ? `Pickup GPS: ${metrics.pickupLat.toFixed(5)}, ${metrics.pickupLng.toFixed(5)}`
+                    : `Address: ${escapeHtml(metrics.pickupLoc)}`}
+            </span>
+            ${mapsUrl ? `<a href="${mapsUrl}" target="_blank" rel="noopener noreferrer" class="owner-gmaps-btn owner-card-focusable">🗺️ Open Pickup in Google Maps ↗</a>` : ""}
+        </div>
+    `;
+    scrollBody.append(mapSection);
 
-                const initialCenter = hasPickupCoords ? [pickupLat, pickupLng] : [farmerLat, farmerLng];
-                modalLeafletMap = window.L.map(mapContainer, { scrollWheelZoom: false }).setView(initialCenter, 13);
+    // 2E. Booking Status & Progress Timeline
+    const timelineSection = document.createElement("div");
+    timelineSection.className = "owner-inline-section";
+    timelineSection.innerHTML = buildBookingTimelineMarkup(booking, metrics.startDate, metrics.endDate);
+    scrollBody.append(timelineSection);
 
-                window.L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-                    maxZoom: 19,
-                    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>'
-                }).addTo(modalLeafletMap);
+    backFace.append(scrollBody);
 
-                // Service Radius 25km Circle around Sullia
-                window.L.circle([12.561, 75.387], {
-                    radius: 25000,
-                    color: "#059669",
-                    fillColor: "#10B981",
-                    fillOpacity: 0.08,
-                    weight: 1.5
-                }).addTo(modalLeafletMap);
+    // 3. Fixed Back Face Action Footer
+    const backFooter = document.createElement("div");
+    backFooter.className = "owner-flip-back-footer";
 
-                const latLngBounds = [];
+    const backSummaryBtn = document.createElement("button");
+    backSummaryBtn.type = "button";
+    backSummaryBtn.className = "btn btn-outline owner-back-summary-btn owner-card-focusable";
+    backSummaryBtn.setAttribute("aria-expanded", "true");
+    backSummaryBtn.setAttribute("aria-controls", `bookingFront-${booking.id}`);
+    backSummaryBtn.textContent = "↩ Back to Summary";
+    backSummaryBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        onBackToSummary();
+    });
+    backFooter.append(backSummaryBtn);
 
-                if (hasPickupCoords) {
-                    window.L.marker([pickupLat, pickupLng])
-                        .addTo(modalLeafletMap)
-                        .bindPopup(`<strong>🚜 Equipment Pickup Point</strong><br>${escapeHtml(booking.machinery_name || "Machinery")}<br>📍 ${escapeHtml(pickupLoc)}`)
-                        .openPopup();
-                    latLngBounds.push([pickupLat, pickupLng]);
-                }
+    appendDecisionAndChatControls(backFooter, booking);
+    backFace.append(backFooter);
 
-                if (hasFarmerCoords) {
-                    window.L.marker([farmerLat, farmerLng])
-                        .addTo(modalLeafletMap)
-                        .bindPopup(`<strong>👤 Farmer Location</strong><br>${escapeHtml(booking.farmer_name || "Farmer")}<br>📍 ${escapeHtml(booking.farmer_location || "Location")}`);
-                    latLngBounds.push([farmerLat, farmerLng]);
-                }
+    const mapEl = mapSection.querySelector(".owner-booking-inline-map");
+    if (mapEl) {
+        initInlineBookingMap(mapEl, booking, metrics);
+    }
+}
 
-                if (latLngBounds.length > 1) {
-                    modalLeafletMap.fitBounds(latLngBounds, { padding: [40, 40] });
-                }
+// ==========================================================================
+// 3D Flip Booking Card Rendering
+// ==========================================================================
 
-                window.setTimeout(() => modalLeafletMap?.invalidateSize(), 200);
+function createBookingCard(booking) {
+    const card = document.createElement("article");
+    card.className = "owner-booking-card owner-flip-card";
+    card.dataset.bookingId = booking.id;
+
+    const flipInner = document.createElement("div");
+    flipInner.className = "owner-flip-inner";
+
+    const frontFace = document.createElement("section");
+    frontFace.className = "owner-flip-face owner-flip-front";
+    frontFace.id = `bookingFront-${booking.id}`;
+
+    const backFace = document.createElement("section");
+    backFace.className = "owner-flip-face owner-flip-back";
+    backFace.id = `bookingBack-${booking.id}`;
+    backFace.setAttribute("aria-label", `Full booking details for #${booking.id}`);
+
+    const catInfo = bookingCategory(booking.machinery_type);
+    const metrics = getBookingComputedMetrics(booking);
+    const dateRangeStr = formatDateRangeCard(metrics.startDate, metrics.endDate);
+    const statusLabels = getBookingCardStatusLabels();
+    const statusText = statusLabels[booking.status] || booking.status;
+
+    // Front 1. Machinery Photo Media Container (with badges overlay)
+    const mediaWrap = document.createElement("div");
+    mediaWrap.className = "owner-booking-card-media";
+
+    const images = getBookingImages(booking);
+    const mainImg = document.createElement("img");
+    mainImg.src = images[0];
+    mainImg.alt = booking.machinery_name || "Machinery";
+    mainImg.className = "owner-booking-card-img";
+    mainImg.loading = "lazy";
+    mainImg.onerror = () => {
+        mainImg.src = catInfo.defaultImage;
+        mainImg.onerror = null;
+    };
+    mediaWrap.append(mainImg);
+
+    const badgesOverlay = document.createElement("div");
+    badgesOverlay.className = "owner-booking-card-badges";
+    badgesOverlay.innerHTML = `
+        <span class="owner-card-cat-badge">${catInfo.icon} ${escapeHtml(catInfo.label)}</span>
+        <span class="booking-status-chip status-${escapeHtml(booking.status)}">${escapeHtml(statusText)}</span>
+    `;
+    mediaWrap.append(badgesOverlay);
+
+    // Front 2. Header with Title & Request ID
+    const header = document.createElement("div");
+    header.className = "owner-booking-card-header";
+    header.innerHTML = `
+        <div>
+            <h3 class="owner-booking-machine-title">${escapeHtml(booking.machinery_name || "Machinery")}</h3>
+            <span class="owner-booking-req-id">Request #${escapeHtml(booking.id)} · Farmer: ${escapeHtml(booking.farmer_name || "Registered Farmer")}</span>
+        </div>
+    `;
+
+    // Front 3. Booking Date, Time & Duration Box
+    const dateBox = document.createElement("div");
+    dateBox.className = "owner-booking-date-box";
+    dateBox.innerHTML = `
+        <div class="owner-booking-date-row">
+            <span aria-hidden="true">📅</span>
+            <span>${escapeHtml(dateRangeStr || "Dates pending")}</span>
+        </div>
+        ${metrics.timeRangeStr ? `
+        <div class="owner-booking-time-row">
+            <span aria-hidden="true">🕒</span>
+            <span>${escapeHtml(metrics.timeRangeStr)}</span>
+        </div>` : ""}
+        <span class="owner-booking-duration-pill">Duration: ${escapeHtml(metrics.durationText)}</span>
+    `;
+
+    // Front 4. Pricing Box
+    const pricingBox = document.createElement("div");
+    pricingBox.className = "owner-booking-pricing-box";
+    pricingBox.innerHTML = `
+        <div class="owner-booking-daily-price">
+            Rate: <strong>${formatInr(metrics.rentalRate)}</strong> / ${escapeHtml(metrics.rentalUnit)}
+        </div>
+        <div class="owner-booking-total-amount">
+            Total: ${formatInr(metrics.totalAmount)}
+        </div>
+    `;
+
+    // Front 5. Farmer & Pickup Summary
+    const metaList = document.createElement("div");
+    metaList.className = "owner-booking-meta-list";
+    metaList.innerHTML = `
+        <div class="owner-booking-meta-row">
+            <strong>Farmer:</strong> <span>${escapeHtml(booking.farmer_name || "Registered Farmer")}</span>
+        </div>
+        ${booking.farmer_phone ? `
+        <div class="owner-booking-meta-row">
+            <strong>Phone:</strong> <span>${escapeHtml(booking.farmer_phone)}</span>
+        </div>` : ""}
+        <div class="owner-booking-meta-row">
+            <strong>Pickup:</strong> <span>📍 ${escapeHtml(metrics.pickupLoc)}</span>
+        </div>
+    `;
+
+    // Front 6. Action Buttons
+    const actions = document.createElement("div");
+    actions.className = "owner-booking-actions";
+
+    const viewDetailsBtn = document.createElement("button");
+    viewDetailsBtn.type = "button";
+    viewDetailsBtn.className = "btn btn-outline owner-view-details-btn owner-card-focusable";
+    viewDetailsBtn.setAttribute("aria-expanded", "false");
+    viewDetailsBtn.setAttribute("aria-controls", backFace.id);
+    viewDetailsBtn.textContent = "👁️ View Details";
+
+    function setCardFlipped(flip, { focusTarget = true } = {}) {
+        const key = String(booking.id);
+        clearBookingFlipTimers(key);
+
+        if (flip) {
+            flippedBookingIds.add(key);
+            populateBookingBackDetails(backFace, booking, () => setCardFlipped(false, { focusTarget: true }));
+            card.classList.add("is-flipped");
+            viewDetailsBtn.setAttribute("aria-expanded", "true");
+            setFaceInteractivity(frontFace, false);
+            setFaceInteractivity(backFace, true);
+            if (focusTarget) {
+                const summaryBtn = backFace.querySelector(".owner-back-summary-btn");
+                summaryBtn?.focus?.({ preventScroll: true });
             }
-        }, 120);
+        } else {
+            flippedBookingIds.delete(key);
+            card.classList.remove("is-flipped");
+            viewDetailsBtn.setAttribute("aria-expanded", "false");
+            setFaceInteractivity(frontFace, true);
+            setFaceInteractivity(backFace, false);
+
+            const prefersReduced = Boolean(window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches);
+            const cleanupDelay = prefersReduced ? 0 : 380;
+            const cleanupTimer = window.setTimeout(() => {
+                flipMapCleanupTimers.delete(key);
+                if (!flippedBookingIds.has(key)) {
+                    destroyInlineBookingMap(key);
+                    backFace.replaceChildren();
+                }
+            }, cleanupDelay);
+            flipMapCleanupTimers.set(key, cleanupTimer);
+
+            if (focusTarget) {
+                viewDetailsBtn.focus?.({ preventScroll: true });
+            }
+        }
     }
 
-    // Modal Actions
-    if (modalActions) {
-        modalActions.replaceChildren();
+    viewDetailsBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setCardFlipped(true, { focusTarget: true });
+    });
 
-        if (booking.status === "pending") {
-            const acceptBtn = document.createElement("button");
-            acceptBtn.type = "button";
-            acceptBtn.className = "btn btn-accent";
-            acceptBtn.textContent = "✓ Accept Booking Request";
-            acceptBtn.addEventListener("click", async () => {
-                closeDetailsModalSmoothly(() => updateBooking(booking.id, "accepted"));
-            });
+    actions.append(viewDetailsBtn);
+    appendDecisionAndChatControls(actions, booking);
 
-            const rejectBtn = document.createElement("button");
-            rejectBtn.type = "button";
-            rejectBtn.className = "btn btn-outline owner-reject-button";
-            rejectBtn.textContent = "✕ Decline Request";
-            rejectBtn.addEventListener("click", async () => {
-                closeDetailsModalSmoothly(() => updateBooking(booking.id, "rejected"));
-            });
+    frontFace.append(mediaWrap, header, dateBox, pricingBox, metaList, actions);
+    flipInner.append(frontFace, backFace);
+    card.append(flipInner);
 
-            modalActions.append(acceptBtn, rejectBtn);
+    flipInner.addEventListener("transitionend", (e) => {
+        if (e.propertyName === "transform" && card.classList.contains("is-flipped")) {
+            inlineBookingMaps.get(String(booking.id))?.invalidateSize?.();
         }
+    });
 
-        if (booking.machinery_id && booking.farmer_id) {
-            const chatLink = document.createElement("a");
-            chatLink.className = "btn btn-outline";
-            chatLink.href = `messages.html?machinery_id=${encodeURIComponent(booking.machinery_id)}&farmer_id=${encodeURIComponent(booking.farmer_id)}&booking_id=${encodeURIComponent(booking.id)}`;
-            chatLink.textContent = "💬 Message Farmer";
-            modalActions.append(chatLink);
+    card.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && card.classList.contains("is-flipped")) {
+            e.preventDefault();
+            setCardFlipped(false, { focusTarget: true });
         }
+    });
 
-        const closeBtn = document.createElement("button");
-        closeBtn.type = "button";
-        closeBtn.className = "btn btn-outline";
-        closeBtn.textContent = "Close";
-        closeBtn.addEventListener("click", () => closeDetailsModalSmoothly());
-        modalActions.append(closeBtn);
+    if (flippedBookingIds.has(String(booking.id))) {
+        setCardFlipped(true, { focusTarget: false });
+    } else {
+        setFaceInteractivity(frontFace, true);
+        setFaceInteractivity(backFace, false);
     }
 
-    detailsModal.showModal();
+    return card;
+}
+
+function updateOwnerBookingCounters(bookings) {
+    const pendingCount = bookings.filter(b => b.status === "pending").length;
+    const summaryCount = document.getElementById("ownerBookingCount");
+    const pendingBadge = document.getElementById("ownerPendingBadge");
+    const navCount = document.getElementById("ownerPendingNavCount");
+
+    if (summaryCount) {
+        if (typeof window.animateOwnerStatCount === "function") {
+            window.animateOwnerStatCount(summaryCount, pendingCount);
+        } else {
+            summaryCount.textContent = String(pendingCount);
+        }
+    }
+    if (pendingBadge) {
+        pendingBadge.hidden = pendingCount === 0;
+        pendingBadge.textContent = `${pendingCount} pending`;
+    }
+    if (navCount) {
+        navCount.hidden = pendingCount === 0;
+        navCount.textContent = String(pendingCount);
+    }
+}
+
+function renderOwnerBookings(bookings, forceRender = false) {
+    currentBookingsCache = bookings;
+    updateOwnerBookingCounters(bookings);
+
+    if (!container) return;
+
+    const nextSignature = JSON.stringify(bookings);
+    if (!forceRender && nextSignature === lastBookingsSignature && container.children.length > 0) {
+        return;
+    }
+    lastBookingsSignature = nextSignature;
+
+    cleanupInlineBookingMaps();
+    container.replaceChildren();
+
+    if (!bookings.length) {
+        const empty = document.createElement("p");
+        empty.className = "feature-card";
+        empty.textContent = "No real booking requests have been made for your machinery yet.";
+        container.append(empty);
+        return;
+    }
+
+    bookings.forEach(booking => {
+        container.append(createBookingCard(booking));
+    });
 }
 
 function closeDetailsModalSmoothly(afterClose) {
@@ -860,20 +1144,26 @@ if (detailsModal) {
 // API Handlers & Lifecycle
 // ==========================================================================
 
-async function loadOwnerBookings() {
+async function loadOwnerBookings(forceRender = false) {
     let user;
     try {
         user = JSON.parse(localStorage.getItem("user") || "null");
     } catch (error) {
         console.error("Saved booking-request session could not be read:", error);
     }
-    if (!token || user?.role !== "owner") {
+    const activeToken = localStorage.getItem("token") || token;
+    if (!activeToken || user?.role !== "owner") {
+        const pendingEl = document.getElementById("ownerBookingCount");
+        if (pendingEl) {
+            pendingEl.classList?.remove("is-stat-loading");
+            pendingEl.setAttribute?.("aria-busy", "false");
+        }
         showOwnerMessage("Sign in and choose Machinery Owner access to view booking requests.", true);
         return;
     }
-    const isInitialEmpty = bookingContainer && bookingContainer.children.length === 0;
+    const isInitialEmpty = container && container.children.length === 0;
     if (isInitialEmpty && window.AgriMachNetwork?.renderSkeleton) {
-        window.AgriMachNetwork.renderSkeleton(bookingContainer, "bookings", 2);
+        window.AgriMachNetwork.renderSkeleton(container, "bookings", 2);
     }
     try {
         let list;
@@ -883,31 +1173,38 @@ async function loadOwnerBookings() {
                 cacheKey: "/bookings/owner"
             });
             list = Array.isArray(res.data) ? res.data : [];
-            if (res.fromCache) {
-                window.AgriMachNetwork?.showStaleBadge?.(bookingContainer?.parentElement, res.cachedAt, loadOwnerBookings);
-            } else {
-                window.AgriMachNetwork?.clearStaleBadge?.(bookingContainer?.parentElement);
+            if (container?.parentElement) {
+                if (res.fromCache) {
+                    window.AgriMachNetwork?.showStaleBadge?.(container.parentElement, res.cachedAt, () => loadOwnerBookings(true));
+                } else {
+                    window.AgriMachNetwork?.clearStaleBadge?.(container.parentElement);
+                }
             }
         } else {
             const result = await AgriMachApi.request("/bookings/owner", { headers: ownerHeaders() });
             list = Array.isArray(result) ? result : [];
         }
-        window.AgriMachNetwork?.clearSkeleton?.(bookingContainer);
-        renderOwnerBookings(list);
+        if (container) window.AgriMachNetwork?.clearSkeleton?.(container);
+        renderOwnerBookings(list, forceRender);
         if (message) message.textContent = "";
     } catch (error) {
         console.error("Owner booking request failed:", error);
-        window.AgriMachNetwork?.clearSkeleton?.(bookingContainer);
+        const pendingEl = document.getElementById("ownerBookingCount");
+        if (pendingEl) {
+            pendingEl.classList?.remove("is-stat-loading");
+            pendingEl.setAttribute?.("aria-busy", "false");
+        }
+        if (container) window.AgriMachNetwork?.clearSkeleton?.(container);
         const errText = error?.status === 403
             ? "This session does not have active Machinery Owner access. Log out and sign in again, then choose Machinery Owner."
             : error.message || "Could not load booking requests.";
         showOwnerMessage(errText, true);
-        if (bookingContainer && isInitialEmpty && window.AgriMachNetwork?.createErrorCard) {
-            bookingContainer.replaceChildren(
+        if (container && isInitialEmpty && window.AgriMachNetwork?.createErrorCard) {
+            container.replaceChildren(
                 window.AgriMachNetwork.createErrorCard({
                     title: "Could not load booking requests",
                     message: errText,
-                    onRetry: loadOwnerBookings
+                    onRetry: () => loadOwnerBookings(true)
                 })
             );
         }
@@ -943,7 +1240,7 @@ async function updateBooking(id, status) {
         } catch (storageErr) {
             console.debug("Storage sync not available:", storageErr);
         }
-        await loadOwnerBookings();
+        await loadOwnerBookings(true);
         if (typeof loadListings === "function") {
             await loadListings();
         }
@@ -957,10 +1254,13 @@ async function updateBooking(id, status) {
 
 // Initial load & Polling
 loadOwnerBookings();
-window.AgriMachNetwork?.registerRefresh?.("owner-bookings", loadOwnerBookings);
-const requestRefreshTimer = window.setInterval(loadOwnerBookings, 30000);
-window.addEventListener("beforeunload", () => window.clearInterval(requestRefreshTimer));
+window.AgriMachNetwork?.registerRefresh?.("owner-bookings", () => loadOwnerBookings(true));
+const requestRefreshTimer = window.setInterval(() => loadOwnerBookings(false), 30000);
+window.addEventListener("beforeunload", () => {
+    window.clearInterval(requestRefreshTimer);
+    cleanupInlineBookingMaps();
+});
 
 window.addEventListener("languageChanged", () => {
-    if (typeof loadOwnerBookings === "function") loadOwnerBookings();
+    if (typeof loadOwnerBookings === "function") loadOwnerBookings(true);
 });

@@ -34,44 +34,35 @@
             aria-expanded="false" type="button">☰</button>
         <nav id="mainNav" aria-label="Owner navigation">
             <div class="nav-links">
-                <a href="#dashboardTop" class="active"><svg class="owner-nav-icon" aria-hidden="true"
-                        viewBox="0 0 24 24" focusable="false">
-                        <path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1V10Z"></path>
+                <a href="#dashboardTop" class="active"><svg class="amc-nav-icon owner-nav-icon" data-lucide="layout-dashboard" aria-hidden="true"
+                        viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                        <rect width="7" height="9" x="3" y="3" rx="1"></rect><rect width="7" height="5" x="14" y="3" rx="1"></rect><rect width="7" height="9" x="14" y="12" rx="1"></rect><rect width="7" height="5" x="3" y="16" rx="1"></rect>
                     </svg><span data-i18n="nav.dashboard">Dashboard</span></a>
-                <a href="#myMachinery"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24"
-                        focusable="false">
-                        <path
-                            d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z">
-                        </path>
-                        <path d="M17 8h3l2 3"></path>
+                <a href="#myMachinery"><svg class="amc-nav-icon owner-nav-icon" data-lucide="tractor" aria-hidden="true" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                        <path d="m10 11 11 .9a1 1 0 0 1 .8 1.1l-.665 4.158a1 1 0 0 1-.988.842H20"></path><path d="M16 18h-5"></path><path d="M18 5a1 1 0 0 0-1 1v5.573"></path><path d="M3 4h8.129a1 1 0 0 1 .99.863L13 11.246"></path><path d="M4 11V4"></path><path d="M7 15h.01"></path><path d="M8 10.1V4"></path><circle cx="18" cy="18" r="2"></circle><circle cx="7" cy="15" r="5"></circle>
                     </svg><span data-i18n="nav.myMachinery">My Machinery</span></a>
-                <a href="#bookingRequests"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24"
-                        focusable="false">
-                        <rect x="3" y="4" width="18" height="17" rx="2"></rect>
-                        <path d="M16 2v4M8 2v4M3 10h18"></path>
+                <a href="booking-requests.html"><svg class="amc-nav-icon owner-nav-icon" data-lucide="calendar-check" aria-hidden="true" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                        <path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path><path d="m9 16 2 2 4-4"></path>
                     </svg><span data-i18n="nav.bookingRequests">Booking Requests</span><span class="owner-nav-count"
                         id="ownerPendingNavCount" hidden>0</span></a>
-                <a href="messages.html"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24"
-                        focusable="false">
-                        <path
-                            d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.8-.9L4 20l1.1-3.5A7.3 7.3 0 0 1 4 12a7.5 7.5 0 0 1 8-7.5 7.5 7.5 0 0 1 8 7Z">
-                        </path>
-                        <path d="M8 12h.01M12 12h.01M16 12h.01"></path>
+                <a href="messages.html"><svg class="amc-nav-icon owner-nav-icon" data-lucide="message-circle" aria-hidden="true" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                        <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path>
                     </svg><span data-i18n="nav.messages">Messages</span><span class="owner-nav-count"
                         id="ownerUnreadNavCount" hidden>0</span></a>
-                <a href="#ownerProfile"><svg class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24"
-                        focusable="false">
-                        <circle cx="12" cy="8" r="4"></circle>
-                        <path d="M4 21a8 8 0 0 1 16 0"></path>
+                <a href="#ownerProfile"><svg class="amc-nav-icon owner-nav-icon" data-lucide="user-round" aria-hidden="true" viewBox="0 0 24 24"
+                        fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                        <circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path>
                     </svg><span data-i18n="nav.profile">Profile</span></a>
                 <a href="add-machinery.html" class="btn btn-sm owner-add-nav-button" id="addMachineryButton"><svg
-                        class="owner-nav-icon" aria-hidden="true" viewBox="0 0 24 24" focusable="false">
-                        <path d="M12 5v14M5 12h14"></path>
+                        class="amc-nav-icon owner-nav-icon" data-lucide="plus-circle" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                        <circle cx="12" cy="12" r="10"></circle><path d="M8 12h8"></path><path d="M12 8v8"></path>
                     </svg><span data-i18n="nav.addMachinery">Add Machinery</span></a>
-                <a href="index.html" id="logoutLink" class="btn btn-sm btn-outline"><svg class="owner-nav-icon"
-                        aria-hidden="true" viewBox="0 0 24 24" focusable="false">
-                        <path d="M10 17l5-5-5-5M15 12H3"></path>
-                        <path d="M14 4h5a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-5"></path>
+                <a href="index.html" id="logoutLink" class="btn btn-sm btn-outline"><svg class="amc-nav-icon owner-nav-icon" data-lucide="log-out"
+                        aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false">
+                        <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" x2="9" y1="12" y2="12"></line>
                     </svg><span data-i18n="nav.logout">Logout</span></a>
             </div>
         </nav>
@@ -80,7 +71,7 @@
     <main class="owner-dashboard-main dashboard" id="dashboardTop">
         <section class="owner-dashboard-hero">
             <div class="owner-dashboard-hero-copy">
-                <span class="dashboard-hero-tag" data-i18n="ownerDashboard.tag">Your equipment, managed simply</span>
+                <span class="dashboard-hero-tag"><span class="owner-tag-spark" aria-hidden="true"></span><span data-i18n="ownerDashboard.tag">Your equipment, managed simply</span></span>
                 <h1 id="welcomeGreeting"><span data-i18n="ownerDashboard.welcome">Welcome,</span> <span
                         id="ownerWelcomeName">Machinery Owner</span></h1>
                 <p data-i18n="ownerDashboard.subheading">Keep your machinery up to date and respond to local farmers in
@@ -88,22 +79,24 @@
                 <div class="owner-hero-actions">
                     <a href="add-machinery.html" class="owner-hero-primary-btn">
                         <svg class="owner-hero-btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <path d="M12 5v14M5 12h14"></path>
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <path d="M12 8v8M8 12h8"></path>
                         </svg>
                         <span data-i18n="ownerDashboard.addNewBtn">Add New Machinery</span>
                     </a>
-                    <a href="#bookingRequests" class="owner-hero-secondary-btn">
+                    <a href="booking-requests.html" class="owner-hero-secondary-btn">
                         <svg class="owner-hero-btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <path d="M8 2v4"></path>
+                            <path d="M16 2v4"></path>
                             <rect x="3" y="4" width="18" height="17" rx="2"></rect>
-                            <path d="M16 2v4M8 2v4M3 10h18"></path>
+                            <path d="M3 10h18"></path>
+                            <path d="m9 15 2 2 4-4"></path>
                         </svg>
                         <span data-i18n="nav.bookingRequests">Booking Requests</span>
                     </a>
                     <a href="messages.html" class="owner-hero-secondary-btn">
                         <svg class="owner-hero-btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <path
-                                d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.8-.9L4 20l1.1-3.5A7.3 7.3 0 0 1 4 12a7.5 7.5 0 0 1 8-7.5 7.5 7.5 0 0 1 8 7Z">
-                            </path>
+                            <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path>
                         </svg>
                         <span data-i18n="nav.messages">Messages</span>
                     </a>
@@ -137,8 +130,9 @@
                         </path>
                         <path d="M17 8h3l2 3"></path>
                     </svg></span>
-                <div><span class="owner-summary-label" data-i18n="ownerDashboard.myMachineryTitle">My
-                        Machinery</span><strong id="ownerMachineryCount" aria-live="polite">—</strong><small
+                <div class="owner-summary-meta"><span class="owner-summary-label" data-i18n="ownerDashboard.myMachineryTitle">My
+                        Machinery</span><strong id="ownerMachineryCount" class="owner-stat-value is-stat-loading"
+                        aria-live="polite" aria-busy="true">—</strong><small
                         data-i18n="ownerDashboard.totalListings">Total listings</small></div>
             </button>
             <button type="button" class="owner-summary-card" data-owner-stat="pending" aria-controls="ownerStatDialog">
@@ -147,8 +141,9 @@
                         <rect x="3" y="4" width="18" height="17" rx="2"></rect>
                         <path d="M16 2v4M8 2v4M3 10h18"></path>
                     </svg></span>
-                <div><span class="owner-summary-label" data-i18n="ownerDashboard.pendingTitle">Pending
-                        Bookings</span><strong id="ownerBookingCount" aria-live="polite">—</strong><small
+                <div class="owner-summary-meta"><span class="owner-summary-label" data-i18n="ownerDashboard.pendingTitle">Pending
+                        Bookings</span><strong id="ownerBookingCount" class="owner-stat-value is-stat-loading"
+                        aria-live="polite" aria-busy="true">—</strong><small
                         data-i18n="ownerDashboard.needResponse">Need your response</small></div>
             </button>
             <button type="button" class="owner-summary-card" data-owner-stat="available"
@@ -158,8 +153,9 @@
                         <path d="m5 12 4 4L19 6"></path>
                         <circle cx="12" cy="12" r="9"></circle>
                     </svg></span>
-                <div><span class="owner-summary-label" data-i18n="ownerDashboard.availableTitle">Available
-                        Machinery</span><strong id="ownerAvailableCount" aria-live="polite">—</strong><small
+                <div class="owner-summary-meta"><span class="owner-summary-label" data-i18n="ownerDashboard.availableTitle">Available
+                        Machinery</span><strong id="ownerAvailableCount" class="owner-stat-value is-stat-loading"
+                        aria-live="polite" aria-busy="true">—</strong><small
                         data-i18n="ownerDashboard.readyToBook">Ready to book</small></div>
             </button>
             <button type="button" class="owner-summary-card" data-owner-stat="messages" aria-controls="ownerStatDialog">
@@ -170,8 +166,9 @@
                         </path>
                         <path d="M8 12h.01M12 12h.01M16 12h.01"></path>
                     </svg></span>
-                <div><span class="owner-summary-label" data-i18n="ownerDashboard.unreadTitle">Unread
-                        Messages</span><strong id="ownerUnreadCount" aria-live="polite">—</strong><small
+                <div class="owner-summary-meta"><span class="owner-summary-label" data-i18n="ownerDashboard.unreadTitle">Unread
+                        Messages</span><strong id="ownerUnreadCount" class="owner-stat-value is-stat-loading"
+                        aria-live="polite" aria-busy="true">—</strong><small
                         data-i18n="ownerDashboard.fromFarmers">From local farmers</small></div>
             </button>
         </section>
@@ -185,8 +182,21 @@
                             <circle cx="12" cy="10" r="2.5"></circle>
                         </svg><span data-i18n="ownerDashboard.machineryLocations">Your Machinery Locations</span></h2>
                 </div>
-                <p id="ownerSelectedLocation" class="owner-location-meta-pill" data-i18n="ownerDashboard.loadingConfirmedLoc">Loading your confirmed
-                    location…</p>
+                <p id="ownerSelectedLocation" class="owner-location-meta-pill">Confirming your location…</p>
+            </div>
+            <div class="owner-map-toolbar">
+                <div class="owner-map-legend" aria-label="Map legend">
+                    <span class="owner-map-legend-item"><span class="owner-legend-dot is-owner"></span>Owner Base</span>
+                    <span class="owner-map-legend-item"><span class="owner-legend-dot is-available"></span>Available</span>
+                    <span class="owner-map-legend-item"><span class="owner-legend-dot is-inactive"></span>Draft / Expired</span>
+                    <span class="owner-map-legend-item"><span class="owner-legend-dot is-zone"></span>25 km Sullia Radius</span>
+                </div>
+                <button type="button" id="ownerFitMapBtn" class="owner-map-fit-btn" title="Center map on your machinery pins">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true">
+                        <path d="M15 3h6v6M9 21H3v-6M21 3l-7 7M3 21l7-7"></path>
+                    </svg>
+                    <span>Fit All Pins</span>
+                </button>
             </div>
             <div id="ownerMap" class="owner-map" role="application" aria-label="Map of your machinery pickup locations">
             </div>
@@ -424,56 +434,20 @@
             <div id="ownerFormToast" class="owner-form-toast" role="status" aria-live="polite" hidden></div>
         </section>
 
-        <section class="owner-content-section" id="bookingRequests" aria-labelledby="bookingRequestsTitle">
-            <div class="owner-section-heading">
-                <div><span class="owner-eyebrow">FARMER ENQUIRIES</span>
-                    <h2 id="bookingRequestsTitle"><svg class="owner-heading-icon" viewBox="0 0 24 24" aria-hidden="true"
-                            focusable="false">
-                            <rect x="3" y="4" width="18" height="17" rx="2"></rect>
-                            <path d="M16 2v4M8 2v4M3 10h18"></path>
-                        </svg><span data-i18n="ownerDashboard.pendingTitle">Pending Bookings</span></h2>
-                </div>
-                <span id="ownerPendingBadge" class="owner-pending-badge" hidden>0 pending</span>
-            </div>
-            <p id="bookingMessage" class="form-feedback" role="status" aria-live="polite"></p>
-            <div id="bookingList" class="owner-booking-grid" aria-live="polite"></div>
-        </section>
-
-        <section class="owner-content-section" id="recentMessages" aria-labelledby="recentMessagesTitle">
-            <div class="owner-section-heading">
-                <div><span class="owner-eyebrow">FARMER CONVERSATIONS</span>
-                    <h2 id="recentMessagesTitle"><svg class="owner-heading-icon" viewBox="0 0 24 24" aria-hidden="true"
-                            focusable="false">
-                            <path
-                                d="M20 11.5a7.5 7.5 0 0 1-8 7.5 8.7 8.7 0 0 1-3.8-.9L4 20l1.1-3.5A7.3 7.3 0 0 1 4 12a7.5 7.5 0 0 1 8-7.5 7.5 7.5 0 0 1 8 7Z">
-                            </path>
-                            <path d="M8 12h.01M12 12h.01M16 12h.01"></path>
-                        </svg>Recent Messages</h2>
-                </div>
-                <div class="owner-section-header-actions">
-                    <span id="ownerMessagesUnreadSummary" class="owner-messages-unread-summary">Loading messages…</span>
-                    <a href="messages.html" class="owner-messenger-cta-btn">Open Messenger →</a>
-                </div>
-            </div>
-            <p id="ownerMessagesStatus" class="form-feedback" role="status" aria-live="polite">Loading your recent
-                conversations…</p>
-            <div id="ownerRecentMessages" class="owner-messages-list" aria-live="polite"></div>
-        </section>
-
         <section class="owner-profile-panel" id="ownerProfile" aria-labelledby="ownerProfileTitle">
             <div class="owner-profile-card-left">
                 <div class="owner-profile-avatar-badge" id="ownerProfileAvatar" aria-hidden="true">M</div>
-                <div>
+                <div class="owner-profile-content">
                     <span class="owner-eyebrow">ACCOUNT</span>
                     <h2 id="ownerProfileTitle"><svg class="owner-heading-icon" viewBox="0 0 24 24" aria-hidden="true"
                             focusable="false">
                             <circle cx="12" cy="8" r="4"></circle>
                             <path d="M4 21a8 8 0 0 1 16 0"></path>
                         </svg>Your Profile</h2>
-                    <p id="ownerProfileDetails">Loading your owner account…</p>
+                    <div id="ownerProfileDetails" class="owner-profile-details-grid">Loading your owner account…</div>
                 </div>
             </div>
-            <a class="owner-profile-cta" href="select-role-location.html">Update profile &amp; location →</a>
+            <a class="owner-profile-cta" href="select-role-location.html">Update Profile &amp; Location →</a>
         </section>
     </main>
 
@@ -503,31 +477,6 @@
                 aria-label="Close details">×</button>
         </div>
         <div id="ownerStatDialogContent" class="owner-stat-dialog-content" aria-live="polite"></div>
-    </dialog>
-
-
-
-
-    <!-- Expanded Booking Details Modal for Owner -->
-    <dialog id="ownerBookingDetailsModal" class="machinery-dialog owner-booking-details-dialog"
-        aria-labelledby="ownerBookingModalTitle">
-        <div class="machinery-dialog-card owner-booking-modal-card">
-            <button type="button" id="closeOwnerBookingModal" class="dialog-close" aria-label="Close">×</button>
-            <div class="owner-booking-modal-header">
-                <div class="owner-booking-modal-badge-row">
-                    <span class="owner-booking-modal-badge" id="modalBookingStatus">Pending</span>
-                    <span class="owner-booking-modal-cat" id="modalBookingCategory">🚜 Machinery</span>
-                </div>
-                <h2 id="ownerBookingModalTitle" class="owner-booking-modal-title">Booking Request Details</h2>
-                <p id="ownerBookingModalSubtitle" class="owner-booking-modal-subtitle">Request #123</p>
-            </div>
-            <div id="ownerBookingModalBody" class="owner-booking-modal-body">
-                <!-- Dynamically populated -->
-            </div>
-            <div class="owner-booking-modal-actions" id="ownerBookingModalActions">
-                <button type="button" id="ownerBookingModalCloseBtn" class="btn btn-outline">Close</button>
-            </div>
-        </div>
     </dialog>
 
     <!-- Expired Listing Renewal Modal -->
@@ -575,6 +524,17 @@
             const isOpen = mainNav.classList.toggle("show");
             mobileToggle.setAttribute("aria-expanded", String(isOpen));
         });
+        function syncOwnerHashNavActive() {
+            const hash = window.location.hash;
+            if (!hash) return;
+            const targetAnchor = document.querySelector(`#mainNav a[href="${hash}"]`);
+            if (!targetAnchor) return;
+            document.querySelectorAll('#mainNav a[href^="#"]').forEach((item) => {
+                item.classList.toggle("active", item === targetAnchor);
+            });
+        }
+        syncOwnerHashNavActive();
+        window.addEventListener("hashchange", syncOwnerHashNavActive);
         document.querySelectorAll('#mainNav a[href^="#"]').forEach((anchor) => {
             anchor.addEventListener("click", () => {
                 mainNav.classList.remove("show");
@@ -603,17 +563,47 @@
             const user = JSON.parse(localStorage.getItem("user") || "null");
             const heroLocation = document.getElementById("ownerHeroLocation");
             const profileAvatar = document.getElementById("ownerProfileAvatar");
+            const profileDetailsEl = document.getElementById("ownerProfileDetails");
+            const selectedLocationEl = document.getElementById("ownerSelectedLocation");
+            const appendProfileItem = (label, value, kind) => {
+                if (!profileDetailsEl || !value) return;
+                const item = document.createElement("span");
+                item.className = `owner-profile-meta-item is-${kind}`;
+                const key = document.createElement("small");
+                key.textContent = label;
+                const val = document.createElement("strong");
+                val.textContent = value;
+                item.append(key, val);
+                profileDetailsEl.append(item);
+            };
             if (user?.role === "owner") {
                 const ownerName = user.name || "Machinery Owner";
-                const ownerLoc = user.selected_location || "Choose a pickup point for each machinery listing.";
+                const ownerLoc = user.selected_location || "Sullia service region (25 km)";
+                const initials = ownerName
+                    .trim()
+                    .split(/\s+/)
+                    .filter(Boolean)
+                    .slice(0, 2)
+                    .map(part => part.charAt(0).toUpperCase())
+                    .join("") || "M";
                 document.getElementById("ownerWelcomeName").textContent = ownerName;
-                document.getElementById("ownerSelectedLocation").textContent = ownerLoc;
-                if (heroLocation) heroLocation.textContent = user.selected_location || "Sullia service region (25 km)";
-                if (profileAvatar) profileAvatar.textContent = ownerName.trim().charAt(0).toUpperCase() || "M";
-                document.getElementById("ownerProfileDetails").textContent = [user.name, user.email, user.phone, user.selected_location].filter(Boolean).join(" · ");
+                if (selectedLocationEl) selectedLocationEl.textContent = ownerLoc;
+                if (heroLocation) heroLocation.textContent = ownerLoc;
+                if (profileAvatar) profileAvatar.textContent = initials;
+                if (profileDetailsEl) {
+                    profileDetailsEl.replaceChildren();
+                    appendProfileItem("Owner", ownerName, "name");
+                    if (user.email) appendProfileItem("Email", user.email, "email");
+                    if (user.phone) appendProfileItem("Phone", user.phone, "phone");
+                    appendProfileItem("Saved Location", user.selected_location || "Confirm your Sullia location", "location");
+                }
             } else {
                 if (heroLocation) heroLocation.textContent = "Sign in to confirm your location";
-                document.getElementById("ownerProfileDetails").textContent = "Confirm your Machinery Owner role and location to manage your account.";
+                if (selectedLocationEl) selectedLocationEl.textContent = "Sign in to confirm pickup location";
+                if (profileDetailsEl) {
+                    profileDetailsEl.replaceChildren();
+                    appendProfileItem("Account Status", "Confirm your Machinery Owner role and location to manage your account.", "status");
+                }
             }
         } catch (error) {
             console.error("Owner account details could not be read.", error);

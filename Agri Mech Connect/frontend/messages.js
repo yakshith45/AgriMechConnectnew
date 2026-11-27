@@ -377,6 +377,15 @@
                 window.location.replace("index.html");
             });
         }
+
+        const mobileToggleBtn = document.getElementById("messagesMobileToggle");
+        const mainNavLinksEl = document.getElementById("mainNavLinks");
+        if (mobileToggleBtn && mainNavLinksEl) {
+            mobileToggleBtn.addEventListener("click", () => {
+                const isOpen = mainNavLinksEl.classList.toggle("show");
+                mobileToggleBtn.setAttribute("aria-expanded", String(isOpen));
+            });
+        }
     }
 
     function renderRoleQuickSuggestions() {

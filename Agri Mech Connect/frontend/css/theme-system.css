@@ -361,7 +361,6 @@ header:not(.admin-topbar) .site-brand-tagline,
 .ab-hero,
 .ct-hero,
 .tc-hero,
-.nearby-hero,
 .owner-welcome-hero,
 .mach-hero-card,
 .bookings-hero-banner {
@@ -372,7 +371,6 @@ header:not(.admin-topbar) .site-brand-tagline,
 .ab-hero,
 .ct-hero,
 .tc-hero,
-.nearby-hero,
 .owner-welcome-hero,
 .mach-hero-card,
 .bookings-hero-banner {
@@ -1094,6 +1092,242 @@ img.amc-img-loading {
     to { transform: rotate(360deg); }
 }
 
+/* ==========================================================================
+   Unified Navigation Bar Lucide Icons, Active Gold State & Mobile Drawer
+   ========================================================================== */
+
+.amc-nav-icon {
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    min-height: 18px;
+    flex-shrink: 0;
+    display: inline-block;
+    vertical-align: middle;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    transition: color 200ms ease, stroke 200ms ease, transform 200ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* White icons on dark forest-green navigation bars */
+body > header:not(.admin-topbar) .amc-nav-icon,
+.home-header .amc-nav-icon,
+.ab-nav-header .amc-nav-icon,
+.ct-nav-header .amc-nav-icon,
+.tc-header .amc-nav-icon,
+.marketplace-navbar .amc-nav-icon,
+.owner-header .amc-nav-icon,
+header.bookings-header-nav .amc-nav-icon,
+header.messages-topbar .amc-nav-icon,
+.role-location-header .amc-nav-icon {
+    color: #FFFFFF;
+    stroke: #FFFFFF;
+}
+
+/* Ensure crisp vertical & horizontal icon-text alignment + comfortable spacing */
+body > header nav a,
+body > header nav button,
+.ab-nav-link,
+.ab-nav-btn,
+.ct-nav-link,
+.ct-nav-btn,
+.tc-nav-link,
+.tc-nav-btn,
+.marketplace-main-nav .nav-item,
+.home-nav a,
+.home-nav-actions a,
+.role-location-header .nav-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.ab-nav-links,
+.ct-nav-links,
+.tc-nav-links,
+.role-location-header .nav-links,
+header.bookings-header-nav .nav-links,
+header.messages-topbar .nav-links {
+    gap: 10px;
+}
+
+/* Light-surface buttons keep dark high-contrast icons */
+.lang-selector-btn .amc-lang-icon {
+    width: 17px;
+    height: 17px;
+    min-width: 17px;
+    min-height: 17px;
+    color: #064E3B !important;
+    stroke: #064E3B !important;
+}
+
+.home-register .amc-nav-icon,
+.ab-nav-btn .amc-nav-icon,
+.tc-nav-btn .amc-nav-icon,
+.btn-accent .amc-nav-icon {
+    color: #063B2E !important;
+    stroke: #063B2E !important;
+}
+
+/* Hover feedback on nav icons */
+body > header nav a:not(.btn-accent):hover .amc-nav-icon,
+body > header nav button:hover .amc-nav-icon,
+.ab-nav-link:hover .amc-nav-icon,
+.ct-nav-link:hover .amc-nav-icon,
+.tc-nav-link:hover .amc-nav-icon,
+.marketplace-main-nav .nav-item:hover .amc-nav-icon,
+.owner-header .nav-links > a:not(.owner-add-nav-button):hover .amc-nav-icon,
+.home-nav a:hover .amc-nav-icon,
+.home-login-btn:hover .amc-nav-icon {
+    color: #F2C14E !important;
+    stroke: #F2C14E !important;
+    transform: scale(1.08);
+}
+
+.lang-selector-btn:hover .amc-lang-icon {
+    color: #087F5B !important;
+    stroke: #087F5B !important;
+    transform: scale(1.08);
+}
+
+/* Active navigation item uses Champagne Gold (#F2C14E) icons */
+.nav-links a.active .amc-nav-icon,
+.nav-links a[aria-current="page"] .amc-nav-icon,
+.marketplace-main-nav .nav-item.active .amc-nav-icon,
+.ab-nav-link.active .amc-nav-icon,
+.ct-nav-link.active .amc-nav-icon,
+.tc-nav-link.active .amc-nav-icon,
+.nav-link.nav-pill-active .amc-nav-icon,
+.owner-header .nav-links a.active .amc-nav-icon,
+.owner-header .nav-links a.active .owner-nav-icon,
+.home-nav a.active .amc-nav-icon,
+.home-nav a[aria-current="page"] .amc-nav-icon,
+.admin-nav-link.is-active .admin-nav-svg {
+    color: #F2C14E !important;
+    stroke: #F2C14E !important;
+}
+
+/* Consistent active yellow underline across nav links */
+.ab-nav-link,
+.ct-nav-link,
+.tc-nav-link,
+header.messages-topbar .nav-link,
+header.bookings-header-nav .nav-link,
+.role-location-header .nav-links a:not(.nav-logout-btn) {
+    position: relative;
+}
+
+.ab-nav-link::after,
+.ct-nav-link::after,
+.tc-nav-link::after,
+header.messages-topbar .nav-link::after,
+header.bookings-header-nav .nav-link::after,
+.role-location-header .nav-links a:not(.nav-logout-btn)::after {
+    content: "";
+    position: absolute;
+    left: 14px;
+    right: 14px;
+    bottom: 4px;
+    height: 2px;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #FACC15 0%, #EAB308 100%);
+    box-shadow: 0 0 8px rgba(234, 179, 8, 0.45);
+    opacity: 0;
+    transform: scaleX(0.35);
+    transform-origin: center;
+    transition: opacity 200ms ease, transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+}
+
+.ab-nav-link:hover::after,
+.ab-nav-link:focus-visible::after,
+.ab-nav-link.active::after,
+.ab-nav-link[aria-current="page"]::after,
+.ct-nav-link:hover::after,
+.ct-nav-link:focus-visible::after,
+.ct-nav-link.active::after,
+.ct-nav-link[aria-current="page"]::after,
+.tc-nav-link:hover::after,
+.tc-nav-link:focus-visible::after,
+.tc-nav-link.active::after,
+.tc-nav-link[aria-current="page"]::after,
+header.messages-topbar .nav-link:hover::after,
+header.messages-topbar .nav-link:focus-visible::after,
+header.messages-topbar .nav-link.nav-pill-active::after,
+header.messages-topbar .nav-link[aria-current="page"]::after,
+header.bookings-header-nav .nav-link:hover::after,
+header.bookings-header-nav .nav-link:focus-visible::after,
+header.bookings-header-nav .nav-link.nav-pill-active::after,
+header.bookings-header-nav .nav-link[aria-current="page"]::after,
+.role-location-header .nav-links a:not(.nav-logout-btn):hover::after,
+.role-location-header .nav-links a:not(.nav-logout-btn):focus-visible::after {
+    opacity: 1;
+    transform: scaleX(1);
+}
+
+/* Shared mobile hamburger button for public nav headers */
+.amc-mobile-menu-toggle {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    width: 42px;
+    height: 42px;
+    border-radius: 10px;
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    background: rgba(255, 255, 255, 0.1);
+    color: #FFFFFF;
+    font-size: 1.25rem;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.amc-mobile-menu-toggle:hover {
+    background: rgba(255, 255, 255, 0.18);
+    border-color: rgba(242, 193, 78, 0.55);
+}
+
+@media (max-width: 860px) {
+    .ab-nav-header .ab-nav-inner,
+    .ct-nav-header .ct-nav-inner,
+    .tc-header .tc-header-inner {
+        flex-wrap: wrap;
+    }
+
+    .amc-mobile-menu-toggle {
+        display: inline-flex;
+    }
+
+    .ab-nav-links,
+    .ct-nav-links,
+    .tc-nav-links {
+        display: none;
+        width: 100%;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+        padding-top: 12px;
+        margin-top: 8px;
+        border-top: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .ab-nav-links.is-open,
+    .ct-nav-links.is-open,
+    .tc-nav-links.is-open {
+        display: flex;
+    }
+
+    .ab-nav-links a,
+    .ct-nav-links a,
+    .tc-nav-links a {
+        width: 100%;
+        justify-content: flex-start;
+    }
+}
+
 @media (max-width: 640px) {
     .amc-network-banner-host {
         top: 10px;
@@ -1125,7 +1359,13 @@ img.amc-img-loading {
     .booking-skeleton-card .skeleton-img,
     .booking-skeleton-card .skeleton-line,
     img.amc-img-loading,
-    .amc-btn-spinner {
+    .amc-btn-spinner,
+    .amc-nav-icon,
+    .ab-nav-link::after,
+    .ct-nav-link::after,
+    .tc-nav-link::after,
+    header.messages-topbar .nav-link::after,
+    header.bookings-header-nav .nav-link::after {
         animation: none !important;
         transition: none !important;
     }
@@ -1137,7 +1377,8 @@ img.amc-img-loading {
     .booking-card:hover,
     .admin-stat-card:hover,
     .btn:hover,
-    .btn-accent:hover {
+    .btn-accent:hover,
+    .amc-nav-icon {
         transform: none !important;
     }
 }

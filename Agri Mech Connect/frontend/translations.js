@@ -98,6 +98,7 @@ window.AgriMachTranslations = {
             "": ""
         },
         "status": {
+            "allTab": "All",
             "allBookings": "All Bookings",
             "pending": "Pending",
             "accepted": "Accepted",
@@ -185,6 +186,9 @@ window.AgriMachTranslations = {
         "farmerDashboard": {
             "eyebrow": "YOUR LOCAL MACHINERY MARKETPLACE",
             "heading": "Find the Right Machinery for Your Farm",
+            "headingPrefix": "Find the Right",
+            "headingHighlight": "Machinery",
+            "headingSuffix": "for Your Farm",
             "subheading": "Discover and rent quality agricultural equipment near your location.",
             "confirmedLoc": "YOUR CONFIRMED LOCATION",
             "step1": "How far would you like to search?",
@@ -234,6 +238,7 @@ window.AgriMachTranslations = {
             "viewList": "List",
             "viewMap": "Map",
             "yourRequests": "Your booking requests",
+            "yourRequestsHero": "Your Booking Requests",
             "yourRequestsSub": "Pending, accepted, and past requests from this account.",
             "refresh": "Refresh",
             "viewAllBookings": "View all bookings →",
@@ -250,7 +255,11 @@ window.AgriMachTranslations = {
             "filterMachineryBtn": "Filter Machinery",
             "startDate": "Start date",
             "endDate": "End date",
-            "fromYou": "km from you"
+            "fromYou": "km from you",
+            "browseMachinery": "Browse Machinery",
+            "filtersToggle": "Filters",
+            "searchFilterSub": "Search equipment, pick a category, or expand distance, budget & schedule filters",
+            "backToMachinery": "Back to Machinery"
         },
         "myBookings": {
             "eyebrow": "FARMER RESERVATIONS",
@@ -950,6 +959,7 @@ window.AgriMachTranslations = {
             "": ""
         },
         "status": {
+            "allTab": "ಎಲ್ಲಾ",
             "allBookings": "ಎಲ್ಲಾ ಬುಕಿಂಗ್‌ಗಳು",
             "pending": "ಬಾಕಿ ಇದೆ",
             "accepted": "ಸ್ವೀಕರಿಸಲಾಗಿದೆ",
@@ -1037,6 +1047,9 @@ window.AgriMachTranslations = {
         "farmerDashboard": {
             "eyebrow": "ನಿಮ್ಮ ಸ್ಥಳೀಯ ಕೃಷಿ ಯಂತ್ರೋಪಕರಣ ಮಾರುಕಟ್ಟೆ",
             "heading": "ನಿಮ್ಮ ಕೃಷಿಗಾಗಿ ಸರಿಯಾದ ಯಂತ್ರೋಪಕರಣಗಳನ್ನು ಹುಡುಕಿ",
+            "headingPrefix": "ನಿಮ್ಮ ಕೃಷಿಗಾಗಿ ಸರಿಯಾದ",
+            "headingHighlight": "ಯಂತ್ರೋಪಕರಣಗಳನ್ನು",
+            "headingSuffix": "ಹುಡುಕಿ",
             "subheading": "ನಿಮ್ಮ ಸ್ಥಳದ ಸಮೀಪ ಗುಣಮಟ್ಟದ ಕೃಷಿ ಸಲಕರಣೆಗಳನ್ನು ಹುಡುಕಿ ಮತ್ತು ಬಾಡಿಗೆಗೆ ಪಡೆಯಿರಿ.",
             "confirmedLoc": "ನಿಮ್ಮ ದೃಢಪಡಿಸಿದ ಸ್ಥಳ",
             "step1": "ನೀವು ಎಷ್ಟು ದೂರದಲ್ಲಿ ಹುಡುಕಲು ಬಯಸುತ್ತೀರಿ?",
@@ -1086,6 +1099,7 @@ window.AgriMachTranslations = {
             "viewList": "ಪಟ್ಟಿ",
             "viewMap": "ನಕ್ಷೆ",
             "yourRequests": "ನಿಮ್ಮ ಬುಕಿಂಗ್ ವಿನಂತಿಗಳು",
+            "yourRequestsHero": "ನಿಮ್ಮ ಬುಕಿಂಗ್ ವಿನಂತಿಗಳು",
             "yourRequestsSub": "ಈ ಖಾತೆಯಿಂದ ಬಾಕಿ ಉಳಿದಿರುವ, ಅಂಗೀಕರಿಸಲ್ಪಟ್ಟ ಮತ್ತು ಹಿಂದಿನ ವಿನಂತಿಗಳು.",
             "refresh": "ನವೀಕರಿಸಿ",
             "viewAllBookings": "ಎಲ್ಲಾ ಬುಕಿಂಗ್‌ಗಳನ್ನು ವೀಕ್ಷಿಸಿ →",
@@ -1102,7 +1116,11 @@ window.AgriMachTranslations = {
             "filterMachineryBtn": "ಯಂತ್ರಗಳನ್ನು ಫಿಲ್ಟರ್ ಮಾಡಿ",
             "startDate": "ಪ್ರಾರಂಭ ದಿನಾಂಕ",
             "endDate": "ಅಂತಿಮ ದಿನಾಂಕ",
-            "fromYou": "ಕಿ.ಮೀ ನಿಮ್ಮಿಂದ"
+            "fromYou": "ಕಿ.ಮೀ ನಿಮ್ಮಿಂದ",
+            "browseMachinery": "ಯಂತ್ರೋಪಕರಣಗಳನ್ನು ವೀಕ್ಷಿಸಿ",
+            "filtersToggle": "ಫಿಲ್ಟರ್‌ಗಳು",
+            "searchFilterSub": "ಯಂತ್ರಗಳನ್ನು ಹುಡುಕಿ, ವರ್ಗವನ್ನು ಆಯ್ಕೆಮಾಡಿ, ಅಥವಾ ದೂರ ಮತ್ತು ಬಜೆಟ್ ಫಿಲ್ಟರ್‌ಗಳನ್ನು ತೆರೆಯಿರಿ",
+            "backToMachinery": "ಯಂತ್ರಗಳಿಗೆ ಹಿಂತಿರುಗಿ"
         },
         "myBookings": {
             "eyebrow": "ರೈತರ ಕಾಯ್ದಿರಿಸುವಿಕೆಗಳು",
@@ -1801,6 +1819,7 @@ window.AgriMachTranslations = {
             "": ""
         },
         "status": {
+            "allTab": "सभी",
             "allBookings": "सभी बुकिंग",
             "pending": "लंबित",
             "accepted": "स्वीकृत",
@@ -1888,6 +1907,9 @@ window.AgriMachTranslations = {
         "farmerDashboard": {
             "eyebrow": "आपका स्थानीय कृषि मशीनरी बाज़ार",
             "heading": "अपने खेत के लिए सही कृषि मशीनरी खोजें",
+            "headingPrefix": "अपने खेत के लिए सही",
+            "headingHighlight": "कृषि मशीनरी",
+            "headingSuffix": "खोजें",
             "subheading": "अपने स्थान के पास गुणवत्तापूर्ण कृषि उपकरण खोजें और किराए पर लें।",
             "confirmedLoc": "आपका पुष्टि किया गया स्थान",
             "step1": "आप कितनी दूरी में खोजना चाहते हैं?",
@@ -1937,6 +1959,7 @@ window.AgriMachTranslations = {
             "viewList": "सूची",
             "viewMap": "नक्शा",
             "yourRequests": "आपके बुकिंग अनुरोध",
+            "yourRequestsHero": "आपके बुकिंग अनुरोध",
             "yourRequestsSub": "इस खाते से लंबित, स्वीकृत और पिछले अनुरोध।",
             "refresh": "ताज़ा करें",
             "viewAllBookings": "सभी बुकिंग देखें →",
@@ -1953,7 +1976,11 @@ window.AgriMachTranslations = {
             "filterMachineryBtn": "मशीनरी फ़िल्टर करें",
             "startDate": "प्रारंभ तिथि",
             "endDate": "समाप्ति तिथि",
-            "fromYou": "किमी आपसे दूर"
+            "fromYou": "किमी आपसे दूर",
+            "browseMachinery": "मशीनरी देखें",
+            "filtersToggle": "फ़िल्टर",
+            "searchFilterSub": "उपकरण खोजें, श्रेणी चुनें, या दूरी और बजट फ़िल्टर खोलें",
+            "backToMachinery": "मशीनरी पर वापस जाएं"
         },
         "myBookings": {
             "eyebrow": "किसान आरक्षण",

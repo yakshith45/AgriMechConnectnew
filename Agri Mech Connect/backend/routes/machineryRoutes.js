@@ -250,15 +250,40 @@ const OWNER_COMPLETED_RENTALS_SQL = `(
                           AND b.status IN ('accepted', 'completed')
                     ) AS completed_rentals_count`;
 
+const PUBLIC_REDACTED_PII_KEYS = [
+    "phone",
+    "owner_phone",
+    "ownerPhone",
+    "email",
+    "owner_email",
+    "ownerEmail",
+    "farmer_phone",
+    "farmerPhone",
+    "password",
+    "password_hash"
+];
+
+function stripPublicMachineryPII(record = {}) {
+    if (!record || typeof record !== "object") return record;
+    const sanitized = { ...record };
+    for (const piiKey of PUBLIC_REDACTED_PII_KEYS) {
+        if (Object.prototype.hasOwnProperty.call(sanitized, piiKey)) {
+            delete sanitized[piiKey];
+        }
+    }
+    return sanitized;
+}
+
 function enrichCatalogListings(rows, extra = {}) {
     return rows
         .map(row => {
-            const availabilityInfo = calculateListingAvailability(row, row.accepted_bookings || []);
-            return {
-                ...row,
+            const sanitizedRow = stripPublicMachineryPII(row);
+            const availabilityInfo = calculateListingAvailability(sanitizedRow, sanitizedRow.accepted_bookings || []);
+            return stripPublicMachineryPII({
+                ...sanitizedRow,
                 ...availabilityInfo,
                 ...extra
-            };
+            });
         })
         .filter(item => item.status === "active");
 }

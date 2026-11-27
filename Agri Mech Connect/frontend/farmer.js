@@ -70,6 +70,13 @@ const priceUnitDayBtn = document.getElementById("priceUnitDayBtn");
 const priceUnitHourBtn = document.getElementById("priceUnitHourBtn");
 const pricePresetButtons = Array.from(document.querySelectorAll(".price-preset-pill"));
 const navBookingsBadge = document.getElementById("navBookingsBadge");
+const quickDistancePillBtn = document.getElementById("quickDistancePillBtn");
+const quickBudgetPillBtn = document.getElementById("quickBudgetPillBtn");
+const quickDistanceBadgeText = document.getElementById("quickDistanceBadgeText");
+const quickBudgetBadgeText = document.getElementById("quickBudgetBadgeText");
+const mapListingsCountBadge = document.getElementById("mapListingsCountBadge");
+const fitMapBoundsBtn = document.getElementById("fitMapBoundsBtn");
+const farmerBookingTabsEl = document.getElementById("farmerBookingTabs");
 
 const DEFAULT_RADIUS_KM = 25;
 const DEFAULT_CENTER = { latitude: 12.561, longitude: 75.387 };
@@ -416,6 +423,9 @@ let searchTerm = "";
 let searchTimer = null;
 let resultView = "list";
 let refreshTimer = null;
+let lastRenderedMachinery = [];
+let activeFarmerBookingStatus = "all";
+const expandedFarmerBookingIds = new Set();
 
 function filterEntries() {
     const entries = [];
@@ -438,6 +448,31 @@ function filterEntries() {
     return entries;
 }
 
+function updateQuickFilterPills() {
+    if (quickDistanceBadgeText) {
+        quickDistanceBadgeText.textContent = `Within ${radiusKm} km`;
+    }
+    if (quickDistancePillBtn) {
+        quickDistancePillBtn.classList.toggle("is-filtered", radiusKm !== DEFAULT_RADIUS_KM);
+    }
+    const minVal = minPriceInput?.value ? Number(minPriceInput.value) : null;
+    const maxVal = maxPriceInput?.value ? Number(maxPriceInput.value) : null;
+    if (quickBudgetBadgeText) {
+        if (Number.isFinite(minVal) && Number.isFinite(maxVal) && minVal >= 0 && maxVal > 0) {
+            quickBudgetBadgeText.textContent = `${money(minVal)}–${money(maxVal)}`;
+        } else if (Number.isFinite(maxVal) && maxVal > 0) {
+            quickBudgetBadgeText.textContent = `Up to ${money(maxVal)}`;
+        } else if (Number.isFinite(minVal) && minVal > 0) {
+            quickBudgetBadgeText.textContent = `Min ${money(minVal)}`;
+        } else {
+            quickBudgetBadgeText.textContent = "Any Price";
+        }
+    }
+    if (quickBudgetPillBtn) {
+        quickBudgetPillBtn.classList.toggle("is-filtered", Boolean(minPriceInput?.value || maxPriceInput?.value));
+    }
+}
+
 function updateFilterSummary() {
     const entries = filterEntries();
     if (activeFilterCount) {
@@ -448,7 +483,9 @@ function updateFilterSummary() {
         activeFilterSummary.textContent = entries.length
             ? `${entries.length} active filter${entries.length === 1 ? "" : "s"} selected`
             : "Showing all available machinery";
+        activeFilterSummary.hidden = entries.length === 0;
     }
+    updateQuickFilterPills();
     if (!activeFilterChips) return;
     activeFilterChips.replaceChildren();
     entries.forEach(entry => {
@@ -478,9 +515,9 @@ function removeFilter(key) {
         showAllCategoriesButton?.setAttribute("aria-pressed", "true");
         updateSpecificationFilterVisibility();
     } else if (key === "minPrice" || key === "maxPrice") {
-        if (minPriceInput) minPriceInput.value = "";
-        if (maxPriceInput) maxPriceInput.value = "";
-        resetPriceFilterUI();
+        if (key === "minPrice" && minPriceInput) minPriceInput.value = "";
+        if (key === "maxPrice" && maxPriceInput) maxPriceInput.value = "";
+        syncPriceInputsToUI();
     } else {
         const controls = {
             keyword: searchInput,
@@ -504,6 +541,11 @@ function removeFilter(key) {
         }
     }
     updateFilterSummary();
+    if (key === "keyword" || key === "village" || key === "brand" || key === "condition") {
+        renderMachinery();
+    } else {
+        loadMachinery();
+    }
 }
 
 function setFiltersOpen(open) {
@@ -514,7 +556,7 @@ function setFiltersOpen(open) {
     openFiltersBtn.setAttribute("aria-expanded", String(open));
     if (open) {
         window.setTimeout(() => closeFiltersBtn?.focus(), 0);
-    } else {
+    } else if (machineryFilters.contains?.(document.activeElement)) {
         openFiltersBtn.focus();
     }
 }
@@ -842,7 +884,9 @@ function createMachineCard(machine) {
 }
 
 function renderMachinery() {
-    const villageTerm = villageFilterInput.value.trim().toLowerCase();
+    const villageTerm = (villageFilterInput?.value || "").trim().toLowerCase();
+    const minPriceVal = minPriceInput?.value ? Number(minPriceInput.value) : null;
+    const maxPriceVal = maxPriceInput?.value ? Number(maxPriceInput.value) : null;
     const activeSchedule = selectedSchedule();
     const today = localDateString(new Date());
 
@@ -853,6 +897,14 @@ function renderMachinery() {
         const machineCategory = categoryInfoFor(machine.type)?.key;
         if (!machineCategory) reasons.push("unknown category");
         if (machineCategory && category !== "all" && machineCategory !== category) reasons.push("category");
+
+        const machinePrice = Number(machine.price);
+        if (Number.isFinite(minPriceVal) && minPriceVal >= 0 && Number.isFinite(machinePrice) && machinePrice < minPriceVal) {
+            reasons.push("below minimum price");
+        }
+        if (Number.isFinite(maxPriceVal) && maxPriceVal > 0 && Number.isFinite(machinePrice) && machinePrice > maxPriceVal) {
+            reasons.push("above maximum price");
+        }
 
         const availStartDate = machine.availability_start_date ? String(machine.availability_start_date).slice(0, 10) : null;
         const availEndDate = machine.availability_end_date ? String(machine.availability_end_date).slice(0, 10) : null;
@@ -888,6 +940,7 @@ function renderMachinery() {
         }
         return true;
     });
+    lastRenderedMachinery = filtered;
     machineryContainer.replaceChildren();
     filtered.forEach(machine => machineryContainer.append(createMachineCard(machine)));
     let scheduleSummary = "";
@@ -901,10 +954,14 @@ function renderMachinery() {
         resultsCountBadge.textContent = filtered.length === 1
             ? "1 machine available"
             : `${filtered.length} machines available`;
+        resultsCountBadge.hidden = false;
     }
     updateFilterSummary();
 
-    if (!filtered.length && !errorElement.hidden) return;
+    if (!filtered.length && !errorElement.hidden) {
+        renderMachineryMap([]);
+        return;
+    }
     if (!filtered.length) {
         const empty = document.createElement("div");
         empty.className = "market-empty-state";
@@ -935,22 +992,28 @@ function popupContent(machine) {
     const imageSrc = machine.image_url || categoryInfo.image || "images/Mahindra Tractor in Sunny Fields.png";
     const dist = distanceFromFarmer(machine);
     const distText = Number.isFinite(dist) ? `${dist.toFixed(1)} km away` : "Nearby";
+    const lat = Number(machine.latitude);
+    const lng = Number(machine.longitude);
+    const coordsText = Number.isFinite(lat) && Number.isFinite(lng)
+        ? `Pickup GPS: ${lat.toFixed(4)}, ${lng.toFixed(4)}`
+        : "";
 
     const card = document.createElement("div");
     card.className = "market-map-popup-card";
 
     card.innerHTML = `
         <div class="map-popup-img-wrap">
-            <img src="${imageSrc}" alt="${escapeHtml(machine.name)}" class="map-popup-img" onerror="this.src='images/Mahindra Tractor in Sunny Fields.png';">
+            <img src="${escapeHtml(imageSrc)}" alt="${escapeHtml(machine.name)}" class="map-popup-img" onerror="this.src='images/Mahindra Tractor in Sunny Fields.png';">
             <span class="map-popup-cat-badge">${categoryInfo.icon} ${escapeHtml(categoryInfo.title)}</span>
         </div>
         <div class="map-popup-info">
             <h4 class="map-popup-title">${escapeHtml(machine.name)}</h4>
-            <div class="map-popup-price"><strong>${money(machine.price)}</strong> / ${machine.price_unit || "day"}</div>
+            <div class="map-popup-price"><strong>${money(machine.price)}</strong> / ${escapeHtml(machine.price_unit || "day")}</div>
             <div class="map-popup-meta">
-                <span class="map-popup-dist">📍 ${distText}</span>
+                <span class="map-popup-dist">📍 ${escapeHtml(distText)}</span>
                 <span class="map-popup-loc">🏡 ${escapeHtml(machine.location || "Sullia")}</span>
             </div>
+            ${coordsText ? `<div class="map-popup-coords">${escapeHtml(coordsText)}</div>` : ""}
             <div class="map-popup-avail ${machine.availability ? "is-available" : "is-unavailable"}">
                 ${machine.availability ? "● Available for booking" : "● Currently unavailable"}
             </div>
@@ -975,29 +1038,59 @@ function popupContent(machine) {
     return card;
 }
 
-function renderMachineryMap(listings) {
-    if (!map || !mapMarkers) return;
-    mapMarkers.clearLayers();
-    updateMapRadiusCircle();
-    listings.forEach(machine => {
-        const latitude = Number(machine.latitude);
-        const longitude = Number(machine.longitude);
-        if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
-        const catInfo = categoryInfoFor(machine.type) || { icon: "🚜" };
-        const marker = window.L.marker([latitude, longitude], {
-            title: machine.name,
-            icon: window.L.divIcon({
-                className: "machinery-map-marker-shell",
-                html: `<span class="machinery-map-marker" aria-hidden="true">${catInfo.icon}</span>`,
-                iconSize: [36, 40],
-                iconAnchor: [18, 36]
-            })
-        }).bindPopup(popupContent(machine));
-        marker.on("click", () => {
-            highlightCard(machine.id);
+function fitAllMapPins() {
+    if (!map || !window.L) return;
+    const points = [];
+    if (farmerCoordinates && Number.isFinite(farmerCoordinates.latitude) && Number.isFinite(farmerCoordinates.longitude)) {
+        points.push([farmerCoordinates.latitude, farmerCoordinates.longitude]);
+    }
+    if (mapMarkers?.eachLayer) {
+        mapMarkers.eachLayer(layer => {
+            const ll = layer.getLatLng?.();
+            if (ll && Number.isFinite(ll.lat) && Number.isFinite(ll.lng)) {
+                points.push([ll.lat, ll.lng]);
+            }
         });
-        marker.addTo(mapMarkers);
-    });
+    }
+    if (points.length > 1 && typeof window.L.latLngBounds === "function" && typeof map.fitBounds === "function") {
+        map.fitBounds(window.L.latLngBounds(points), { padding: [36, 36], maxZoom: 14 });
+    } else if (points.length === 1 && typeof map.setView === "function") {
+        map.setView(points[0], 13);
+    }
+}
+
+function renderMachineryMap(listings) {
+    let plottedCount = 0;
+    const validListings = Array.isArray(listings) ? listings : [];
+    if (map && mapMarkers) {
+        mapMarkers.clearLayers();
+        updateMapRadiusCircle();
+        validListings.forEach(machine => {
+            const latitude = Number(machine.latitude);
+            const longitude = Number(machine.longitude);
+            if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+            plottedCount++;
+            const catInfo = categoryInfoFor(machine.type) || { icon: "🚜" };
+            const marker = window.L.marker([latitude, longitude], {
+                title: `${machine.name} (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`,
+                icon: window.L.divIcon({
+                    className: "machinery-map-marker-shell",
+                    html: `<span class="machinery-map-marker"><span aria-hidden="true">${catInfo.icon}</span><span>${escapeHtml(money(machine.price))}</span></span>`,
+                    iconSize: null,
+                    iconAnchor: [38, 34]
+                })
+            }).bindPopup(popupContent(machine));
+            marker.on("click", () => {
+                highlightCard(machine.id);
+            });
+            marker.addTo(mapMarkers);
+        });
+    } else {
+        plottedCount = validListings.filter(m => Number.isFinite(Number(m.latitude)) && Number.isFinite(Number(m.longitude))).length;
+    }
+    if (mapListingsCountBadge) {
+        mapListingsCountBadge.textContent = `${plottedCount} pickup ${plottedCount === 1 ? "pin" : "pins"} shown`;
+    }
 }
 
 function initializeMap() {
@@ -1019,16 +1112,16 @@ function initializeMap() {
     });
     farmerRadiusCircle = window.L.circle(center, {
         radius: radiusKm * 1000,
-        color: "#059669",
+        color: "#087F5B",
         weight: 2,
-        fillColor: "#10B981",
+        fillColor: "#087F5B",
         fillOpacity: 0.12
     }).addTo(map);
     farmerMarker = window.L.circleMarker(center, {
         radius: 8,
-        color: "#fff",
+        color: "#F2C14E",
         weight: 3,
-        fillColor: "#087847",
+        fillColor: "#103D30",
         fillOpacity: 1
     }).bindPopup("Your confirmed location").addTo(map);
     mapMarkers = window.L.layerGroup().addTo(map);
@@ -1046,6 +1139,7 @@ function setResultView(view) {
     machineryContainer.hidden = view !== "list";
     mapSection.hidden = view !== "map";
     if (view === "map" && map) {
+        renderMachineryMap(lastRenderedMachinery);
         window.setTimeout(() => {
             map.invalidateSize();
             map.panTo([farmerCoordinates.latitude, farmerCoordinates.longitude]);
@@ -1144,16 +1238,16 @@ function checkMachineAvailability(machine, startDate, endDateOrStartTime, startT
 }
 
 const DETAILS_ICONS = {
-    location: '<svg class="details-row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>',
-    distance: '<svg class="details-row-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m12 6 3 6-6 3 3-9"></path></svg>',
-    status: '<svg class="details-row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>',
-    calendar: '<svg class="details-row-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>',
-    clock: '<svg class="details-row-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>',
-    reserved: '<svg class="details-row-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>',
-    user: '<svg class="details-row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>',
-    phone: '<svg class="details-row-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>',
-    description: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>',
-    specs: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path></svg>'
+    location: '<svg class="details-row-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path><circle cx="12" cy="10" r="2.5"></circle></svg>',
+    distance: '<svg class="details-row-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m12 6 3 6-6 3 3-9"></path></svg>',
+    status: '<svg class="details-row-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"></path><polyline points="22 4 12 14.01 9 11.01"></polyline></svg>',
+    calendar: '<svg class="details-row-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>',
+    clock: '<svg class="details-row-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>',
+    reserved: '<svg class="details-row-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg>',
+    user: '<svg class="details-row-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>',
+    phone: '<svg class="details-row-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path></svg>',
+    description: '<svg class="details-row-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>',
+    specs: '<svg class="details-row-icon" data-lucide="settings" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"></path><circle cx="12" cy="12" r="3"></circle></svg>'
 };
 
 function createSectionHeading(iconMarkup, titleText) {
@@ -1381,12 +1475,213 @@ function formatReservedSlotsSummary(machine) {
     return reservedItems;
 }
 
+let detailsPickupMapInstance = null;
+let detailsGalleryKeyCleanup = null;
+
+function sanitizePublicDetailsMachine(machine) {
+    if (!machine || typeof machine !== "object") return machine;
+    const sanitized = { ...machine };
+    ["phone", "owner_phone", "ownerPhone", "email", "owner_email", "ownerEmail"].forEach(k => {
+        if (Object.prototype.hasOwnProperty.call(sanitized, k)) {
+            delete sanitized[k];
+        }
+    });
+    return sanitized;
+}
+
+function destroyDetailsPickupMap() {
+    if (detailsPickupMapInstance) {
+        try {
+            detailsPickupMapInstance.remove?.();
+        } catch (err) {
+            console.debug("Details pickup map cleanup skipped:", err);
+        }
+        detailsPickupMapInstance = null;
+    }
+}
+
+function initializeDetailsPickupMap(machine) {
+    destroyDetailsPickupMap();
+    if (!detailsModal?.open || !window.L || typeof window.L.map !== "function") return;
+    const mapContainer = document.getElementById("detailsPickupMap");
+    if (!mapContainer || typeof mapContainer.appendChild !== "function") return;
+    const lat = Number(machine?.latitude);
+    const lng = Number(machine?.longitude);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+
+    try {
+        const pickupPoint = [lat, lng];
+        const dMap = window.L.map(mapContainer, { scrollWheelZoom: false }).setView(pickupPoint, 13);
+        detailsPickupMapInstance = dMap;
+
+        window.L.tileLayer("https://tile.openstreetmap.de/{z}/{x}/{y}.png", {
+            maxZoom: 19,
+            attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+        }).addTo(dMap);
+
+        const catInfo = categoryInfoFor(machine.type) || { icon: "🚜" };
+        if (typeof window.L.marker === "function" && typeof window.L.divIcon === "function") {
+            const pickupMarker = window.L.marker(pickupPoint, {
+                title: machine.name || "Machinery pickup location",
+                icon: window.L.divIcon({
+                    className: "machinery-map-marker-shell",
+                    html: `<span class="machinery-map-marker"><span aria-hidden="true">${catInfo.icon}</span><span>Pickup</span></span>`,
+                    iconSize: null,
+                    iconAnchor: [36, 32]
+                })
+            }).addTo(dMap);
+            pickupMarker.bindPopup?.(
+                `<strong>${escapeHtml(machine.name || "Machinery")}</strong><br>${escapeHtml(machine.location || "Confirmed pickup point")}<br><small>${lat.toFixed(4)}, ${lng.toFixed(4)}</small>`
+            );
+        }
+
+        const boundsPoints = [pickupPoint];
+        if (
+            farmerCoordinates &&
+            Number.isFinite(Number(farmerCoordinates.latitude)) &&
+            Number.isFinite(Number(farmerCoordinates.longitude))
+        ) {
+            const farmerPoint = [Number(farmerCoordinates.latitude), Number(farmerCoordinates.longitude)];
+            boundsPoints.push(farmerPoint);
+            window.L.circleMarker?.(farmerPoint, {
+                radius: 7,
+                color: "#F2C14E",
+                weight: 3,
+                fillColor: "#103D30",
+                fillOpacity: 1
+            })?.bindPopup?.("Your location")?.addTo?.(dMap);
+
+            if (typeof window.L.polyline === "function") {
+                window.L.polyline([farmerPoint, pickupPoint], {
+                    color: "#087F5B",
+                    weight: 2.5,
+                    dashArray: "6 6",
+                    opacity: 0.78
+                }).addTo(dMap);
+            }
+        }
+
+        window.setTimeout(() => {
+            try {
+                if (!detailsPickupMapInstance || detailsPickupMapInstance !== dMap) return;
+                dMap.invalidateSize?.();
+                if (boundsPoints.length > 1 && typeof window.L.latLngBounds === "function" && typeof dMap.fitBounds === "function") {
+                    dMap.fitBounds(window.L.latLngBounds(boundsPoints), { padding: [36, 36], maxZoom: 14 });
+                } else {
+                    dMap.setView?.(pickupPoint, 13);
+                }
+            } catch (e) {
+                console.debug("Details map resize skipped:", e);
+            }
+        }, 80);
+    } catch (err) {
+        console.debug("Details map init skipped:", err);
+        detailsPickupMapInstance = null;
+    }
+}
+
+function buildDetailsAvailabilityCalendarSection(machine, listedDatesText, hoursLabel, reservedSlots) {
+    const availSection = document.createElement("section");
+    availSection.className = "details-section details-availability-section";
+    availSection.append(createSectionHeading(DETAILS_ICONS.calendar, "Availability & Reserved Dates"));
+
+    const summaryBar = document.createElement("div");
+    summaryBar.className = "details-avail-summary-grid";
+    summaryBar.append(
+        createSpecCard("Listed Window", listedDatesText),
+        createSpecCard("Daily Operating Hours", hoursLabel),
+        createSpecCard(
+            "Confirmed Reserved Dates",
+            reservedSlots.length > 0 ? reservedSlots.join(", ") : "All listed dates currently open"
+        )
+    );
+    availSection.append(summaryBar);
+
+    // Compact 14-day interactive availability strip preventing confirmed-booked date selection
+    const today = localDateString(new Date());
+    const availStartDate = machine.availability_start_date ? String(machine.availability_start_date).slice(0, 10) : null;
+    const availEndDate = machine.availability_end_date ? String(machine.availability_end_date).slice(0, 10) : null;
+    const baseDateStr = availStartDate && availStartDate > today ? availStartDate : today;
+    const baseDateObj = parseYMD(baseDateStr) || new Date();
+
+    const stripHeader = document.createElement("div");
+    stripHeader.className = "details-cal-strip-header";
+    const stripTitle = document.createElement("span");
+    stripTitle.textContent = "Upcoming 14-day schedule (click an available date to start booking)";
+    const stripLegend = document.createElement("div");
+    stripLegend.className = "details-cal-strip-legend";
+    stripLegend.innerHTML = `
+        <span><i class="cal-dot dot-available"></i> Available</span>
+        <span><i class="cal-dot dot-booked"></i> Booked</span>
+        <span><i class="cal-dot dot-disabled"></i> Unavailable</span>
+    `;
+    stripHeader.append(stripTitle, stripLegend);
+    availSection.append(stripHeader);
+
+    const stripGrid = document.createElement("div");
+    stripGrid.className = "details-cal-strip-grid";
+
+    for (let offset = 0; offset < 14; offset++) {
+        const d = new Date(baseDateObj.getTime() + offset * 86400000);
+        const y = d.getUTCFullYear();
+        const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+        const day = String(d.getUTCDate()).padStart(2, "0");
+        const dateStr = `${y}-${m}-${day}`;
+
+        const isPast = dateStr < today;
+        const isOutside = Boolean((availStartDate && dateStr < availStartDate) || (availEndDate && dateStr > availEndDate));
+        const isBooked = isDateInAcceptedBookings(dateStr, machine);
+        const isAvailable = machine.availability !== false && !isPast && !isOutside && !isBooked;
+
+        const dayBtn = document.createElement("button");
+        dayBtn.type = "button";
+        dayBtn.className = `details-cal-day-pill ${isBooked ? "is-booked" : (isAvailable ? "is-available" : "is-disabled")}`;
+        dayBtn.dataset.date = dateStr;
+        dayBtn.disabled = !isAvailable;
+
+        const dayNum = document.createElement("strong");
+        dayNum.textContent = `${day} ${MONTHS_MED[d.getUTCMonth()]}`;
+        const statusTag = document.createElement("small");
+        statusTag.textContent = isBooked ? "Booked" : (isAvailable ? "Open" : "Off");
+        dayBtn.append(dayNum, statusTag);
+
+        if (isBooked) {
+            dayBtn.title = `Reserved on ${readableBookingDate(dateStr)} — unavailable`;
+        } else if (isAvailable) {
+            dayBtn.title = `Book starting ${readableBookingDate(dateStr)}`;
+            dayBtn.addEventListener("click", () => {
+                closeDetailsModalWithAnimation();
+                openBookingDialog(machine);
+                const bookingDateInput = document.getElementById("bookingDate");
+                const bookingEndDateInput = document.getElementById("bookingEndDate");
+                if (bookingDateInput && bookingDateInput.min <= dateStr && (!bookingDateInput.max || bookingDateInput.max >= dateStr)) {
+                    bookingDateInput.value = dateStr;
+                    if (bookingEndDateInput) bookingEndDateInput.value = dateStr;
+                    calendarSelectionStep = "end";
+                    renderBookingCalendar(machine);
+                    updateBookingEstimate();
+                }
+            });
+        }
+        stripGrid.append(dayBtn);
+    }
+
+    availSection.append(stripGrid);
+    return availSection;
+}
+
 function renderDetailsModalContent(machine) {
     if (!machine || !machineryDetailsBody) return;
+    const safeMachine = sanitizePublicDetailsMachine(machine);
+    destroyDetailsPickupMap();
+    if (detailsGalleryKeyCleanup) {
+        detailsGalleryKeyCleanup();
+        detailsGalleryKeyCleanup = null;
+    }
     machineryDetailsBody.replaceChildren();
 
-    const specs = specificationsFor(machine);
-    const categoryInfo = categoryInfoFor(machine.type) || { icon: "🚜", title: machine.type || "Machinery" };
+    const specs = specificationsFor(safeMachine);
+    const categoryInfo = categoryInfoFor(safeMachine.type) || { icon: "🚜", title: safeMachine.type || "Machinery" };
 
     // Populate Fixed Forest-Green Header
     const headerBadge = document.getElementById("detailsCategoryBadge");
@@ -1394,19 +1689,19 @@ function renderDetailsModalContent(machine) {
     const headerTitle = document.getElementById("detailsTitle");
     const headerSubtitle = document.getElementById("detailsSubtitle");
     if (headerBadge) {
-        headerBadge.textContent = `${categoryInfo.icon} ${machine.type || categoryInfo.title}`;
+        headerBadge.textContent = `${categoryInfo.icon} ${safeMachine.type || categoryInfo.title}`;
     }
     if (headerTitle) {
-        headerTitle.textContent = machine.name || "Machinery Details";
+        headerTitle.textContent = safeMachine.name || "Machinery Details";
     }
-    const brandModel = [machine.brand, machine.model].filter(Boolean).join(" · ");
+    const brandModel = [safeMachine.brand, safeMachine.model].filter(Boolean).join(" · ");
     if (headerSubtitle) {
         headerSubtitle.textContent = brandModel;
         headerSubtitle.hidden = !brandModel;
     }
 
-    // Chat with Owner only when farmer has an accepted booking for this listing
-    const acceptedBooking = acceptedBookingForMachine(machine.id);
+    // Chat shortcut appears only when farmer already has an accepted booking; NEVER renders phone
+    const acceptedBooking = acceptedBookingForMachine(safeMachine.id);
     if (detailsChatOwnerButton) {
         detailsChatOwnerButton.hidden = !acceptedBooking;
         detailsChatOwnerButton.dataset.bookingId = acceptedBooking?.id ? String(acceptedBooking.id) : "";
@@ -1415,9 +1710,9 @@ function renderDetailsModalContent(machine) {
     // Availability computation from actual listing & schedule state
     const activeSchedule = selectedSchedule();
     const today = localDateString(new Date());
-    const availStartDate = machine.availability_start_date ? String(machine.availability_start_date).slice(0, 10) : null;
-    const availEndDate = machine.availability_end_date ? String(machine.availability_end_date).slice(0, 10) : null;
-    let isAvail = machine.availability === true;
+    const availStartDate = safeMachine.availability_start_date ? String(safeMachine.availability_start_date).slice(0, 10) : null;
+    const availEndDate = safeMachine.availability_end_date ? String(safeMachine.availability_end_date).slice(0, 10) : null;
+    let isAvail = safeMachine.availability === true;
     if (availEndDate && availEndDate < today) isAvail = false;
     if (activeSchedule.booking_date) {
         if (availStartDate && activeSchedule.booking_date < availStartDate) isAvail = false;
@@ -1440,37 +1735,93 @@ function renderDetailsModalContent(machine) {
             : (availStartDate ? `From ${readableBookingDate(availStartDate)}` : `Until ${readableBookingDate(availEndDate)}`))
         : "Open / Flexible dates";
 
-    const reservedSlots = formatReservedSlotsSummary(machine);
+    const reservedSlots = formatReservedSlotsSummary(safeMachine);
 
-    // Top 2-Column Strip: Image Gallery + Highlighted Rental Info
+    // Top 2-Column Showcase: Interactive Image Gallery (Prev/Next + Thumbnails) + Highlighted Rental Card
     const topGrid = document.createElement("div");
     topGrid.className = "details-top-grid";
 
-    // Left Column: Uploaded Image Gallery (object-fit: contain, never hardcoded stock photos)
     const galleryWrap = document.createElement("div");
     galleryWrap.className = "details-gallery-wrap";
     const heroWrap = document.createElement("div");
     heroWrap.className = "details-hero-img-wrap";
 
-    const imagesList = extractListingImages(machine, specs);
+    const imagesList = extractListingImages(safeMachine, specs);
     if (imagesList.length > 0) {
+        let currentIdx = 0;
         const heroImg = document.createElement("img");
         heroImg.className = "details-hero-img";
         heroImg.src = imagesList[0].src;
         heroImg.alt = imagesList[0].label;
         heroImg.addEventListener("error", () => {
-            heroWrap.replaceChildren(createDetailsPhotoPlaceholder(machine, categoryInfo));
+            heroWrap.replaceChildren(createDetailsPhotoPlaceholder(safeMachine, categoryInfo));
         }, { once: true });
         heroWrap.append(heroImg);
 
-        if (imagesList.length > 1) {
-            const countBadge = document.createElement("span");
-            countBadge.className = "details-photo-count";
-            countBadge.textContent = `1 / ${imagesList.length}`;
-            heroWrap.append(countBadge);
+        const countBadge = document.createElement("span");
+        countBadge.className = "details-photo-count";
+        countBadge.textContent = `1 / ${imagesList.length}`;
+        heroWrap.append(countBadge);
 
-            const thumbRow = document.createElement("div");
+        const prevBtn = document.createElement("button");
+        prevBtn.id = "detailsGalleryPrevBtn";
+        prevBtn.type = "button";
+        prevBtn.className = "details-gallery-nav-btn details-gallery-prev";
+        prevBtn.setAttribute("aria-label", "Previous machinery image");
+        prevBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="15 18 9 12 15 6"></polyline></svg>`;
+
+        const nextBtn = document.createElement("button");
+        nextBtn.id = "detailsGalleryNextBtn";
+        nextBtn.type = "button";
+        nextBtn.className = "details-gallery-nav-btn details-gallery-next";
+        nextBtn.setAttribute("aria-label", "Next machinery image");
+        nextBtn.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="9 18 15 12 9 6"></polyline></svg>`;
+
+        const hasMultiple = imagesList.length > 1;
+        prevBtn.disabled = !hasMultiple;
+        nextBtn.disabled = !hasMultiple;
+        heroWrap.append(prevBtn, nextBtn);
+
+        let thumbRow = null;
+        if (hasMultiple) {
+            thumbRow = document.createElement("div");
             thumbRow.className = "details-thumbnails-row";
+        }
+
+        const selectGalleryImage = (targetIdx, direction = "next") => {
+            if (!imagesList.length) return;
+            const total = imagesList.length;
+            currentIdx = ((targetIdx % total) + total) % total;
+            const target = imagesList[currentIdx];
+            if (!heroWrap.contains(heroImg)) {
+                heroWrap.replaceChildren(heroImg, countBadge, prevBtn, nextBtn);
+            }
+            heroImg.classList.remove("is-gallery-fade-next", "is-gallery-fade-prev");
+            heroImg.src = target.src;
+            heroImg.alt = target.label;
+            heroImg.classList.add(direction === "prev" ? "is-gallery-fade-prev" : "is-gallery-fade-next");
+            countBadge.textContent = `${currentIdx + 1} / ${total}`;
+            if (thumbRow) {
+                thumbRow.querySelectorAll(".details-thumb-btn").forEach((btn, idx) => {
+                    const isActive = idx === currentIdx;
+                    btn.classList.toggle("active", isActive);
+                    btn.setAttribute("aria-pressed", String(isActive));
+                });
+            }
+        };
+
+        prevBtn.addEventListener("click", () => selectGalleryImage(currentIdx - 1, "prev"));
+        nextBtn.addEventListener("click", () => selectGalleryImage(currentIdx + 1, "next"));
+
+        if (hasMultiple) {
+            const onGalleryKeydown = (evt) => {
+                if (!detailsModal?.open) return;
+                if (evt.key === "ArrowLeft") selectGalleryImage(currentIdx - 1, "prev");
+                if (evt.key === "ArrowRight") selectGalleryImage(currentIdx + 1, "next");
+            };
+            document.addEventListener?.("keydown", onGalleryKeydown);
+            detailsGalleryKeyCleanup = () => document.removeEventListener?.("keydown", onGalleryKeydown);
+
             imagesList.forEach((imgObj, idx) => {
                 const thumbBtn = document.createElement("button");
                 thumbBtn.type = "button";
@@ -1486,18 +1837,7 @@ function renderDetailsModalContent(machine) {
                 }, { once: true });
                 thumbBtn.append(tImg);
                 thumbBtn.addEventListener("click", () => {
-                    if (!heroWrap.contains(heroImg)) {
-                        heroWrap.replaceChildren(heroImg, countBadge);
-                    }
-                    heroImg.src = imgObj.src;
-                    heroImg.alt = imgObj.label;
-                    countBadge.textContent = `${idx + 1} / ${imagesList.length}`;
-                    thumbRow.querySelectorAll(".details-thumb-btn").forEach(btn => {
-                        btn.classList.remove("active");
-                        btn.setAttribute("aria-pressed", "false");
-                    });
-                    thumbBtn.classList.add("active");
-                    thumbBtn.setAttribute("aria-pressed", "true");
+                    selectGalleryImage(idx, idx < currentIdx ? "prev" : "next");
                 });
                 thumbRow.append(thumbBtn);
             });
@@ -1506,7 +1846,7 @@ function renderDetailsModalContent(machine) {
             galleryWrap.append(heroWrap);
         }
     } else {
-        heroWrap.append(createDetailsPhotoPlaceholder(machine, categoryInfo));
+        heroWrap.append(createDetailsPhotoPlaceholder(safeMachine, categoryInfo));
         galleryWrap.append(heroWrap);
     }
 
@@ -1528,11 +1868,11 @@ function renderDetailsModalContent(machine) {
     priceHighlight.className = "details-price-highlight";
     const priceAmountEl = document.createElement("strong");
     priceAmountEl.className = "details-price-amount";
-    const rawNum = Number(machine.price);
+    const rawNum = Number(safeMachine.price);
     priceAmountEl.innerHTML = Number.isFinite(rawNum)
         ? `<span class="details-currency-accent">₹</span>${rawNum.toLocaleString("en-IN")}`
-        : escapeHtml(money(machine.price));
-    const unitNormalized = String(machine.price_unit || "day").toLowerCase() === "hour" ? "Per hour" : `Per ${machine.price_unit || "day"}`;
+        : escapeHtml(money(safeMachine.price));
+    const unitNormalized = String(safeMachine.price_unit || "day").toLowerCase() === "hour" ? "Per hour" : `Per ${safeMachine.price_unit || "day"}`;
     const priceUnitEl = document.createElement("span");
     priceUnitEl.className = "details-price-unit";
     priceUnitEl.textContent = unitNormalized;
@@ -1542,61 +1882,107 @@ function renderDetailsModalContent(machine) {
     rentalRows.className = "details-rental-rows";
     rentalRows.append(createInfoRow("Availability Status", availStatusLabel, { iconSvg: DETAILS_ICONS.status }));
     rentalRows.append(createInfoRow("Listed Dates", listedDatesText, { iconSvg: DETAILS_ICONS.calendar }));
-    if (reservedSlots.length > 0) {
-        rentalRows.append(createInfoRow("Reserved Dates", reservedSlots.join(", "), {
-            valueClass: "is-highlight-reserved",
-            iconSvg: DETAILS_ICONS.reserved
-        }));
+    if (specs.condition) {
+        rentalRows.append(createInfoRow("Condition", formatSpecCondition(specs.condition), { iconSvg: DETAILS_ICONS.specs }));
+    }
+    const capacityDisplay = specs.tank_capacity_l != null && specs.tank_capacity_l !== ""
+        ? `${specs.tank_capacity_l} litres`
+        : (specs.load_capacity_t != null && specs.load_capacity_t !== ""
+            ? `${specs.load_capacity_t} tonnes`
+            : (specs.payload_capacity_kg != null && specs.payload_capacity_kg !== ""
+                ? `${specs.payload_capacity_kg} kg`
+                : specs.capacity));
+    if (capacityDisplay) {
+        rentalRows.append(createInfoRow("Capacity", String(capacityDisplay), { iconSvg: DETAILS_ICONS.specs }));
+    }
+    const distHeader = distanceFromFarmer(safeMachine);
+    if (Number.isFinite(distHeader)) {
+        const originLabel = isAuthenticatedFarmer() ? "your farm" : "Sullia Center";
+        rentalRows.append(createInfoRow("Distance", `${distHeader.toFixed(1)} km from ${originLabel}`, { iconSvg: DETAILS_ICONS.distance }));
+    }
+    if (safeMachine.location) {
+        rentalRows.append(createInfoRow("Pickup Address", safeMachine.location, { iconSvg: DETAILS_ICONS.location }));
     }
 
     rentalCard.append(rentalTop, priceHighlight, rentalRows);
     topGrid.append(galleryWrap, rentalCard);
     machineryDetailsBody.append(topGrid);
 
-    // Description Section (Actual owner-provided description only)
-    if (machine.description && machine.description.trim()) {
+    // Description & Features Card (Actual owner-provided description & features only)
+    const featureList = Array.isArray(specs.supported_features) ? specs.supported_features.filter(Boolean) : [];
+    if ((safeMachine.description && safeMachine.description.trim()) || featureList.length > 0) {
         const descSection = document.createElement("section");
         descSection.className = "details-section details-description-card";
-        const descTitle = createSectionHeading(DETAILS_ICONS.description, "Description");
-        const descText = document.createElement("p");
-        descText.className = "details-description-text";
-        descText.textContent = machine.description.trim();
-        descSection.append(descTitle, descText);
+        descSection.append(createSectionHeading(DETAILS_ICONS.description, "Description & Features"));
+        if (safeMachine.description && safeMachine.description.trim()) {
+            const descText = document.createElement("p");
+            descText.className = "details-description-text";
+            descText.textContent = safeMachine.description.trim();
+            descSection.append(descText);
+        }
+        if (featureList.length > 0) {
+            const featuresWrap = document.createElement("div");
+            featuresWrap.className = "details-feature-pills";
+            featureList.forEach(feat => {
+                const badge = document.createElement("span");
+                badge.className = "details-feature-pill";
+                badge.textContent = `✓ ${String(feat)}`;
+                featuresWrap.append(badge);
+            });
+            descSection.append(featuresWrap);
+        }
         machineryDetailsBody.append(descSection);
     }
 
-    // Location & Availability (Two-Column Label/Value Card)
+    // Availability & Reserved Dates Preview Section
+    const hoursLabel = safeMachine.availability_start_time || safeMachine.availability_end_time
+        ? [safeMachine.availability_start_time, safeMachine.availability_end_time]
+            .filter(Boolean)
+            .map(t => formatTime12h(String(t).slice(0, 5)) || String(t).slice(0, 5))
+            .join(" – ")
+        : "Flexible / Full day";
+    machineryDetailsBody.append(buildDetailsAvailabilityCalendarSection(safeMachine, listedDatesText, hoursLabel, reservedSlots));
+
+    // Pickup Address & Interactive Coordinates Map Section
     const keyInfoSection = document.createElement("section");
-    keyInfoSection.className = "details-section";
-    const keyInfoTitle = createSectionHeading(DETAILS_ICONS.location, "Location & Availability");
+    keyInfoSection.className = "details-section details-map-section";
+    const keyInfoTitle = createSectionHeading(DETAILS_ICONS.location, "Pickup Location & Interactive Map");
     const keyInfoList = document.createElement("div");
     keyInfoList.className = "details-info-list";
 
-    if (machine.location) {
+    const latNum = Number(safeMachine.latitude);
+    const lngNum = Number(safeMachine.longitude);
+    const hasCoords = Number.isFinite(latNum) && Number.isFinite(lngNum);
+
+    if (safeMachine.location) {
         let mapBtn = null;
-        if (machine.latitude && machine.longitude) {
+        if (hasCoords) {
             mapBtn = document.createElement("button");
             mapBtn.type = "button";
             mapBtn.className = "view-on-map-link";
-            mapBtn.textContent = "📍 View on Map";
+            mapBtn.textContent = "📍 Open on Full Map";
             mapBtn.addEventListener("click", () => {
-                detailsModal.close();
-                focusOnMap(machine);
+                closeDetailsModalWithAnimation();
+                focusOnMap(safeMachine);
             });
         }
-        keyInfoList.append(createInfoRow("Pickup Location", machine.location, {
+        keyInfoList.append(createInfoRow("Pickup Location", safeMachine.location, {
             extraNode: mapBtn,
             iconSvg: DETAILS_ICONS.location
         }));
     }
-    const dist = distanceFromFarmer(machine);
+    if (hasCoords) {
+        keyInfoList.append(createInfoRow("Pickup Coordinates", `${latNum.toFixed(4)}, ${lngNum.toFixed(4)}`, {
+            iconSvg: DETAILS_ICONS.location
+        }));
+    }
+    const dist = distanceFromFarmer(safeMachine);
     if (Number.isFinite(dist)) {
         const originLabel = isAuthenticatedFarmer() ? "your confirmed location" : "Sullia Center";
         keyInfoList.append(createInfoRow("Distance", `${dist.toFixed(1)} km from ${originLabel}`, {
             iconSvg: DETAILS_ICONS.distance
         }));
     }
-    keyInfoList.append(createInfoRow("Availability", availStatusLabel, { iconSvg: DETAILS_ICONS.status }));
     keyInfoList.append(createInfoRow(
         "Listing Start Date",
         availStartDate ? readableBookingDate(availStartDate) : "Flexible (no start restriction)",
@@ -1607,15 +1993,7 @@ function renderDetailsModalContent(machine) {
         availEndDate ? readableBookingDate(availEndDate) : "Flexible (no end restriction)",
         { iconSvg: DETAILS_ICONS.calendar }
     ));
-
-    const hoursLabel = machine.availability_start_time || machine.availability_end_time
-        ? [machine.availability_start_time, machine.availability_end_time]
-            .filter(Boolean)
-            .map(t => formatTime12h(String(t).slice(0, 5)) || String(t).slice(0, 5))
-            .join(" – ")
-        : "Flexible / Full day";
     keyInfoList.append(createInfoRow("Available Hours", hoursLabel, { iconSvg: DETAILS_ICONS.clock }));
-
     keyInfoList.append(createInfoRow(
         "Reserved Slots",
         reservedSlots.length > 0 ? reservedSlots.join(", ") : "None reserved",
@@ -1626,10 +2004,18 @@ function renderDetailsModalContent(machine) {
     ));
 
     keyInfoSection.append(keyInfoTitle, keyInfoList);
+    if (hasCoords) {
+        const mapBox = document.createElement("div");
+        mapBox.id = "detailsPickupMap";
+        mapBox.className = "details-pickup-map";
+        mapBox.setAttribute("role", "application");
+        mapBox.setAttribute("aria-label", `Interactive map showing pickup point for ${safeMachine.name || "machinery"}`);
+        keyInfoSection.append(mapBox);
+    }
     machineryDetailsBody.append(keyInfoSection);
 
     // Machinery Specifications Cards (Only existing fields from actual listing)
-    const relevantSpecs = getRelevantSpecifications(machine, specs);
+    const relevantSpecs = getRelevantSpecifications(safeMachine, specs);
     if (relevantSpecs.length > 0) {
         const specsSection = document.createElement("section");
         specsSection.className = "details-section";
@@ -1644,15 +2030,15 @@ function renderDetailsModalContent(machine) {
         machineryDetailsBody.append(specsSection);
     }
 
-    // Owner Information Section (Respecting existing privacy permissions)
+    // Owner Information Section — Strict Privacy: NO phone number exposed in Machinery View Details
     const ownerSection = document.createElement("section");
     ownerSection.className = "details-section details-owner-section";
     const ownerTitle = createSectionHeading(DETAILS_ICONS.user, "Owner Information");
     const ownerList = document.createElement("div");
     ownerList.className = "details-info-list";
 
-    const ownerDisplayName = (typeof machine.owner_name === "string" && machine.owner_name.trim())
-        ? machine.owner_name.trim()
+    const ownerDisplayName = (typeof safeMachine.owner_name === "string" && safeMachine.owner_name.trim())
+        ? safeMachine.owner_name.trim()
         : (acceptedBooking?.owner_name || "Equipment Owner");
     ownerList.append(createInfoRow(
         "Listed By",
@@ -1660,8 +2046,8 @@ function renderDetailsModalContent(machine) {
         { iconSvg: DETAILS_ICONS.user }
     ));
 
-    const completedRentalsCount = Number.isFinite(Number(machine.completed_rentals_count))
-        ? Math.max(0, Math.trunc(Number(machine.completed_rentals_count)))
+    const completedRentalsCount = Number.isFinite(Number(safeMachine.completed_rentals_count))
+        ? Math.max(0, Math.trunc(Number(safeMachine.completed_rentals_count)))
         : 0;
     ownerList.append(createInfoRow(
         "Completed Rentals",
@@ -1669,57 +2055,30 @@ function renderDetailsModalContent(machine) {
         { iconSvg: DETAILS_ICONS.status }
     ));
 
-    if (acceptedBooking && isAuthenticatedFarmer()) {
-        const contactEntry = authorizedOwnerContacts.get(String(acceptedBooking.id));
-        if (contactEntry?.authorized && contactEntry.owner_phone) {
-            const phoneLink = document.createElement("a");
-            phoneLink.className = "details-owner-phone-link";
-            phoneLink.href = `tel:${String(contactEntry.owner_phone).replace(/[^\d+]/g, "")}`;
-            phoneLink.textContent = String(contactEntry.owner_phone);
-            ownerList.append(createInfoRow("Owner Contact", null, {
-                extraNode: phoneLink,
-                iconSvg: DETAILS_ICONS.phone
-            }));
-        } else if (contactEntry?.authorized && !contactEntry.owner_phone) {
-            const noPhoneNote = document.createElement("span");
-            noPhoneNote.className = "details-privacy-note";
-            noPhoneNote.textContent = "Phone number not registered by owner";
-            ownerList.append(createInfoRow("Owner Contact", null, {
-                extraNode: noPhoneNote,
-                iconSvg: DETAILS_ICONS.phone
-            }));
-        } else if (contactEntry && contactEntry.authorized === false) {
-            const privacyNote = document.createElement("span");
-            privacyNote.className = "details-privacy-note";
-            privacyNote.textContent = "Contact details available after booking acceptance";
-            ownerList.append(createInfoRow("Owner Contact", null, {
-                extraNode: privacyNote,
-                iconSvg: DETAILS_ICONS.phone
-            }));
-        } else {
-            const verifyingNote = document.createElement("span");
-            verifyingNote.className = "details-privacy-note";
-            verifyingNote.textContent = "Verifying owner contact...";
-            ownerList.append(createInfoRow("Owner Contact", null, {
-                extraNode: verifyingNote,
-                iconSvg: DETAILS_ICONS.phone
-            }));
-        }
-    } else {
-        const privacyNote = document.createElement("span");
-        privacyNote.className = "details-privacy-note";
-        privacyNote.textContent = "Contact details available after booking acceptance";
-        ownerList.append(createInfoRow("Owner Contact", null, {
-            extraNode: privacyNote,
-            iconSvg: DETAILS_ICONS.phone
-        }));
-    }
+    const privacyNote = document.createElement("span");
+    privacyNote.className = "details-privacy-note";
+    privacyNote.textContent = acceptedBooking
+        ? "Contact details available after booking acceptance in Your Booking Requests"
+        : "Contact details available after booking acceptance";
+    ownerList.append(createInfoRow("Owner Contact", null, {
+        extraNode: privacyNote,
+        iconSvg: DETAILS_ICONS.phone
+    }));
 
     ownerSection.append(ownerTitle, ownerList);
     machineryDetailsBody.append(ownerSection);
+
+    if (hasCoords) {
+        initializeDetailsPickupMap(safeMachine);
+    }
 }
 
 function closeDetailsModalWithAnimation() {
+    destroyDetailsPickupMap();
+    if (detailsGalleryKeyCleanup) {
+        detailsGalleryKeyCleanup();
+        detailsGalleryKeyCleanup = null;
+    }
     if (!detailsModal || !detailsModal.open) return;
     if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         detailsModal.classList.remove("is-closing");
@@ -1743,31 +2102,20 @@ function closeDetailsModalWithAnimation() {
 async function openMachineDetailsModal(machine) {
     if (!machine || !detailsModal) return;
     detailsModal.classList.remove("is-closing");
-    selectedMachine = machine;
+    const safeInitial = sanitizePublicDetailsMachine(machine);
+    selectedMachine = safeInitial;
     const requestId = ++activeDetailsRequestId;
 
-    renderDetailsModalContent(machine);
     if (!detailsModal.open) {
         detailsModal.showModal();
     }
+    renderDetailsModalContent(safeInitial);
     if (machineryDetailsBody) {
         machineryDetailsBody.scrollTop = 0;
     }
 
     if (isAuthenticatedFarmer()) {
-        const initialAccepted = acceptedBookingForMachine(machine.id);
-        if (initialAccepted) {
-            void fetchAuthorizedOwnerContact(initialAccepted.id).then(() => {
-                if (requestId === activeDetailsRequestId && detailsModal.open && selectedMachine) {
-                    renderDetailsModalContent(selectedMachine);
-                }
-            });
-        }
-        void loadFarmerBookings().then(async () => {
-            const refreshedAccepted = acceptedBookingForMachine(machine.id);
-            if (refreshedAccepted) {
-                await fetchAuthorizedOwnerContact(refreshedAccepted.id);
-            }
+        void loadFarmerBookings().then(() => {
             if (requestId === activeDetailsRequestId && detailsModal.open && selectedMachine) {
                 renderDetailsModalContent(selectedMachine);
             }
@@ -1776,7 +2124,8 @@ async function openMachineDetailsModal(machine) {
 
     if (machine.id == null) return;
     try {
-        const fresh = await AgriMachApi.request(`/machinery/public/${encodeURIComponent(machine.id)}`);
+        const freshRaw = await AgriMachApi.request(`/machinery/public/${encodeURIComponent(machine.id)}`);
+        const fresh = sanitizePublicDetailsMachine(freshRaw);
         if (!fresh || requestId !== activeDetailsRequestId || !detailsModal.open) return;
 
         let resolvedDistance = fresh.distance_km;
@@ -1785,15 +2134,15 @@ async function openMachineDetailsModal(machine) {
                 latitude: Number(fresh.latitude),
                 longitude: Number(fresh.longitude)
             });
-        } else if (Number.isFinite(Number(machine.distance_km))) {
-            resolvedDistance = machine.distance_km;
+        } else if (Number.isFinite(Number(safeInitial.distance_km))) {
+            resolvedDistance = safeInitial.distance_km;
         }
 
-        const merged = {
-            ...machine,
+        const merged = sanitizePublicDetailsMachine({
+            ...safeInitial,
             ...fresh,
             distance_km: resolvedDistance
-        };
+        });
         selectedMachine = merged;
         renderDetailsModalContent(merged);
     } catch (error) {
@@ -2555,9 +2904,327 @@ function statusBadgeInfo(status) {
     return { text, className: `status-${status}` };
 }
 
+function updateFarmerBookingTabCounts(bookings = []) {
+    const counts = { all: 0, pending: 0, accepted: 0, rejected: 0, cancelled: 0 };
+    if (Array.isArray(bookings)) {
+        counts.all = bookings.length;
+        bookings.forEach(booking => {
+            const st = String(booking?.status || "").toLowerCase();
+            if (Object.prototype.hasOwnProperty.call(counts, st)) {
+                counts[st]++;
+            }
+        });
+    }
+    const mapIds = {
+        all: "farmerBookingCountAll",
+        pending: "farmerBookingCountPending",
+        accepted: "farmerBookingCountAccepted",
+        rejected: "farmerBookingCountRejected",
+        cancelled: "farmerBookingCountCancelled"
+    };
+    Object.entries(mapIds).forEach(([key, elId]) => {
+        const el = document.getElementById(elId);
+        if (el) el.textContent = String(counts[key] || 0);
+    });
+}
+
+function createBookingDetailCell(label, value) {
+    const cell = document.createElement("div");
+    cell.className = "farmer-booking-detail-cell";
+    const lbl = document.createElement("small");
+    lbl.textContent = label;
+    const val = document.createElement("span");
+    val.textContent = value || "—";
+    cell.append(lbl, val);
+    return cell;
+}
+
+function renderFarmerBookingsList() {
+    if (!bookingContainer) return;
+    updateFarmerBookingTabCounts(farmerBookings);
+    bookingContainer.replaceChildren();
+
+    if (!Array.isArray(farmerBookings) || !farmerBookings.length) {
+        const empty = document.createElement("p");
+        empty.className = "farmer-booking-empty";
+        empty.textContent = "You have not sent any machinery booking requests yet.";
+        bookingContainer.append(empty);
+        if (detailsModal?.open && selectedMachine) {
+            renderDetailsModalContent(selectedMachine);
+        }
+        return;
+    }
+
+    const filteredBookings = activeFarmerBookingStatus === "all"
+        ? farmerBookings
+        : farmerBookings.filter(b => String(b?.status || "").toLowerCase() === activeFarmerBookingStatus);
+
+    if (!filteredBookings.length) {
+        const empty = document.createElement("p");
+        empty.className = "farmer-booking-empty";
+        empty.textContent = `No ${activeFarmerBookingStatus} booking requests found in your history.`;
+        bookingContainer.append(empty);
+        if (detailsModal?.open && selectedMachine) {
+            renderDetailsModalContent(selectedMachine);
+        }
+        return;
+    }
+
+    filteredBookings.forEach(booking => {
+        const normalizedStatus = String(booking.status || "").toLowerCase();
+        const isAccepted = normalizedStatus === "accepted";
+        const bookingKey = String(booking.id);
+        const categoryInfo = categoryInfoFor(booking.machinery_type || booking.type) || {
+            icon: "🚜",
+            title: booking.machinery_type || "Machinery",
+            image: "images/Mahindra Tractor in Sunny Fields.png"
+        };
+
+        const item = document.createElement("article");
+        item.className = "farmer-booking-item";
+        item.dataset.bookingId = booking.id;
+        item.dataset.status = normalizedStatus;
+
+        // 1. Header Row: Photo, Identity & Status
+        const headerRow = document.createElement("div");
+        headerRow.className = "farmer-booking-header-row";
+
+        const identity = document.createElement("div");
+        identity.className = "farmer-booking-identity";
+
+        const thumb = document.createElement("img");
+        thumb.className = "farmer-booking-thumb";
+        thumb.src = booking.image_url || categoryInfo.image || "images/Mahindra Tractor in Sunny Fields.png";
+        thumb.alt = booking.machinery_name ? `${booking.machinery_name} photo` : "Machinery photo";
+        thumb.loading = "lazy";
+        thumb.addEventListener("error", () => {
+            thumb.src = categoryInfo.image || "images/Mahindra Tractor in Sunny Fields.png";
+        }, { once: true });
+
+        const titleBlock = document.createElement("div");
+        titleBlock.className = "farmer-booking-title-block";
+
+        const name = document.createElement("strong");
+        name.className = "farmer-booking-name";
+        name.textContent = booking.machinery_name || "Machinery";
+
+        const submeta = document.createElement("div");
+        submeta.className = "farmer-booking-submeta";
+        const idPill = document.createElement("span");
+        idPill.className = "farmer-booking-id-pill";
+        idPill.textContent = `#${booking.id}`;
+        const catSpan = document.createElement("span");
+        catSpan.textContent = `${categoryInfo.icon} ${categoryInfo.title}`;
+        submeta.append(idPill, catSpan);
+        if (booking.pickup_location || booking.location) {
+            const locSpan = document.createElement("span");
+            locSpan.textContent = `· ${booking.pickup_location || booking.location}`;
+            submeta.append(locSpan);
+        }
+        titleBlock.append(name, submeta);
+        identity.append(thumb, titleBlock);
+
+        const badge = statusBadgeInfo(normalizedStatus);
+        const statusBadge = document.createElement("span");
+        statusBadge.className = `farmer-booking-status ${badge.className}`;
+        statusBadge.textContent = badge.text;
+
+        headerRow.append(identity, statusBadge);
+        item.append(headerRow);
+
+        // 2. Readable Key Booking Metrics (Dates, Duration & Time, Total Price)
+        const inclusiveDays = calculateInclusiveDays(booking.booking_date, booking.booking_end_date);
+        const dateRangeStr = formatDateRangeCard(booking.booking_date, booking.booking_end_date);
+        const timeStr = `${formatTime12h(booking.start_time)} – ${formatTime12h(booking.end_time)}`;
+        const durationLabel = `${inclusiveDays} ${inclusiveDays === 1 ? "day" : "days"}`;
+        const rentalRate = booking.rental_rate != null ? money(booking.rental_rate) : (booking.price != null ? money(booking.price) : null);
+        const rentalUnit = booking.rental_unit || booking.price_unit || "day";
+
+        const metrics = document.createElement("div");
+        metrics.className = "farmer-booking-metrics";
+
+        const dateMetric = document.createElement("div");
+        dateMetric.className = "farmer-booking-metric";
+        const dateLbl = document.createElement("small");
+        dateLbl.textContent = "Booking Dates";
+        const dateVal = document.createElement("strong");
+        dateVal.textContent = dateRangeStr || readableBookingDate(booking.booking_date);
+        dateMetric.append(dateLbl, dateVal);
+
+        const durMetric = document.createElement("div");
+        durMetric.className = "farmer-booking-metric";
+        const durLbl = document.createElement("small");
+        durLbl.textContent = "Duration & Time";
+        const durVal = document.createElement("strong");
+        durVal.textContent = `${durationLabel} · ${timeStr}`;
+        durMetric.append(durLbl, durVal);
+
+        const priceMetric = document.createElement("div");
+        priceMetric.className = "farmer-booking-metric";
+        const priceLbl = document.createElement("small");
+        priceLbl.textContent = "Total Price";
+        const priceVal = document.createElement("strong");
+        priceVal.textContent = rentalRate
+            ? `${money(booking.estimated_total)} (${rentalRate}/${rentalUnit})`
+            : money(booking.estimated_total);
+        priceMetric.append(priceLbl, priceVal);
+
+        metrics.append(dateMetric, durMetric, priceMetric);
+        item.append(metrics);
+
+        // 3. Owner Contact & Chat — STRICTLY unlocked ONLY when this specific booking is accepted
+        const ownerContact = document.createElement("div");
+        ownerContact.className = "farmer-booking-contact-card";
+        const contactMeta = document.createElement("div");
+        contactMeta.className = "booking-contact-meta";
+        const contactLabel = document.createElement("span");
+        contactLabel.className = "booking-contact-label";
+        contactLabel.textContent = "Owner Contact:";
+        contactMeta.append(contactLabel);
+
+        if (isAccepted) {
+            const contactEntry = authorizedOwnerContacts.get(bookingKey);
+            const verifiedPhoneEl = document.createElement("span");
+            if (contactEntry?.authorized && contactEntry.owner_phone) {
+                const phoneLink = document.createElement("a");
+                phoneLink.href = `tel:${String(contactEntry.owner_phone).replace(/[^\d+]/g, "")}`;
+                phoneLink.className = "booking-owner-phone-link";
+                phoneLink.textContent = `📞 ${contactEntry.owner_phone}`;
+                verifiedPhoneEl.replaceChildren(phoneLink);
+            } else if (contactEntry?.authorized) {
+                verifiedPhoneEl.textContent = "Phone number not registered by owner";
+            } else if (contactEntry && contactEntry.authorized === false) {
+                verifiedPhoneEl.textContent = "Contact details available after booking acceptance";
+            } else {
+                verifiedPhoneEl.textContent = "Verifying owner contact...";
+                void fetchAuthorizedOwnerContact(booking.id).then(entry => {
+                    if (entry?.authorized && entry.owner_phone) {
+                        const phoneLink = document.createElement("a");
+                        phoneLink.href = `tel:${String(entry.owner_phone).replace(/[^\d+]/g, "")}`;
+                        phoneLink.className = "booking-owner-phone-link";
+                        phoneLink.textContent = `📞 ${entry.owner_phone}`;
+                        verifiedPhoneEl.replaceChildren(phoneLink);
+                    } else if (entry?.authorized) {
+                        verifiedPhoneEl.textContent = "Phone number not registered by owner";
+                    } else {
+                        verifiedPhoneEl.textContent = "Contact details available after booking acceptance";
+                    }
+                });
+            }
+            contactMeta.append(verifiedPhoneEl);
+            ownerContact.append(contactMeta);
+
+            const chatUrl = `messages.html?machinery_id=${encodeURIComponent(booking.machinery_id || "")}&booking_id=${encodeURIComponent(booking.id || "")}`;
+            const chatLink = document.createElement("a");
+            chatLink.href = chatUrl;
+            chatLink.className = "btn btn-sm chat-owner-btn";
+            chatLink.textContent = "💬 Chat with Owner";
+            ownerContact.append(chatLink);
+        } else {
+            const hiddenText = document.createElement("span");
+            hiddenText.className = "details-privacy-note";
+            hiddenText.textContent = "Contact details available after booking acceptance";
+            contactMeta.append(hiddenText);
+            ownerContact.append(contactMeta);
+        }
+        item.append(ownerContact);
+
+        // 4. Footer Row: Cancellation Countdown + Cancel Action + Expand Details Button
+        const footerRow = document.createElement("div");
+        footerRow.className = "farmer-booking-footer-row";
+
+        const actionGroup = document.createElement("div");
+        actionGroup.className = "farmer-booking-action-group";
+
+        const cancellationDeadline = Date.parse(booking.cancellation_deadline);
+        if (["pending", "accepted"].includes(normalizedStatus)) {
+            const remaining = cancellationDeadline - Date.now();
+            const countdown = document.createElement("span");
+            countdown.className = "cancellation-countdown";
+            countdown.textContent = booking.cancellation_allowed && remaining > 0
+                ? `${formatRemaining(remaining)} remaining to cancel`
+                : (window.AgriMachI18n ? AgriMachI18n.t("myBookings.cancellationTimeExpired", "Cancellation time expired. You can no longer cancel this booking.") : "Cancellation time expired. You can no longer cancel this booking.");
+            footerRow.append(countdown);
+
+            const cancelButton = document.createElement("button");
+            cancelButton.type = "button";
+            cancelButton.className = "booking-cancel-button";
+            cancelButton.textContent = window.AgriMachI18n ? AgriMachI18n.t("myBookings.cancelRequest", "Cancel booking") : "Cancel booking";
+            cancelButton.disabled = booking.cancellation_allowed !== true || remaining <= 0;
+            cancelButton.addEventListener("click", () => updateBookingStatus(booking.id, "cancelled"));
+            actionGroup.append(cancelButton);
+        }
+
+        const isExpanded = expandedFarmerBookingIds.has(bookingKey);
+        const expandBtn = document.createElement("button");
+        expandBtn.type = "button";
+        expandBtn.className = "farmer-booking-expand-btn";
+        expandBtn.setAttribute("aria-expanded", String(isExpanded));
+        expandBtn.setAttribute("aria-controls", `farmerBookingDetails-${booking.id}`);
+        expandBtn.textContent = isExpanded ? "Hide Booking Details" : "Booking Details";
+
+        actionGroup.append(expandBtn);
+        footerRow.append(actionGroup);
+        item.append(footerRow);
+
+        // 5. Expandable Booking Details Panel
+        const detailsPanel = document.createElement("div");
+        detailsPanel.id = `farmerBookingDetails-${booking.id}`;
+        detailsPanel.className = "farmer-booking-details-panel";
+        detailsPanel.hidden = !isExpanded;
+
+        const detailsGrid = document.createElement("div");
+        detailsGrid.className = "farmer-booking-details-grid";
+        detailsGrid.append(
+            createBookingDetailCell("Booking ID", `#${booking.id}`),
+            createBookingDetailCell("Status", badge.text),
+            createBookingDetailCell("Machinery Owner", booking.owner_name || "Equipment Owner"),
+            createBookingDetailCell("Start Date", formatDateLong(booking.booking_date)),
+            createBookingDetailCell("End Date", formatDateLong(booking.booking_end_date || booking.booking_date)),
+            createBookingDetailCell("Time Window", timeStr),
+            createBookingDetailCell("Duration", durationLabel),
+            createBookingDetailCell("Rental Rate", rentalRate ? `${rentalRate} / ${rentalUnit}` : "—"),
+            createBookingDetailCell("Estimated Total", money(booking.estimated_total)),
+            createBookingDetailCell("Pickup Location", booking.pickup_location || booking.location || "Available in details")
+        );
+
+        const lat = Number(booking.pickup_latitude ?? booking.latitude);
+        const lng = Number(booking.pickup_longitude ?? booking.longitude);
+        if (Number.isFinite(lat) && Number.isFinite(lng)) {
+            detailsGrid.append(createBookingDetailCell("Pickup Coordinates", `${lat.toFixed(4)}, ${lng.toFixed(4)}`));
+        }
+        if (booking.created_at) {
+            detailsGrid.append(createBookingDetailCell("Requested On", readableBookingDate(booking.created_at)));
+        }
+
+        detailsPanel.append(detailsGrid);
+        item.append(detailsPanel);
+
+        expandBtn.addEventListener("click", () => {
+            const currentlyExpanded = expandedFarmerBookingIds.has(bookingKey);
+            if (currentlyExpanded) {
+                expandedFarmerBookingIds.delete(bookingKey);
+            } else {
+                expandedFarmerBookingIds.add(bookingKey);
+            }
+            const nowExpanded = !currentlyExpanded;
+            detailsPanel.hidden = !nowExpanded;
+            expandBtn.setAttribute("aria-expanded", String(nowExpanded));
+            expandBtn.textContent = nowExpanded ? "Hide Booking Details" : "Booking Details";
+        });
+
+        bookingContainer.append(item);
+    });
+
+    if (detailsModal?.open && selectedMachine) {
+        renderDetailsModalContent(selectedMachine);
+    }
+}
+
 async function loadFarmerBookings() {
     if (!isAuthenticatedFarmer()) {
         farmerBookings = [];
+        updateFarmerBookingTabCounts([]);
         if (navBookingsBadge) navBookingsBadge.hidden = true;
         renderGuestBookingsNotice();
         return;
@@ -2592,145 +3259,12 @@ async function loadFarmerBookings() {
                 navBookingsBadge.hidden = true;
             }
         }
-        bookingContainer.replaceChildren();
         if (fromCache) {
             window.AgriMachNetwork?.showStaleBadge?.(bookingContainer, cachedAt, loadFarmerBookings);
         } else {
             window.AgriMachNetwork?.clearStaleBadge?.(bookingContainer);
         }
-        if (!Array.isArray(data) || !data.length) {
-            const empty = document.createElement("p");
-            empty.className = "farmer-booking-empty";
-            empty.textContent = "You have not sent any machinery booking requests yet.";
-            bookingContainer.append(empty);
-            if (detailsModal?.open && selectedMachine) {
-                renderDetailsModalContent(selectedMachine);
-            }
-            return;
-        }
-        data.slice(0, 10).forEach(booking => {
-            const item = document.createElement("article");
-            item.className = "farmer-booking-item";
-            item.dataset.bookingId = booking.id;
-
-            const summary = document.createElement("div");
-            summary.className = "farmer-booking-summary";
-
-            const name = document.createElement("strong");
-            name.className = "farmer-booking-name";
-            name.textContent = booking.machinery_name || "Machinery";
-
-            const time = document.createElement("span");
-            time.className = "farmer-booking-time";
-            const inclusiveDays = calculateInclusiveDays(booking.booking_date, booking.booking_end_date);
-            const dateRangeStr = formatDateRangeCard(booking.booking_date, booking.booking_end_date);
-            const timeStr = `${formatTime12h(booking.start_time)} – ${formatTime12h(booking.end_time)}`;
-            const durationLabel = `${inclusiveDays} ${inclusiveDays === 1 ? "day" : "days"}`;
-            time.textContent = `📅 ${dateRangeStr} · 🕒 ${timeStr} · ⏳ ${durationLabel}`;
-
-            const rateInfo = document.createElement("span");
-            rateInfo.className = "farmer-booking-rate";
-            const rentalRate = booking.rental_rate != null ? money(booking.rental_rate) : (booking.price != null ? money(booking.price) : null);
-            const rentalUnit = booking.rental_unit || booking.price_unit || "day";
-            if (rentalRate) {
-                const tRate = window.AgriMachI18n ? AgriMachI18n.t("addMachinery.rate", "Rental rate") : "Rental rate";
-    rateInfo.textContent = `${tRate}: ${rentalRate} / ${rentalUnit}`;
-                summary.append(name, time, rateInfo);
-            } else {
-                summary.append(name, time);
-            }
-
-            const badge = statusBadgeInfo(booking.status);
-            const statusBadge = document.createElement("span");
-            statusBadge.className = `farmer-booking-status ${badge.className}`;
-            statusBadge.textContent = badge.text;
-
-            const amount = document.createElement("span");
-            amount.className = "farmer-booking-total";
-            const tEst = window.AgriMachI18n ? AgriMachI18n.t("farmerDashboard.estRentalTotal", "estimated total") : "estimated total";
-    amount.textContent = `${money(booking.estimated_total)} ${tEst}`;
-
-            item.append(summary, statusBadge, amount);
-
-            // Display owner contact securely via authorized endpoint ONLY after booking acceptance
-            const ownerContact = document.createElement("div");
-            ownerContact.className = "farmer-booking-contact-card";
-            const contactMeta = document.createElement("div");
-            contactMeta.className = "booking-contact-meta";
-            const contactLabel = document.createElement("span");
-            contactLabel.className = "booking-contact-label";
-            contactLabel.textContent = "Owner Contact:";
-            contactMeta.append(contactLabel);
-
-            if (booking.status === "accepted") {
-                const contactEntry = authorizedOwnerContacts.get(String(booking.id));
-                const verifiedPhoneEl = document.createElement("span");
-                if (contactEntry?.authorized && contactEntry.owner_phone) {
-                    const phoneLink = document.createElement("a");
-                    phoneLink.href = `tel:${String(contactEntry.owner_phone).replace(/[^\d+]/g, "")}`;
-                    phoneLink.className = "booking-owner-phone-link";
-                    phoneLink.textContent = `📞 ${contactEntry.owner_phone}`;
-                    verifiedPhoneEl.replaceChildren(phoneLink);
-                } else if (contactEntry?.authorized) {
-                    verifiedPhoneEl.textContent = "Phone number not registered by owner";
-                } else if (contactEntry && contactEntry.authorized === false) {
-                    verifiedPhoneEl.textContent = "Contact details available after booking acceptance";
-                } else {
-                    verifiedPhoneEl.textContent = "Verifying owner contact...";
-                    void fetchAuthorizedOwnerContact(booking.id).then(entry => {
-                        if (entry?.authorized && entry.owner_phone) {
-                            const phoneLink = document.createElement("a");
-                            phoneLink.href = `tel:${String(entry.owner_phone).replace(/[^\d+]/g, "")}`;
-                            phoneLink.className = "booking-owner-phone-link";
-                            phoneLink.textContent = `📞 ${entry.owner_phone}`;
-                            verifiedPhoneEl.replaceChildren(phoneLink);
-                        } else if (entry?.authorized) {
-                            verifiedPhoneEl.textContent = "Phone number not registered by owner";
-                        } else {
-                            verifiedPhoneEl.textContent = "Contact details available after booking acceptance";
-                        }
-                    });
-                }
-                contactMeta.append(verifiedPhoneEl);
-                ownerContact.append(contactMeta);
-
-                const chatUrl = `messages.html?machinery_id=${encodeURIComponent(booking.machinery_id || "")}&booking_id=${encodeURIComponent(booking.id || "")}`;
-                const chatLink = document.createElement("a");
-                chatLink.href = chatUrl;
-                chatLink.className = "btn btn-sm chat-owner-btn";
-                chatLink.textContent = "💬 Chat with Owner";
-                ownerContact.append(chatLink);
-            } else {
-                const hiddenText = document.createElement("span");
-                hiddenText.className = "details-privacy-note";
-                hiddenText.textContent = "Contact details available after booking acceptance";
-                contactMeta.append(hiddenText);
-                ownerContact.append(contactMeta);
-            }
-            item.append(ownerContact);
-
-            const cancellationDeadline = Date.parse(booking.cancellation_deadline);
-            if (["pending", "accepted"].includes(booking.status)) {
-                const remaining = cancellationDeadline - Date.now();
-                const countdown = document.createElement("span");
-                countdown.className = "cancellation-countdown";
-                countdown.textContent = booking.cancellation_allowed && remaining > 0
-                    ? `${formatRemaining(remaining)} remaining to cancel`
-                    : (window.AgriMachI18n ? AgriMachI18n.t("myBookings.cancellationTimeExpired", "Cancellation time expired. You can no longer cancel this booking.") : "Cancellation time expired. You can no longer cancel this booking.");
-                item.append(countdown);
-                const cancelButton = document.createElement("button");
-                cancelButton.type = "button";
-                cancelButton.className = "booking-cancel-button";
-                cancelButton.textContent = window.AgriMachI18n ? AgriMachI18n.t("myBookings.cancelRequest", "Cancel booking") : "Cancel booking";
-                cancelButton.disabled = booking.cancellation_allowed !== true || remaining <= 0;
-                cancelButton.addEventListener("click", () => updateBookingStatus(booking.id, "cancelled"));
-                item.append(cancelButton);
-            }
-            bookingContainer.append(item);
-        });
-        if (detailsModal?.open && selectedMachine) {
-            renderDetailsModalContent(selectedMachine);
-        }
+        renderFarmerBookingsList();
     } catch (error) {
         console.error("Farmer bookings request failed:", error);
         bookingContainer.replaceChildren();
@@ -2863,6 +3397,10 @@ bookingForm.addEventListener("submit", async event => {
 
 document.getElementById("closeMachineryDialog").addEventListener("click", () => dialog.close());
 
+const backToMachineryHeaderBtn = document.getElementById("backToMachineryHeaderBtn");
+if (backToMachineryHeaderBtn) {
+    backToMachineryHeaderBtn.addEventListener("click", closeDetailsModalWithAnimation);
+}
 if (closeMachineryDetailsModal) {
     closeMachineryDetailsModal.addEventListener("click", closeDetailsModalWithAnimation);
 }
@@ -2874,6 +3412,11 @@ if (detailsChatOwnerButton) {
         const machine = selectedMachine;
         if (!machine) return;
         const acceptedBooking = acceptedBookingForMachine(machine.id);
+        destroyDetailsPickupMap();
+        if (detailsGalleryKeyCleanup) {
+            detailsGalleryKeyCleanup();
+            detailsGalleryKeyCleanup = null;
+        }
         detailsModal?.close();
         if (!guardProtectedAction({
             title: "Log In to Contact Owner",
@@ -2892,6 +3435,11 @@ if (detailsChatOwnerButton) {
 }
 if (detailsBookNowButton) {
     detailsBookNowButton.addEventListener("click", () => {
+        destroyDetailsPickupMap();
+        if (detailsGalleryKeyCleanup) {
+            detailsGalleryKeyCleanup();
+            detailsGalleryKeyCleanup = null;
+        }
         detailsModal.close();
         if (selectedMachine) {
             openBookingDialog(selectedMachine);
@@ -3086,6 +3634,28 @@ function resetPriceFilterUI() {
     });
 }
 
+function syncPriceInputsToUI() {
+    if (!priceRangeSlider) return;
+    const minStr = minPriceInput?.value?.trim() || "";
+    const maxStr = maxPriceInput?.value?.trim() || "";
+    const maxLimit = Number(priceRangeSlider.max);
+    const minLimit = Number(priceRangeSlider.min);
+    const maxNum = Number(maxStr);
+
+    if (maxStr && Number.isFinite(maxNum) && maxNum > 0) {
+        priceRangeSlider.value = String(Math.max(minLimit, Math.min(maxLimit, maxNum)));
+    } else {
+        priceRangeSlider.value = String(maxLimit);
+    }
+    syncPriceSliderDisplay();
+
+    pricePresetButtons.forEach(btn => {
+        const bMin = btn.dataset.min || "";
+        const bMax = btn.dataset.max || "";
+        btn.classList.toggle("active", bMin === minStr && bMax === maxStr);
+    });
+}
+
 function initPriceFilter() {
     updatePriceSliderRange();
 
@@ -3129,9 +3699,9 @@ function initPriceFilter() {
             }
             pricePresetButtons.forEach(btn => {
                 const isAny = !btn.dataset.min && !btn.dataset.max;
-                btn.classList.toggle("active", isAny && val >= max);
+                btn.classList.toggle("active", isAny && val >= max && !(minPriceInput?.value));
             });
-            updateFilterSummary();
+            renderMachinery();
         });
 
         priceRangeSlider.addEventListener("change", () => {
@@ -3157,6 +3727,18 @@ function initPriceFilter() {
             });
 
             updateFilterSummary();
+            loadMachinery();
+        });
+    });
+
+    [minPriceInput, maxPriceInput].forEach(priceInput => {
+        if (!priceInput) return;
+        priceInput.addEventListener("input", () => {
+            syncPriceInputsToUI();
+            renderMachinery();
+        });
+        priceInput.addEventListener("change", () => {
+            syncPriceInputsToUI();
             loadMachinery();
         });
     });
@@ -3290,38 +3872,70 @@ if (clearKeywordSearch && searchInput) {
         clearKeywordSearch.hidden = !searchInput.value;
         clearTimeout(searchTimer);
         searchTerm = searchInput.value.trim();
-        searchTimer = window.setTimeout(updateFilterSummary, 180);
+        searchTimer = window.setTimeout(() => {
+            updateFilterSummary();
+            renderMachinery();
+        }, 180);
+    });
+    searchInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            clearTimeout(searchTimer);
+            searchTerm = searchInput.value.trim();
+            renderMachinery();
+        }
     });
     clearKeywordSearch.addEventListener("click", () => {
         searchInput.value = "";
         searchTerm = "";
         clearKeywordSearch.hidden = true;
-        updateFilterSummary();
+        renderMachinery();
     });
 } else if (searchInput) {
     searchInput.addEventListener("input", () => {
         clearTimeout(searchTimer);
         searchTerm = searchInput.value.trim();
-        searchTimer = window.setTimeout(updateFilterSummary, 180);
+        searchTimer = window.setTimeout(() => {
+            updateFilterSummary();
+            renderMachinery();
+        }, 180);
     });
 }
 
-villageFilterInput.addEventListener("input", () => {
-    clearTimeout(searchTimer);
-    searchTimer = window.setTimeout(updateFilterSummary, 180);
-});
+if (villageFilterInput) {
+    villageFilterInput.addEventListener("input", () => {
+        clearTimeout(searchTimer);
+        searchTimer = window.setTimeout(() => {
+            updateFilterSummary();
+            renderMachinery();
+        }, 180);
+    });
+    villageFilterInput.addEventListener("keydown", event => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            clearTimeout(searchTimer);
+            renderMachinery();
+        }
+    });
+}
 
 if (brandFilterInput) {
     brandFilterInput.addEventListener("input", () => {
         clearTimeout(searchTimer);
-        searchTimer = window.setTimeout(updateFilterSummary, 180);
+        searchTimer = window.setTimeout(() => {
+            updateFilterSummary();
+            renderMachinery();
+        }, 180);
     });
 }
 if (conditionFilterInput) {
-    conditionFilterInput.addEventListener("change", updateFilterSummary);
+    conditionFilterInput.addEventListener("change", () => {
+        updateFilterSummary();
+        renderMachinery();
+    });
 }
 
-[minPriceInput, maxPriceInput, tankCapacityInput, horsepowerRangeInput, dateInput, startInput, endInput, availabilityFilterInput].forEach(input => {
+[tankCapacityInput, horsepowerRangeInput, dateInput, startInput, endInput, availabilityFilterInput].forEach(input => {
     if (input) {
         input.addEventListener("input", updateFilterSummary);
         input.addEventListener("change", updateFilterSummary);
@@ -3389,6 +4003,13 @@ if (openFiltersBtn) {
         setFiltersOpen(!isOpen);
     });
 }
+[quickDistancePillBtn, quickBudgetPillBtn].forEach(pillBtn => {
+    if (!pillBtn) return;
+    pillBtn.addEventListener("click", () => {
+        setFiltersOpen(true);
+        machineryFilters?.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
+    });
+});
 if (closeFiltersBtn) {
     closeFiltersBtn.addEventListener("click", () => setFiltersOpen(false));
 }
@@ -3398,8 +4019,26 @@ document.addEventListener("keydown", event => {
     }
 });
 
-document.getElementById("showListView").addEventListener("click", () => setResultView("list"));
-document.getElementById("showMapView").addEventListener("click", () => setResultView("map"));
+document.getElementById("showListView")?.addEventListener("click", () => setResultView("list"));
+document.getElementById("showMapView")?.addEventListener("click", () => setResultView("map"));
+if (fitMapBoundsBtn) {
+    fitMapBoundsBtn.addEventListener("click", fitAllMapPins);
+}
+
+if (farmerBookingTabsEl) {
+    const tabButtons = Array.from(farmerBookingTabsEl.querySelectorAll(".farmer-booking-tab"));
+    tabButtons.forEach(tabBtn => {
+        tabBtn.addEventListener("click", () => {
+            activeFarmerBookingStatus = tabBtn.dataset.status || "all";
+            tabButtons.forEach(btn => {
+                const isSelected = btn === tabBtn;
+                btn.classList.toggle("active", isSelected);
+                btn.setAttribute("aria-selected", String(isSelected));
+            });
+            renderFarmerBookingsList();
+        });
+    });
+}
 
 if (navMyBookingsLink) {
     navMyBookingsLink.addEventListener("click", event => {

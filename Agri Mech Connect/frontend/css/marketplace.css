@@ -141,7 +141,9 @@
 }
 
 .marketplace-main-nav .nav-item:hover::after,
-.marketplace-main-nav .nav-item:focus-visible::after {
+.marketplace-main-nav .nav-item:focus-visible::after,
+.marketplace-main-nav .nav-item.active::after,
+.marketplace-main-nav .nav-item[aria-current="page"]::after {
     transform: scaleX(1);
     opacity: 1;
 }
@@ -2885,25 +2887,31 @@ body.lang-hi h3 {
 .details-hero-img-wrap {
     position: relative;
     width: 100%;
-    height: 290px;
+    height: 335px;
+    padding: 12px;
     border-radius: 16px;
     overflow: hidden;
-    background: radial-gradient(circle at 50% 45%, #0d422d 0%, #06281b 72%, #03170f 100%);
-    border: 1.5px solid rgba(16, 185, 129, 0.28);
-    box-shadow: 0 10px 26px rgba(6, 59, 46, 0.14), 0 0 22px rgba(16, 185, 129, 0.12);
+    background: #F6F8F5;
+    border: 1.5px solid rgba(8, 127, 91, 0.20);
+    box-shadow: 0 8px 24px rgba(16, 61, 48, 0.08);
     display: flex;
     align-items: center;
     justify-content: center;
+    box-sizing: border-box;
 }
 
 .details-hero-img {
     width: 100%;
     height: 100%;
+    max-width: 100%;
+    max-height: 100%;
     object-fit: contain;
-    padding: 14px;
+    object-position: center;
+    padding: 0;
     display: block;
+    border-radius: 10px;
     box-sizing: border-box;
-    filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
+    filter: none;
     transition: transform 0.25s ease, opacity 0.2s ease;
 }
 
@@ -2917,9 +2925,9 @@ body.lang-hi h3 {
     right: 12px;
     padding: 4px 10px;
     border-radius: 999px;
-    background: rgba(3, 23, 15, 0.78);
-    border: 1px solid rgba(52, 211, 153, 0.35);
-    color: #ECFDF5;
+    background: rgba(16, 61, 48, 0.88);
+    border: 1px solid rgba(242, 193, 78, 0.45);
+    color: #FFFFFF;
     font-size: 0.74rem;
     font-weight: 700;
 }
@@ -2934,7 +2942,8 @@ body.lang-hi h3 {
     justify-content: center;
     gap: 8px;
     text-align: center;
-    color: #ECFDF5;
+    background: #F6F8F5;
+    color: #103D30;
     box-sizing: border-box;
 }
 
@@ -2946,12 +2955,12 @@ body.lang-hi h3 {
 .details-photo-placeholder strong {
     font-size: 1rem;
     font-weight: 700;
-    color: #FFFFFF;
+    color: #103D30;
 }
 
 .details-photo-placeholder small {
     font-size: 0.84rem;
-    color: #A7F3D0;
+    color: #50635B;
 }
 
 .details-thumbnails-row {
@@ -2965,19 +2974,19 @@ body.lang-hi h3 {
     width: 72px;
     height: 54px;
     border-radius: 10px;
-    border: 2px solid #CBD5E1;
+    border: 2px solid rgba(8, 127, 91, 0.22);
     overflow: hidden;
     padding: 4px;
     cursor: pointer;
-    background: #06281b;
+    background: #FFFFFF;
     flex-shrink: 0;
     transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .details-thumb-btn:hover,
 .details-thumb-btn.active {
-    border-color: #10B981;
-    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.24);
+    border-color: #087F5B;
+    box-shadow: 0 0 0 2px rgba(8, 127, 91, 0.24);
     transform: translateY(-1px);
 }
 
@@ -2985,6 +2994,8 @@ body.lang-hi h3 {
     width: 100%;
     height: 100%;
     object-fit: contain;
+    object-position: center;
+    filter: none;
     display: block;
 }
 
@@ -3098,10 +3109,13 @@ body.lang-hi h3 {
     gap: 7px;
 }
 
-.details-row-icon {
-    width: 15px;
-    height: 15px;
-    stroke: #059669;
+.details-row-icon,
+.details-info-label svg {
+    width: 16px;
+    height: 16px;
+    min-width: 16px;
+    stroke: #087F5B;
+    color: #087F5B;
     fill: none;
     stroke-width: 2;
     stroke-linecap: round;
@@ -4174,7 +4188,8 @@ body.nearby-marketplace-page {
     .filter-saved-toast,
     .market-empty-state,
     .machinery-dialog[open]:not(.machinery-details-modal),
-    .category-modal[open] {
+    .category-modal[open],
+    .farmer-booking-details-panel {
         animation: none !important;
     }
 
@@ -4189,8 +4204,1264 @@ body.nearby-marketplace-page {
     .nearby-details-button:hover,
     .nearby-book-button:hover,
     .marketplace-main-nav .nav-item:hover,
-    .refresh-bookings-btn:hover svg {
+    .refresh-bookings-btn:hover svg,
+    .hero-browse-cta:hover,
+    .hero-secondary-cta:hover,
+    .machinery-map-marker:hover {
         transform: none !important;
     }
 }
+
+/* ==========================================================================
+   Farmer Dashboard 2.0 — Palette, Glassmorphism, Hero CTA, Filters, Map & Bookings
+   Brand Tokens: Forest #103D30 | Emerald #087F5B | Gold #F2C14E | Ivory #F6F8F5
+   ========================================================================== */
+
+body.nearby-marketplace-page {
+    background-color: #F6F8F5 !important;
+    background-image:
+        radial-gradient(ellipse 78% 42% at 10% 0%, rgba(8, 127, 91, 0.09) 0%, transparent 62%),
+        radial-gradient(ellipse 62% 36% at 92% 12%, rgba(242, 193, 78, 0.10) 0%, transparent 58%);
+    min-height: 100vh;
+    overflow-x: clip;
+}
+
+/* 1. Split Hero Banner — Forest-Green Left, Curved Emerald Divider & Right Tractor Photo */
+.nearby-hero.nearby-hero--split {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1.06fr) minmax(0, 0.94fr);
+    align-items: stretch;
+    gap: 0;
+    padding: 0 !important;
+    min-height: 416px;
+    border-radius: 26px;
+    background: #07281E;
+    border: 1.5px solid rgba(242, 193, 78, 0.28);
+    box-shadow: 0 24px 54px rgba(6, 40, 29, 0.24), 0 0 36px rgba(8, 127, 91, 0.14);
+    overflow: hidden;
+    position: relative;
+}
+
+.nearby-hero.nearby-hero--split::before,
+.nearby-hero.nearby-hero--split::after {
+    content: none !important;
+    display: none !important;
+}
+
+.nearby-hero-left {
+    position: relative;
+    display: flex;
+    align-items: center;
+    padding: clamp(34px, 4.4vw, 52px) clamp(26px, 3.8vw, 46px) clamp(34px, 4.4vw, 52px) clamp(28px, 4.4vw, 52px);
+    background:
+        radial-gradient(ellipse 76% 88% at 6% 18%, rgba(4, 24, 17, 0.58) 0%, transparent 72%),
+        radial-gradient(circle at 20% 88%, rgba(242, 193, 78, 0.12) 0%, transparent 44%),
+        linear-gradient(180deg, #0A3528 0%, #094D38 55%, #076749 100%);
+    color: #FFFFFF;
+    overflow: hidden;
+    z-index: 2;
+}
+
+.nearby-hero-left::before {
+    content: "";
+    position: absolute;
+    top: -30%;
+    bottom: -30%;
+    left: 0;
+    width: 68%;
+    background: linear-gradient(108deg, transparent 15%, rgba(16, 185, 129, 0.12) 48%, rgba(242, 193, 78, 0.09) 62%, transparent 86%);
+    filter: blur(28px);
+    animation: marketHeroBeamSweep 11s ease-in-out infinite;
+    pointer-events: none;
+    z-index: 1;
+}
+
+.nearby-hero-left::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 38% 20%, rgba(16, 185, 129, 0.18), transparent 56%);
+    pointer-events: none;
+    z-index: 1;
+}
+
+.nearby-hero-left .nearby-hero-content {
+    position: relative;
+    z-index: 3;
+    max-width: 580px;
+}
+
+.nearby-hero--split .nearby-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(8, 127, 91, 0.34);
+    border: 1px solid rgba(242, 193, 78, 0.42);
+    color: #F2C14E;
+    font-size: 0.75rem;
+    font-weight: 800;
+    letter-spacing: 0.11em;
+    margin-bottom: 16px;
+    backdrop-filter: blur(8px);
+}
+
+.nearby-hero--split .nearby-hero-title {
+    font-family: var(--font-heading);
+    font-size: clamp(1.95rem, 3.2vw, 2.72rem);
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: #FFFFFF;
+    margin: 0 0 14px;
+}
+
+.hero-highlight-gold {
+    color: #F2C14E;
+    background: linear-gradient(135deg, #FCE49C 0%, #F2C14E 65%, #E7B33D 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+    filter: drop-shadow(0 2px 10px rgba(242, 193, 78, 0.25));
+}
+
+.nearby-hero--split .nearby-hero-left p {
+    font-size: clamp(0.96rem, 1.18vw, 1.06rem);
+    line-height: 1.6;
+    color: rgba(236, 253, 245, 0.92);
+    margin: 0;
+    max-width: 500px;
+}
+
+.nearby-hero-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-top: 26px;
+}
+
+.hero-browse-cta {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    padding: 13px 24px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #F8D57A 0%, #F2C14E 65%, #E5B03A 100%);
+    color: #08291F;
+    font-size: 0.95rem;
+    font-weight: 800;
+    text-decoration: none;
+    border: 1.5px solid rgba(255, 244, 204, 0.55);
+    box-shadow: 0 10px 26px rgba(242, 193, 78, 0.34), 0 0 18px rgba(242, 193, 78, 0.20);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, filter 0.2s ease;
+}
+
+.hero-browse-cta:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 32px rgba(242, 193, 78, 0.48), 0 0 24px rgba(242, 193, 78, 0.30);
+    filter: brightness(1.04);
+}
+
+.hero-secondary-cta {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 12px 22px;
+    border-radius: 999px;
+    background: transparent;
+    border: 1.5px solid rgba(255, 255, 255, 0.88);
+    color: #FFFFFF;
+    font-size: 0.92rem;
+    font-weight: 700;
+    text-decoration: none;
+    transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.hero-secondary-cta:hover {
+    transform: translateY(-2px);
+    background: rgba(255, 255, 255, 0.14);
+    border-color: #FFFFFF;
+}
+
+.nearby-hero-right {
+    position: relative;
+    min-height: 416px;
+    overflow: hidden;
+    background: #0C3A2B;
+}
+
+.nearby-hero-photo {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: 58% center;
+    filter: saturate(1.05) contrast(1.03);
+}
+
+.nearby-hero-curve-desktop {
+    position: absolute;
+    top: -1px;
+    left: -2px;
+    bottom: -1px;
+    width: clamp(84px, 8.5vw, 124px);
+    height: calc(100% + 2px);
+    pointer-events: none;
+    z-index: 3;
+    display: block;
+}
+
+.nearby-hero-curve-mobile {
+    display: none;
+    position: absolute;
+    top: -2px;
+    left: -1px;
+    right: -1px;
+    width: calc(100% + 2px);
+    height: 54px;
+    pointer-events: none;
+    z-index: 3;
+}
+
+.nearby-hero--split .farmer-location-chip {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    left: auto;
+    z-index: 4;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    max-width: min(390px, calc(100% - 48px));
+    padding: 11px 14px 11px 12px;
+    background: rgba(255, 255, 255, 0.96);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1.5px solid rgba(8, 127, 91, 0.22);
+    border-radius: 16px;
+    box-shadow: 0 14px 34px rgba(6, 35, 25, 0.24), 0 2px 8px rgba(0, 0, 0, 0.08);
+    white-space: normal;
+}
+
+.farmer-location-pin-badge {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: #E9F7EF;
+    border: 1px solid rgba(8, 127, 91, 0.20);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.market-icon-emerald {
+    width: 20px;
+    height: 20px;
+    fill: none;
+    stroke: #087F5B;
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.nearby-hero--split .farmer-location-details {
+    min-width: 0;
+    flex: 1;
+}
+
+.nearby-hero--split .farmer-location-details small {
+    color: #087F5B;
+    font-size: 0.66rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+}
+
+.nearby-hero--split .farmer-location-details strong {
+    color: #103D30;
+    font-size: 0.90rem;
+    font-weight: 700;
+    line-height: 1.32;
+    word-break: break-word;
+}
+
+.nearby-hero--split .change-location-btn {
+    background: #087F5B;
+    color: #FFFFFF;
+    border-radius: 10px;
+    padding: 8px 14px;
+    font-size: 0.80rem;
+    font-weight: 700;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(8, 127, 91, 0.28);
+    flex-shrink: 0;
+}
+
+.nearby-hero--split .change-location-btn:hover {
+    background: #066749;
+    color: #FFFFFF;
+    box-shadow: 0 6px 16px rgba(8, 127, 91, 0.36);
+    transform: translateY(-1px);
+}
+
+@media (max-width: 980px) {
+    .nearby-hero.nearby-hero--split {
+        grid-template-columns: 1fr;
+        min-height: 0;
+    }
+
+    .nearby-hero-left {
+        padding: 32px 26px 38px;
+        background:
+            radial-gradient(ellipse 85% 90% at 15% 15%, rgba(4, 24, 17, 0.56) 0%, transparent 72%),
+            linear-gradient(180deg, #0A3528 0%, #094D38 62%, #076749 100%);
+    }
+
+    .nearby-hero-right {
+        min-height: 300px;
+        height: 300px;
+    }
+
+    .nearby-hero-curve-desktop {
+        display: none;
+    }
+
+    .nearby-hero-curve-mobile {
+        display: block;
+    }
+
+    .nearby-hero--split .farmer-location-chip {
+        max-width: min(400px, calc(100% - 36px));
+    }
+}
+
+@media (max-width: 640px) {
+    .nearby-hero-left {
+        padding: 26px 20px 34px;
+    }
+
+    .nearby-hero-right {
+        min-height: 265px;
+        height: 265px;
+    }
+
+    .nearby-hero--split .farmer-location-chip {
+        top: 14px;
+        right: 14px;
+        left: 14px;
+        max-width: none;
+        width: auto;
+        padding: 10px 12px;
+        gap: 10px;
+    }
+
+    .nearby-hero--split .hero-browse-cta,
+    .nearby-hero--split .hero-secondary-cta {
+        width: 100%;
+        justify-content: center;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .nearby-hero-left::before {
+        animation: none !important;
+    }
+}
+
+/* 2. Glass Surface Cards & Filter Panel */
+.farmer-marketplace-filter-card,
+.market-results-section,
+.farmer-bookings-section {
+    background: rgba(255, 255, 255, 0.90);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(8, 127, 91, 0.16);
+    box-shadow: 0 14px 34px rgba(16, 61, 48, 0.06);
+}
+
+.filter-topbar-header {
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(16, 61, 48, 0.08);
+    margin-bottom: 16px;
+}
+
+.filter-main-heading {
+    font-size: 1.25rem;
+    font-weight: 800;
+    color: #103D30;
+}
+
+.filter-topbar-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.filter-quick-summary-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(8, 127, 91, 0.24);
+    background: #E8F5F0;
+    color: #103D30;
+    font-size: 0.80rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.filter-quick-summary-pill:hover {
+    border-color: #087F5B;
+    background: #D7EFE6;
+    transform: translateY(-1px);
+}
+
+.filter-quick-summary-pill.is-filtered {
+    background: #FEF8E6;
+    border-color: rgba(242, 193, 78, 0.72);
+    color: #103D30;
+}
+
+.advanced-filters-toggle-btn {
+    border-color: rgba(8, 127, 91, 0.34);
+    color: #103D30;
+    background: rgba(255, 255, 255, 0.92);
+    font-weight: 700;
+}
+
+.advanced-filters-toggle-btn[aria-expanded="true"] {
+    background: #103D30;
+    color: #FFFFFF;
+    border-color: #103D30;
+}
+
+.advanced-filters-toggle-btn[aria-expanded="true"] .market-button-icon {
+    stroke: #F2C14E;
+}
+
+.filter-chevron-icon {
+    transition: transform 0.22s ease;
+}
+
+.advanced-filters-toggle-btn[aria-expanded="true"] .filter-chevron-icon {
+    transform: rotate(180deg);
+}
+
+.collapsible-filter-block {
+    padding-top: 16px;
+    margin-top: 16px;
+    border-top: 1px solid rgba(16, 61, 48, 0.08);
+}
+
+.collapsible-filter-block:first-child {
+    padding-top: 0;
+    margin-top: 0;
+    border-top: none;
+}
+
+.price-numeric-range-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    align-items: end;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.price-range-dash {
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: #50635B;
+    padding-bottom: 10px;
+}
+
+.market-filter-message:not(:empty) {
+    display: block !important;
+    margin: 12px 0 0;
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: #FEF2F2;
+    border: 1px solid #FECACA;
+    color: #991B1B;
+    font-size: 0.85rem;
+    font-weight: 600;
+}
+
+/* Category Cards & Visually Obvious Active States */
+.market-category-card {
+    background: rgba(255, 255, 255, 0.94);
+    border: 1.5px solid rgba(16, 61, 48, 0.14);
+}
+
+.market-category-image {
+    aspect-ratio: 16 / 10;
+    height: 98px;
+    object-fit: cover;
+    object-position: center;
+    background: #103D30;
+}
+
+.market-category-card.active,
+.market-category-card[aria-pressed="true"] {
+    border-color: #087F5B;
+    background: linear-gradient(180deg, #E8F5F0 0%, #FFFFFF 100%);
+    box-shadow: 0 0 0 2px #087F5B, 0 8px 20px rgba(8, 127, 91, 0.22);
+}
+
+.market-category-card.active .category-check-badge {
+    background: #087F5B;
+    border: 1.5px solid #F2C14E;
+    color: #FFFFFF;
+}
+
+.active-filter-chip {
+    background: #E8F5F0;
+    border: 1.5px solid rgba(8, 127, 91, 0.34);
+    color: #103D30;
+    padding: 5px 12px;
+    box-shadow: 0 2px 6px rgba(16, 61, 48, 0.06);
+}
+
+/* 3. Nearby Machinery Card Polish */
+.nearby-machinery-card {
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1.5px solid rgba(8, 127, 91, 0.16);
+    border-radius: 18px;
+    box-shadow: 0 8px 24px rgba(16, 61, 48, 0.06);
+}
+
+.nearby-machinery-photo-wrap {
+    height: 245px;
+    background: linear-gradient(145deg, #103D30 0%, #085A42 100%);
+}
+
+.nearby-machinery-photo-wrap::before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 68px;
+    background: linear-gradient(180deg, rgba(16, 61, 48, 0.56) 0%, transparent 100%);
+    z-index: 1;
+    pointer-events: none;
+}
+
+.nearby-machinery-photo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    object-position: center;
+    padding: 0;
+    filter: none;
+}
+
+.nearby-category-badge,
+.nearby-availability-badge {
+    z-index: 2;
+}
+
+.nearby-machinery-content h3 {
+    color: #103D30;
+}
+
+.nearby-machinery-price strong {
+    color: #087F5B;
+}
+
+.nearby-details-button {
+    color: #103D30;
+    border-color: rgba(8, 127, 91, 0.42);
+}
+
+.nearby-details-button:hover {
+    background: #E8F5F0;
+    border-color: #087F5B;
+    color: #103D30;
+}
+
+/* 4. Interactive Map Toolbar & Branded Pickup Markers */
+.market-map-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 16px;
+    background: rgba(246, 248, 245, 0.96);
+    border-bottom: 1px solid rgba(16, 61, 48, 0.12);
+}
+
+.market-map-legend {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #24352F;
+}
+
+.map-legend-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.map-legend-dot {
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    display: inline-block;
+    border: 2px solid #FFFFFF;
+    box-shadow: 0 0 0 1px rgba(16, 61, 48, 0.25);
+}
+
+.map-legend-dot.is-farmer {
+    background: #103D30;
+}
+
+.map-legend-dot.is-machine {
+    background: #087F5B;
+}
+
+.map-listings-count {
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: #E8F5F0;
+    color: #087F5B;
+    font-weight: 700;
+    font-size: 0.78rem;
+}
+
+.map-fit-btn {
+    font-size: 0.80rem;
+    padding: 5px 13px;
+    border-radius: 8px;
+}
+
+.machinery-map-marker-shell {
+    background: transparent;
+    border: none;
+}
+
+.machinery-map-marker {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #103D30 0%, #087F5B 100%);
+    color: #FFFFFF;
+    border: 2px solid #F2C14E;
+    font-size: 0.78rem;
+    font-weight: 800;
+    white-space: nowrap;
+    box-shadow: 0 6px 14px rgba(16, 61, 48, 0.34);
+    transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.machinery-map-marker:hover {
+    transform: translateY(-2px) scale(1.05);
+    box-shadow: 0 10px 20px rgba(16, 61, 48, 0.42);
+}
+
+.machinery-map-marker::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -7px;
+    transform: translateX(-50%);
+    border-left: 6px solid transparent;
+    border-right: 6px solid transparent;
+    border-top: 7px solid #103D30;
+}
+
+.map-popup-coords {
+    font-size: 0.72rem;
+    color: #50635B;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    margin-bottom: 6px;
+}
+
+/* 5. Your Booking Requests Tabs, Improved Readability & Expandable Details */
+.farmer-booking-tabs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin: 4px 0 18px;
+    padding-bottom: 14px;
+    border-bottom: 1px solid rgba(16, 61, 48, 0.08);
+}
+
+.farmer-booking-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1.5px solid rgba(16, 61, 48, 0.16);
+    background: rgba(255, 255, 255, 0.92);
+    color: #24352F;
+    font-size: 0.86rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.farmer-booking-tab:hover {
+    border-color: #087F5B;
+    color: #087F5B;
+    background: #E8F5F0;
+}
+
+.farmer-booking-tab.active {
+    background: linear-gradient(135deg, #103D30 0%, #087F5B 100%);
+    border-color: #087F5B;
+    color: #FFFFFF;
+    box-shadow: 0 6px 16px rgba(8, 127, 91, 0.25);
+}
+
+.booking-tab-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 22px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: rgba(16, 61, 48, 0.08);
+    color: #103D30;
+    font-size: 0.74rem;
+    font-weight: 800;
+}
+
+.farmer-booking-tab.active .booking-tab-count {
+    background: #F2C14E;
+    color: #103D30;
+}
+
+.farmer-booking-item {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 20px 22px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(8, 127, 91, 0.16);
+    border-radius: 16px;
+}
+
+.farmer-booking-header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.farmer-booking-identity {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    min-width: 0;
+    flex: 1 1 240px;
+}
+
+.farmer-booking-thumb {
+    width: 62px;
+    height: 62px;
+    border-radius: 12px;
+    object-fit: cover;
+    background: #103D30;
+    border: 1px solid rgba(8, 127, 91, 0.22);
+    flex-shrink: 0;
+}
+
+.farmer-booking-title-block {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.farmer-booking-submeta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 0.78rem;
+    color: #50635B;
+    font-weight: 600;
+}
+
+.farmer-booking-id-pill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #F6F8F5;
+    border: 1px solid rgba(16, 61, 48, 0.14);
+    color: #103D30;
+    font-weight: 700;
+}
+
+.farmer-booking-metrics {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: #F6F8F5;
+    border: 1px solid rgba(16, 61, 48, 0.08);
+}
+
+.farmer-booking-metric {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.farmer-booking-metric small {
+    font-size: 0.74rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #50635B;
+}
+
+.farmer-booking-metric strong {
+    font-size: 0.90rem;
+    color: #103D30;
+    word-break: break-word;
+}
+
+.farmer-booking-footer-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.farmer-booking-action-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-left: auto;
+}
+
+.farmer-booking-expand-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 14px;
+    border-radius: 9px;
+    border: 1.5px solid rgba(8, 127, 91, 0.34);
+    background: #FFFFFF;
+    color: #103D30;
+    font-size: 0.82rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.18s ease;
+}
+
+.farmer-booking-expand-btn:hover {
+    background: #E8F5F0;
+    border-color: #087F5B;
+}
+
+.farmer-booking-expand-btn[aria-expanded="true"] {
+    background: #103D30;
+    color: #FFFFFF;
+    border-color: #103D30;
+}
+
+.farmer-booking-details-panel {
+    margin-top: 4px;
+    padding: 16px;
+    border-radius: 12px;
+    background: #F6F8F5;
+    border: 1px solid rgba(8, 127, 91, 0.20);
+    animation: drawerSlideReveal 0.22s ease-out;
+}
+
+.farmer-booking-details-panel[hidden] {
+    display: none !important;
+}
+
+.farmer-booking-details-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px 16px;
+}
+
+.farmer-booking-detail-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.farmer-booking-detail-cell small {
+    font-size: 0.74rem;
+    font-weight: 700;
+    color: #50635B;
+}
+
+.farmer-booking-detail-cell span {
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #24352F;
+    word-break: break-word;
+}
+
+/* Tablet & Mobile Responsive Polish */
+@media (max-width: 1024px) {
+    .market-machinery-grid,
+    .machinery-loading-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .farmer-booking-details-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 768px) {
+    .farmer-booking-metrics {
+        grid-template-columns: 1fr;
+    }
+
+    .farmer-booking-details-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .price-numeric-range-grid {
+        grid-template-columns: 1fr;
+        gap: 8px;
+    }
+
+    .price-range-dash {
+        display: none;
+    }
+}
+
+@media (max-width: 680px) {
+    .market-machinery-grid,
+    .machinery-loading-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .farmer-booking-tabs {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        padding-bottom: 10px;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .farmer-booking-tab {
+        flex-shrink: 0;
+    }
+
+    .farmer-booking-action-group {
+        width: 100%;
+        margin-left: 0;
+        justify-content: flex-start;
+    }
+}
+
+/* ==========================================================================
+   Machinery View Details Modal 2.0 — Gallery Nav, Map, Schedule & Glass Cards
+   ========================================================================== */
+
+.details-header-top-row {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.details-back-link-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(242, 193, 78, 0.48);
+    background: rgba(255, 255, 255, 0.12);
+    color: #FFFFFF;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease;
+}
+
+.details-back-link-btn:hover {
+    background: rgba(242, 193, 78, 0.22);
+    border-color: #F2C14E;
+    color: #FDE68A;
+    transform: translateX(-2px);
+}
+
+.details-close-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.details-hero-img-wrap {
+    height: 335px;
+    background: #F6F8F5;
+    border: 1px solid rgba(16, 61, 48, 0.1);
+}
+
+.details-hero-img {
+    object-fit: contain;
+    filter: none;
+}
+
+.details-hero-img.is-gallery-fade-next {
+    animation: gallerySlideNext 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.details-hero-img.is-gallery-fade-prev {
+    animation: gallerySlidePrev 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes gallerySlideNext {
+    from { opacity: 0.25; transform: translateX(18px) scale(0.985); }
+    to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes gallerySlidePrev {
+    from { opacity: 0.25; transform: translateX(-18px) scale(0.985); }
+    to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+.details-gallery-nav-btn {
+    position: absolute;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 4;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    border: 1px solid rgba(8, 127, 91, 0.28);
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    color: #103D30;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    box-shadow: 0 6px 16px rgba(16, 61, 48, 0.14);
+    transition: background-color 0.2s ease, border-color 0.2s ease, transform 0.2s ease, opacity 0.2s ease, color 0.2s ease;
+}
+
+.details-gallery-prev {
+    left: 12px;
+}
+
+.details-gallery-next {
+    right: 12px;
+}
+
+.details-gallery-nav-btn:hover:not(:disabled) {
+    background: #087F5B;
+    border-color: #087F5B;
+    color: #FFFFFF;
+    transform: translateY(-50%) scale(1.06);
+}
+
+.details-gallery-nav-btn:disabled {
+    opacity: 0.38;
+    cursor: not-allowed;
+}
+
+.details-section {
+    background: rgba(255, 255, 255, 0.90);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(8, 127, 91, 0.18);
+}
+
+.details-rental-card {
+    background: linear-gradient(145deg, rgba(232, 245, 240, 0.92) 0%, rgba(255, 255, 255, 0.96) 56%, rgba(254, 248, 230, 0.88) 100%);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1.5px solid rgba(8, 127, 91, 0.26);
+}
+
+.details-feature-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 12px;
+}
+
+.details-feature-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: #E8F5F0;
+    border: 1px solid rgba(8, 127, 91, 0.26);
+    color: #103D30;
+    font-size: 0.80rem;
+    font-weight: 700;
+}
+
+.details-pickup-map {
+    width: 100%;
+    height: 260px;
+    margin-top: 14px;
+    border-radius: 14px;
+    overflow: hidden;
+    border: 1.5px solid rgba(8, 127, 91, 0.24);
+    box-shadow: 0 8px 22px rgba(16, 61, 48, 0.09);
+    background: #E8F5F0;
+}
+
+.details-avail-summary-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 14px;
+}
+
+.details-cal-strip-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+    font-size: 0.80rem;
+    font-weight: 600;
+    color: #50635B;
+}
+
+.details-cal-strip-legend {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+}
+
+.details-cal-strip-legend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.details-cal-strip-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 7px;
+}
+
+.details-cal-day-pill {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 8px 4px;
+    border-radius: 10px;
+    border: 1.5px solid transparent;
+    font-family: inherit;
+    transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.details-cal-day-pill strong {
+    font-size: 0.76rem;
+    line-height: 1.15;
+}
+
+.details-cal-day-pill small {
+    font-size: 0.64rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.02em;
+}
+
+.details-cal-day-pill.is-available {
+    background: #DCFCE7;
+    border-color: #86EFAC;
+    color: #166534;
+    cursor: pointer;
+}
+
+.details-cal-day-pill.is-available:hover {
+    background: #087F5B;
+    border-color: #103D30;
+    color: #FFFFFF;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 10px rgba(8, 127, 91, 0.24);
+}
+
+.details-cal-day-pill.is-booked {
+    background: #FEE2E2;
+    border-color: #FCA5A5;
+    color: #991B1B;
+    cursor: not-allowed;
+}
+
+.details-cal-day-pill.is-booked strong {
+    text-decoration: line-through;
+}
+
+.details-cal-day-pill.is-disabled {
+    background: #F8FAFC;
+    border-color: #E2E8F0;
+    color: #94A3B8;
+    cursor: not-allowed;
+}
+
+@media (max-width: 768px) {
+    .details-hero-img-wrap {
+        height: 245px;
+    }
+
+    .details-avail-summary-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .details-cal-strip-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .details-pickup-map {
+        height: 220px;
+    }
+}
+
+@media (max-width: 480px) {
+    .details-cal-strip-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .details-hero-img.is-gallery-fade-next,
+    .details-hero-img.is-gallery-fade-prev {
+        animation: none !important;
+    }
+
+    .details-back-link-btn:hover,
+    .details-cal-day-pill.is-available:hover {
+        transform: none !important;
+    }
+}
+
+
 
