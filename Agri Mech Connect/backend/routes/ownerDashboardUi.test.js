@@ -769,7 +769,18 @@ test("Owner Dashboard UI palette, larger map, loading states, zero-to-actual sta
     const ownerJs = fs.readFileSync(path.join(frontendDir, "owner.js"), "utf8");
     const bookingJs = fs.readFileSync(path.join(frontendDir, "booking-requests.js"), "utf8");
 
-    // 1. Visual theme tokens, map controls & loading state attributes
+    // 1. Visual theme tokens, agricultural tractor+drone hero asset, map controls & loading state attributes
+    const styleCss = fs.readFileSync(path.join(frontendDir, "css/style.css"), "utf8");
+    assert.ok(fs.existsSync(path.join(frontendDir, "images/owner-hero-tractor-drone.jpg")), "Hero tractor+drone image asset must exist in frontend/images");
+    assert.match(html, /class="owner-hero-bg-img"/);
+    assert.match(html, /src="images\/owner-hero-tractor-drone\.jpg"/);
+    assert.match(html, /data-lucide="plus-circle"[\s\S]*Add New Machinery/);
+    assert.match(html, /data-lucide="calendar-check"[\s\S]*Booking Requests/);
+    assert.match(html, /data-lucide="message-circle"[\s\S]*Messages/);
+    assert.match(html, /OWNER PORTAL[\s\S]*25 km Sullia Zone[\s\S]*CONFIRMED LOCATION/);
+    assert.ok(css.includes("@keyframes ownerHeroBgZoom"), "owner-dashboard.css must include subtle background zoom keyframe");
+    assert.ok(css.includes(".owner-hero-overlay"), "owner-dashboard.css must include left-side dark emerald overlay");
+    assert.doesNotMatch(styleCss, /\.owner-dashboard-hero\s*\{[^}]*Golden/i, "style.css must not keep conflicting legacy hero background overrides");
     for (const hex of ["#103D30", "#087F5B", "#F2C14E", "#F6F8F5", "#FFFFFF", "#24352F"]) {
         assert.ok(css.toUpperCase().includes(hex), `owner-dashboard.css missing theme token ${hex}`);
     }

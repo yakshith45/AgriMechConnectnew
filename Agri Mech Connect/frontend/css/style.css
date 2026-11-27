@@ -9745,60 +9745,9 @@ header:not(.owner-header):not(.admin-topbar) .site-brand-tagline {
     color: #28563a;
 }
 
-.owner-dashboard-hero h1 #ownerWelcomeName {
-    color: #f1c95d;
-}
-
 .owner-dashboard-main {
     width: min(100% - 40px, 1380px);
     padding-top: clamp(28px, 4vw, 56px);
-}
-
-.owner-dashboard-hero {
-    position: relative;
-    isolation: isolate;
-    min-height: 300px;
-    padding: clamp(32px, 5vw, 66px);
-    border: 0;
-    border-radius: 28px;
-    background:
-        linear-gradient(90deg, rgba(4, 31, 17, 0.97) 0%, rgba(7, 58, 32, 0.86) 48%, rgba(7, 58, 32, 0.32) 100%),
-        url("../images/Golden%20Hour%20Tractor%20in%20Farmland.png") center 58% / cover;
-    box-shadow: 0 22px 48px rgba(9, 52, 28, 0.18);
-}
-
-.owner-dashboard-hero::after {
-    position: absolute;
-    z-index: -1;
-    right: 7%;
-    bottom: -2px;
-    width: 190px;
-    height: 4px;
-    border-radius: 4px;
-    background: #e6b943;
-    content: "";
-    opacity: 0.9;
-}
-
-.owner-dashboard-hero .dashboard-hero-tag {
-    padding: 7px 12px;
-    border: 1px solid rgba(255, 223, 133, 0.4);
-    border-radius: 999px;
-    color: #ffe49a;
-    font-size: 0.7rem;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-}
-
-.owner-dashboard-hero h1 {
-    max-width: 640px;
-    margin-top: 18px;
-    font-size: clamp(2.15rem, 4.5vw, 3.55rem);
-    letter-spacing: -0.045em;
-}
-
-.owner-dashboard-hero p {
-    font-size: 1.02rem;
 }
 
 .owner-add-hero-button,
@@ -9969,23 +9918,6 @@ header:not(.owner-header):not(.admin-topbar) .site-brand-tagline {
     .owner-dashboard-page .owner-header .nav-links>a.owner-add-nav-button,
     .owner-dashboard-page .owner-header .nav-links>a.btn-outline {
         justify-content: center;
-    }
-
-    .owner-dashboard-hero {
-        min-height: 360px;
-        padding: 28px 22px;
-        background:
-            linear-gradient(180deg, rgba(4, 31, 17, 0.84), rgba(4, 31, 17, 0.96)),
-            url("../images/Golden%20Hour%20Tractor%20in%20Farmland.png") center / cover;
-    }
-
-    .owner-dashboard-hero::after {
-        right: 22px;
-        width: 110px;
-    }
-
-    .owner-dashboard-hero h1 {
-        font-size: clamp(2rem, 10vw, 2.65rem);
     }
 
     .owner-add-hero-button {

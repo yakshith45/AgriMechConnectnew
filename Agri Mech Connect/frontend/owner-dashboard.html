@@ -70,32 +70,37 @@
 
     <main class="owner-dashboard-main dashboard" id="dashboardTop">
         <section class="owner-dashboard-hero">
+            <div class="owner-hero-media" aria-hidden="true">
+                <img src="images/owner-hero-tractor-drone.jpg" alt="" class="owner-hero-bg-img">
+                <div class="owner-hero-overlay"></div>
+            </div>
             <div class="owner-dashboard-hero-copy">
-                <span class="dashboard-hero-tag"><span class="owner-tag-spark" aria-hidden="true"></span><span data-i18n="ownerDashboard.tag">Your equipment, managed simply</span></span>
+                <span class="dashboard-hero-tag"><span class="owner-tag-spark" aria-hidden="true"></span><span data-i18n="ownerDashboard.tag">YOUR EQUIPMENT, MANAGED SIMPLY</span></span>
                 <h1 id="welcomeGreeting"><span data-i18n="ownerDashboard.welcome">Welcome,</span> <span
                         id="ownerWelcomeName">Machinery Owner</span></h1>
                 <p data-i18n="ownerDashboard.subheading">Keep your machinery up to date and respond to local farmers in
                     one place.</p>
                 <div class="owner-hero-actions">
                     <a href="add-machinery.html" class="owner-hero-primary-btn">
-                        <svg class="owner-hero-btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                            <circle cx="12" cy="12" r="9"></circle>
-                            <path d="M12 8v8M8 12h8"></path>
+                        <svg class="owner-hero-btn-icon" data-lucide="plus-circle" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <path d="M8 12h8"></path>
+                            <path d="M12 8v8"></path>
                         </svg>
                         <span data-i18n="ownerDashboard.addNewBtn">Add New Machinery</span>
                     </a>
                     <a href="booking-requests.html" class="owner-hero-secondary-btn">
-                        <svg class="owner-hero-btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <svg class="owner-hero-btn-icon" data-lucide="calendar-check" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                             <path d="M8 2v4"></path>
                             <path d="M16 2v4"></path>
-                            <rect x="3" y="4" width="18" height="17" rx="2"></rect>
+                            <rect width="18" height="18" x="3" y="4" rx="2"></rect>
                             <path d="M3 10h18"></path>
-                            <path d="m9 15 2 2 4-4"></path>
+                            <path d="m9 16 2 2 4-4"></path>
                         </svg>
                         <span data-i18n="nav.bookingRequests">Booking Requests</span>
                     </a>
                     <a href="messages.html" class="owner-hero-secondary-btn">
-                        <svg class="owner-hero-btn-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <svg class="owner-hero-btn-icon" data-lucide="message-circle" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
                             <path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"></path>
                         </svg>
                         <span data-i18n="nav.messages">Messages</span>
@@ -104,7 +109,7 @@
             </div>
             <aside class="owner-hero-status-card" aria-label="Owner service summary">
                 <div class="owner-hero-status-top">
-                    <span class="owner-live-pill"><span class="owner-live-dot" aria-hidden="true"></span>Owner Portal</span>
+                    <span class="owner-live-pill"><span class="owner-live-dot" aria-hidden="true"></span>OWNER PORTAL</span>
                     <span class="owner-zone-badge">25 km Sullia Zone</span>
                 </div>
                 <div class="owner-hero-loc-row">
@@ -113,7 +118,7 @@
                         <circle cx="12" cy="10" r="2.5"></circle>
                     </svg>
                     <div class="owner-hero-loc-copy">
-                        <small data-i18n="nav.confirmedLocation">Confirmed Location</small>
+                        <small data-i18n="nav.confirmedLocation">CONFIRMED LOCATION</small>
                         <strong id="ownerHeroLocation">Loading your confirmed location…</strong>
                     </div>
                 </div>

@@ -353,17 +353,52 @@ body.owner-dashboard-page .owner-dashboard-main {
     align-items: center;
     justify-content: space-between;
     gap: 28px;
-    padding: clamp(30px, 4.2vw, 46px) clamp(24px, 4vw, 48px);
-    border-radius: var(--od-radius-xl);
-    border: 1.5px solid rgba(242, 193, 78, 0.28);
-    background:
-        linear-gradient(128deg, rgba(11, 46, 36, 0.96) 0%, rgba(16, 61, 48, 0.92) 44%, rgba(8, 127, 91, 0.84) 82%, rgba(16, 61, 48, 0.94) 100%),
-        url('../images/Golden Hour Tractor in Farmland.png') center/cover no-repeat;
-    background-size: 190% 190%, cover;
-    box-shadow: 0 22px 52px rgba(16, 61, 48, 0.22), 0 0 36px rgba(8, 127, 91, 0.16);
+    min-height: 416px;
+    padding: clamp(32px, 4.2vw, 48px) clamp(26px, 4vw, 46px);
+    border-radius: 24px;
+    border: 1.5px solid rgba(242, 193, 78, 0.30);
+    background: #103D30;
+    box-shadow: 0 24px 54px rgba(16, 61, 48, 0.24), 0 0 34px rgba(8, 127, 91, 0.16);
     color: #FFFFFF;
     overflow: hidden;
-    animation: ownerCardReveal 0.45s cubic-bezier(0.16, 1, 0.3, 1), ownerHeroGradientShift 14s ease-in-out infinite alternate;
+    animation: ownerCardReveal 0.48s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.owner-hero-media {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.owner-hero-bg-img {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: cover;
+    object-position: 56% 42%;
+    transform-origin: 64% 46%;
+    animation: ownerHeroBgZoom 16s ease-in-out infinite alternate;
+    will-change: transform;
+}
+
+.owner-hero-overlay {
+    position: absolute;
+    inset: 0;
+    background:
+        linear-gradient(96deg, rgba(10, 40, 31, 0.94) 0%, rgba(16, 61, 48, 0.86) 33%, rgba(8, 127, 91, 0.44) 51%, rgba(16, 61, 48, 0.12) 69%, rgba(16, 61, 48, 0.04) 100%),
+        radial-gradient(circle at 12% 84%, rgba(8, 127, 91, 0.24), transparent 46%);
+    pointer-events: none;
+}
+
+@keyframes ownerHeroBgZoom {
+    0% {
+        transform: scale(1);
+    }
+    100% {
+        transform: scale(1.06);
+    }
 }
 
 @keyframes ownerHeroGradientShift {
@@ -373,42 +408,6 @@ body.owner-dashboard-page .owner-dashboard-main {
     100% {
         background-position: 100% 50%, center;
     }
-}
-
-/* Animated Emerald Light Sweep across Hero */
-.owner-dashboard-hero::before {
-    content: "";
-    position: absolute;
-    top: -30%;
-    bottom: -30%;
-    left: 0;
-    width: 48%;
-    background: linear-gradient(108deg,
-            rgba(8, 127, 91, 0) 0%,
-            rgba(52, 211, 153, 0.12) 30%,
-            rgba(52, 211, 153, 0.24) 50%,
-            rgba(242, 193, 78, 0.14) 70%,
-            rgba(8, 127, 91, 0) 100%);
-    filter: blur(36px);
-    transform: translate3d(-135%, 0, 0);
-    animation: ownerHeroBeamSweep 10.5s ease-in-out infinite;
-    pointer-events: none;
-    z-index: 0;
-}
-
-/* Soft Drifting Golden Glow Orb */
-.owner-dashboard-hero::after {
-    content: "";
-    position: absolute;
-    top: -40px;
-    right: -40px;
-    width: 340px;
-    height: 340px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(242, 193, 78, 0.24) 0%, rgba(52, 211, 153, 0.14) 45%, transparent 72%);
-    animation: ownerHeroOrbFloat 11s ease-in-out infinite alternate;
-    pointer-events: none;
-    z-index: 0;
 }
 
 @keyframes ownerHeroBeamSweep {
@@ -442,10 +441,31 @@ body.owner-dashboard-page .owner-dashboard-main {
     }
 }
 
+@keyframes ownerHeroFadeIn {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@keyframes ownerHeroSlideUp {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
 .owner-dashboard-hero-copy {
     position: relative;
-    z-index: 1;
-    max-width: 660px;
+    z-index: 2;
+    max-width: 580px;
+    animation: ownerHeroFadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .owner-dashboard-hero .dashboard-hero-tag {
@@ -455,13 +475,14 @@ body.owner-dashboard-page .owner-dashboard-main {
     padding: 6px 14px;
     margin-bottom: 14px;
     border-radius: 999px;
-    border: 1px solid rgba(242, 193, 78, 0.44);
-    background: rgba(242, 193, 78, 0.14);
-    color: #F7D47A;
-    font-size: 0.76rem;
+    border: 1px solid rgba(242, 193, 78, 0.45);
+    background: rgba(16, 61, 48, 0.72);
+    color: #F2C14E;
+    font-size: 0.75rem;
     font-weight: 800;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
+    animation: ownerHeroSlideUp 0.48s cubic-bezier(0.16, 1, 0.3, 1) 0.04s both;
 }
 
 .owner-tag-spark {
@@ -473,28 +494,32 @@ body.owner-dashboard-page .owner-dashboard-main {
 }
 
 .owner-dashboard-hero h1 {
-    margin: 0 0 10px;
+    margin: 0 0 12px;
     font-family: var(--font-heading, 'Outfit', 'Inter', sans-serif);
-    font-size: clamp(1.9rem, 3.6vw, 2.8rem);
+    font-size: clamp(1.95rem, 3.6vw, 2.85rem);
     font-weight: 800;
     line-height: 1.14;
     letter-spacing: -0.02em;
     color: #FFFFFF;
+    text-shadow: 0 3px 16px rgba(6, 24, 18, 0.45);
+    animation: ownerHeroSlideUp 0.52s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
 }
 
 .owner-dashboard-hero h1 #ownerWelcomeName {
-    background: linear-gradient(120deg, #F9DF96 0%, #F2C14E 55%, #E3AE36 100%);
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
+    color: #F2C14E;
+    -webkit-text-fill-color: #F2C14E;
+    background: none;
+    text-shadow: 0 2px 14px rgba(10, 32, 24, 0.42);
 }
 
 .owner-dashboard-hero p {
-    margin: 0 0 22px;
-    max-width: 560px;
-    color: rgba(236, 253, 245, 0.9);
+    margin: 0 0 24px;
+    max-width: 520px;
+    color: rgba(255, 255, 255, 0.92);
     font-size: clamp(0.95rem, 1.25vw, 1.05rem);
     line-height: 1.6;
+    text-shadow: 0 2px 10px rgba(6, 24, 18, 0.36);
+    animation: ownerHeroSlideUp 0.54s cubic-bezier(0.16, 1, 0.3, 1) 0.16s both;
 }
 
 .owner-hero-actions {
@@ -502,6 +527,7 @@ body.owner-dashboard-page .owner-dashboard-main {
     flex-wrap: wrap;
     align-items: center;
     gap: 12px;
+    animation: ownerHeroSlideUp 0.56s cubic-bezier(0.16, 1, 0.3, 1) 0.22s both;
 }
 
 .owner-hero-primary-btn {
@@ -512,14 +538,14 @@ body.owner-dashboard-page .owner-dashboard-main {
     gap: 8px;
     padding: 12px 24px;
     border-radius: 999px;
-    background: linear-gradient(135deg, #F8D77F 0%, #F2C14E 55%, #DFAB34 100%);
+    background: linear-gradient(135deg, #F7CE6B 0%, #F2C14E 60%, #E0AD37 100%);
     border: 1px solid rgba(255, 244, 204, 0.72);
     color: #103D30;
     font-weight: 800;
     font-size: 0.92rem;
     text-decoration: none;
-    box-shadow: var(--od-glow-gold), 0 0 20px rgba(242, 193, 78, 0.22);
-    transition: transform 0.22s ease, box-shadow 0.22s ease, filter 0.22s ease;
+    box-shadow: 0 10px 24px rgba(242, 193, 78, 0.34), 0 0 18px rgba(242, 193, 78, 0.20);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.22s ease, filter 0.22s ease;
 }
 
 .owner-hero-primary-btn::after {
@@ -533,8 +559,9 @@ body.owner-dashboard-page .owner-dashboard-main {
 
 .owner-hero-primary-btn:hover {
     transform: translateY(-2px);
-    box-shadow: 0 14px 30px rgba(242, 193, 78, 0.5), 0 0 24px rgba(242, 193, 78, 0.28);
+    box-shadow: 0 14px 32px rgba(242, 193, 78, 0.54), 0 0 28px rgba(242, 193, 78, 0.36);
     color: #08241C;
+    filter: brightness(1.03);
 }
 
 .owner-hero-primary-btn:hover::after {
@@ -547,23 +574,24 @@ body.owner-dashboard-page .owner-dashboard-main {
     gap: 8px;
     padding: 11px 19px;
     border-radius: 999px;
-    background: rgba(255, 255, 255, 0.12);
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(110, 231, 183, 0.36);
+    background: rgba(8, 127, 91, 0.66);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.32);
     color: #FFFFFF;
     font-weight: 700;
     font-size: 0.88rem;
     text-decoration: none;
-    transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+    box-shadow: 0 6px 18px rgba(10, 40, 31, 0.24);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s ease;
 }
 
 .owner-hero-secondary-btn:hover {
-    background: rgba(8, 127, 91, 0.46);
-    border-color: rgba(242, 193, 78, 0.68);
+    background: rgba(8, 127, 91, 0.90);
+    border-color: rgba(242, 193, 78, 0.72);
     color: #FFFFFF;
     transform: translateY(-2px);
-    box-shadow: 0 10px 24px rgba(8, 127, 91, 0.32);
+    box-shadow: 0 10px 26px rgba(8, 127, 91, 0.38);
 }
 
 .owner-hero-btn-icon {
@@ -574,24 +602,26 @@ body.owner-dashboard-page .owner-dashboard-main {
     stroke-width: 2.2;
     stroke-linecap: round;
     stroke-linejoin: round;
+    flex-shrink: 0;
 }
 
-/* Frosted Glass Status Card inside Hero */
+/* Translucent Glass Location Card on Right */
 .owner-hero-status-card {
     position: relative;
-    z-index: 1;
+    z-index: 2;
     flex: 0 0 auto;
-    min-width: 280px;
-    max-width: 350px;
+    min-width: 265px;
+    max-width: 315px;
     padding: 18px 20px;
     border-radius: 18px;
-    background: rgba(255, 255, 255, 0.12);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
-    border: 1px solid rgba(167, 243, 208, 0.3);
-    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.22);
+    background: rgba(16, 61, 48, 0.74);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid rgba(242, 193, 78, 0.36);
+    box-shadow: 0 16px 36px rgba(6, 28, 20, 0.32), 0 0 22px rgba(8, 127, 91, 0.2);
     display: grid;
-    gap: 10px;
+    gap: 11px;
+    animation: ownerHeroSlideUp 0.56s cubic-bezier(0.16, 1, 0.3, 1) 0.14s both;
 }
 
 .owner-hero-status-top {
@@ -607,9 +637,9 @@ body.owner-dashboard-page .owner-dashboard-main {
     gap: 7px;
     padding: 4px 10px;
     border-radius: 999px;
-    background: rgba(8, 127, 91, 0.36);
+    background: rgba(8, 127, 91, 0.45);
     border: 1px solid rgba(110, 231, 183, 0.48);
-    color: #A7F3D0;
+    color: #ECFDF5;
     font-size: 0.72rem;
     font-weight: 800;
     letter-spacing: 0.05em;
@@ -655,7 +685,7 @@ body.owner-dashboard-page .owner-dashboard-main {
     flex-shrink: 0;
     fill: none;
     stroke: #F2C14E;
-    stroke-width: 2;
+    stroke-width: 2.2;
     stroke-linecap: round;
     stroke-linejoin: round;
 }
@@ -674,7 +704,7 @@ body.owner-dashboard-page .owner-dashboard-main {
 }
 
 .owner-hero-loc-copy strong {
-    font-size: 0.9rem;
+    font-size: 0.92rem;
     font-weight: 700;
     color: #FFFFFF;
     line-height: 1.35;
@@ -1754,6 +1784,16 @@ body.owner-dashboard-page .renew-dialog-card .dialog-close:hover {
     .owner-dashboard-hero {
         flex-direction: column;
         align-items: stretch;
+        min-height: 0;
+        padding: 32px 26px;
+    }
+
+    .owner-hero-overlay {
+        background: linear-gradient(180deg, rgba(10, 40, 31, 0.90) 0%, rgba(16, 61, 48, 0.78) 54%, rgba(16, 61, 48, 0.56) 100%);
+    }
+
+    .owner-hero-bg-img {
+        object-position: 62% 40%;
     }
 
     .owner-hero-status-card {
@@ -1773,6 +1813,39 @@ body.owner-dashboard-page .renew-dialog-card .dialog-close:hover {
     body.owner-dashboard-page .owner-header {
         position: sticky;
         padding: 10px 16px;
+    }
+
+    .owner-dashboard-hero {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0;
+        padding: 0;
+        min-height: 0;
+        background: #103D30;
+    }
+
+    .owner-hero-media {
+        position: relative;
+        width: 100%;
+        height: 225px;
+    }
+
+    .owner-hero-bg-img {
+        object-position: 62% 38%;
+    }
+
+    .owner-hero-overlay {
+        background: linear-gradient(180deg, rgba(16, 61, 48, 0.08) 0%, rgba(16, 61, 48, 0.24) 60%, #103D30 100%);
+    }
+
+    .owner-dashboard-hero-copy {
+        padding: 18px 18px 16px;
+    }
+
+    .owner-hero-status-card {
+        margin: 0 18px 20px;
+        min-width: 0;
+        max-width: none;
     }
 
     body.owner-dashboard-page .owner-header .mobile-toggle {
@@ -1846,8 +1919,13 @@ body.owner-dashboard-page .renew-dialog-card .dialog-close:hover {
     body.owner-dashboard-page .owner-header::after,
     body.owner-dashboard-page .lang-selector-wrap.is-open .lang-dropdown-menu,
     .owner-dashboard-hero,
-    .owner-dashboard-hero::before,
-    .owner-dashboard-hero::after,
+    .owner-hero-bg-img,
+    .owner-dashboard-hero-copy,
+    .owner-dashboard-hero .dashboard-hero-tag,
+    .owner-dashboard-hero h1,
+    .owner-dashboard-hero p,
+    .owner-hero-actions,
+    .owner-hero-status-card,
     .owner-live-dot,
     body.owner-dashboard-page .owner-stat-value.is-stat-loading,
     body.owner-dashboard-page .owner-stat-value.is-stat-updated,
