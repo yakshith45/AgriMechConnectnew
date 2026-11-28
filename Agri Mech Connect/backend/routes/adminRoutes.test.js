@@ -21,14 +21,14 @@ databaseModule.filename = databaseModulePath;
 databaseModule.loaded = true;
 databaseModule.exports = {
     async query(sql, values = []) {
-        if (sql.includes("SELECT id, name, email, password, is_active, token_version FROM admin_accounts WHERE email")) {
+        if (sql.includes("SELECT id, name, email, password, role, is_active, token_version FROM admin_accounts WHERE email")) {
             if (adminLoginDatabaseError) throw adminLoginDatabaseError;
             const admin = Array.from(admins.values()).find(item => item.email === values[0]);
             return { rows: admin ? [{ ...admin }] : [] };
         }
-        if (sql.includes("SELECT id, name, email, is_active, token_version FROM admin_accounts WHERE id")) {
+        if (sql.includes("SELECT id, name, email, role, is_active, token_version FROM admin_accounts WHERE id")) {
             const admin = admins.get(Number(values[0]));
-            return { rows: admin ? [{ id: admin.id, name: admin.name, email: admin.email, is_active: admin.is_active, token_version: admin.token_version }] : [] };
+            return { rows: admin ? [{ id: admin.id, name: admin.name, email: admin.email, role: admin.role || "admin", is_active: admin.is_active, token_version: admin.token_version }] : [] };
         }
         if (sql.includes("SELECT role, allowed_roles, is_suspended FROM users")) {
             const user = users.get(Number(values[0]));
@@ -245,8 +245,10 @@ test("admin login is separate from user auth and rejects invalid credentials", a
     assert.equal(response.status, 200);
     const result = await response.json();
     adminToken = result.token;
-    assert.deepEqual(result.admin, { id: 7, name: "Test Admin", email: "admin@example.invalid" });
-    assert.equal(jwt.verify(adminToken, process.env.JWT_SECRET).kind, "admin");
+    assert.deepEqual(result.admin, { id: 7, name: "Test Admin", email: "admin@example.invalid", role: "admin" });
+    const decoded = jwt.verify(adminToken, process.env.JWT_SECRET);
+    assert.equal(decoded.kind, "admin");
+    assert.equal(decoded.role, "admin");
 
     const configuredSecret = process.env.JWT_SECRET;
     delete process.env.JWT_SECRET;
@@ -441,4 +443,69 @@ test("admin logout revokes the bearer token server-side", async () => {
         headers: { Authorization: `Bearer ${adminToken}` }
     });
     assert.equal(reused.status, 401);
+});
+
+test("farmer and owner tokens and non-admin roles are strictly blocked from admin APIs and login", async () => {
+    const ownerToken = jwt.sign(
+        { id: 88, role: "owner", locationConfirmed: true },
+        process.env.JWT_SECRET,
+        { expiresIn: "1h" }
+    );
+    const farmerTokenLocal = jwt.sign(
+        { id: 21, role: "farmer", locationConfirmed: true },
+        process.env.JWT_SECRET,
+        { expiresIn: "1h" }
+    );
+
+    for (const userJwt of [farmerTokenLocal, ownerToken]) {
+        for (const endpoint of ["/session", "/overview", "/users"]) {
+            const response = await fetch(`${baseUrl}${endpoint}`, {
+                headers: { Authorization: `Bearer ${userJwt}` }
+            });
+            assert.equal(response.status, 403);
+        }
+    }
+
+    const nonAdminPassword = await bcrypt.hash("non-admin-password-12", 4);
+    admins.set(99, {
+        id: 99,
+        name: "Misconfigured Row",
+        email: "not-admin@example.invalid",
+        password: nonAdminPassword,
+        role: "farmer",
+        is_active: true,
+        token_version: 0
+    });
+    const nonAdminLogin = await fetch(`${baseUrl}/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: "not-admin@example.invalid", password: "non-admin-password-12" })
+    });
+    assert.equal(nonAdminLogin.status, 403);
+
+    const forgedKindToken = jwt.sign(
+        { kind: "admin", role: "farmer", adminId: 7, tokenVersion: 0 },
+        process.env.JWT_SECRET,
+        { expiresIn: "1h" }
+    );
+    const forgedResp = await fetch(`${baseUrl}/session`, {
+        headers: { Authorization: `Bearer ${forgedKindToken}` }
+    });
+    assert.equal(forgedResp.status, 403);
+});
+
+test("public registration pages do not expose an Admin option and admin UI requires role=admin", () => {
+    const fs = require("node:fs");
+    const path = require("node:path");
+    const registerHtml = fs.readFileSync(path.join(__dirname, "../../frontend/register.html"), "utf8");
+    const authModalJsx = fs.readFileSync(path.join(__dirname, "../../smartfarm/src/components/AuthModal.jsx"), "utf8");
+    const adminLoginJs = fs.readFileSync(path.join(__dirname, "../../frontend/admin-login.js"), "utf8");
+    const adminDashboardJs = fs.readFileSync(path.join(__dirname, "../../frontend/admin-dashboard.js"), "utf8");
+    const serverJs = fs.readFileSync(path.join(__dirname, "../server.js"), "utf8");
+
+    assert.equal(/value=["']admin["']/i.test(registerHtml), false);
+    assert.equal(/setRole\(["']admin["']\)/i.test(authModalJsx), false);
+    assert.match(adminLoginJs, /result\.admin\.role !== "admin"/);
+    assert.match(adminDashboardJs, /session\.admin\.role !== "admin"/);
+    assert.match(serverJs, /"\/admin-login"/);
 });

@@ -1,4 +1,4 @@
-const readline = require("node:readline");
+const readline = require("node:readline/promises");
 const bcrypt = require("bcrypt");
 
 function readHidden(promptText) {
@@ -58,9 +58,16 @@ async function provisionAdmin(database, name, email, password) {
     }
     const passwordHash = await bcrypt.hash(password, 12);
     const result = await database.query(
-        `INSERT INTO admin_accounts (name, email, password)
-         VALUES ($1, $2, $3)
-         RETURNING id, name, email, is_active, created_at`,
+        `INSERT INTO admin_accounts (name, email, password, role, is_active)
+         VALUES ($1, $2, $3, 'admin', TRUE)
+         ON CONFLICT (email) DO UPDATE
+         SET name = EXCLUDED.name,
+             password = EXCLUDED.password,
+             role = 'admin',
+             is_active = TRUE,
+             password_changed_at = NOW(),
+             token_version = admin_accounts.token_version + 1
+         RETURNING id, name, email, role, is_active, created_at, password_changed_at, token_version`,
         [normalizedName, normalizedEmail, passwordHash]
     );
     return result.rows[0];
@@ -100,25 +107,56 @@ async function provisionAdminFromEnvironment(database, environment) {
     return provisionAdmin(database, name, normalizedEmail, password);
 }
 
+function parseCliOptions(argv) {
+    const options = {};
+    for (let index = 0; index < argv.length; index += 1) {
+        const arg = argv[index];
+        if (arg === "--password" || arg.startsWith("--password=")) {
+            throw new Error("Do not pass --password on the command line. Enter your password interactively at the hidden prompt.");
+        }
+        if (arg === "--email" && typeof argv[index + 1] === "string") {
+            options.email = argv[index + 1];
+            index += 1;
+        } else if (arg.startsWith("--email=")) {
+            options.email = arg.slice("--email=".length);
+        } else if (arg === "--name" && typeof argv[index + 1] === "string") {
+            options.name = argv[index + 1];
+            index += 1;
+        } else if (arg.startsWith("--name=")) {
+            options.name = arg.slice("--name=".length);
+        }
+    }
+    return options;
+}
+
 async function main() {
     const pool = require("./config/db");
-    const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
+    let prompt = null;
     try {
-        const name = await prompt.question("Admin name: ");
-        const email = await prompt.question("Admin email: ");
-        prompt.close();
+        const cliOptions = parseCliOptions(process.argv.slice(2));
+        let name = cliOptions.name;
+        let email = cliOptions.email;
+        if (!name || !email) {
+            prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
+            if (!name) name = await prompt.question("Admin name: ");
+            if (!email) email = await prompt.question("Admin email: ");
+            prompt.close();
+            if (typeof process.stdin.resume === "function") {
+                process.stdin.resume();
+            }
+        }
         const password = await readHidden("Admin password (hidden, minimum 12 characters): ");
         const confirmation = await readHidden("Confirm admin password: ");
         if (password !== confirmation) {
             throw new Error("The passwords do not match.");
         }
         const admin = await provisionAdmin(pool, name, email, password);
-        console.log(`Admin account provisioned: ${admin.email} (ID ${admin.id}).`);
+        console.log(`Admin account saved: ${admin.email} (ID ${admin.id}, role ${admin.role || "admin"}).`);
     } catch (error) {
         console.error("Admin provisioning failed:", error.message);
         process.exitCode = 1;
     } finally {
-        if (!prompt.closed) prompt.close();
+        if (prompt && !prompt.closed) prompt.close();
         await pool.end();
     }
 }
@@ -154,4 +192,10 @@ if (require.main === module) {
     main();
 }
 
-module.exports = { provisionAdmin, provisionAdminFromEnvironment, isLocalDatabaseHost, mainFromEnvironment };
+module.exports = {
+    provisionAdmin,
+    provisionAdminFromEnvironment,
+    isLocalDatabaseHost,
+    parseCliOptions,
+    mainFromEnvironment
+};

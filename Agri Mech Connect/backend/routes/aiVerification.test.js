@@ -215,8 +215,8 @@ mockedDatabaseModule.exports = {
             );
             return { rows };
         }
-        if (sql.includes("SELECT id, name, email, is_active, token_version FROM admin_accounts")) {
-            return { rows: [{ id: 1, name: "Root Admin", email: "admin@agrimach.local", is_active: true, token_version: 1 }] };
+        if (sql.includes("SELECT id, name, email, role, is_active, token_version FROM admin_accounts")) {
+            return { rows: [{ id: 1, name: "Root Admin", email: "admin@agrimach.local", role: "admin", is_active: true, token_version: 1 }] };
         }
         throw new Error(`Unexpected test query: ${sql}`);
     },

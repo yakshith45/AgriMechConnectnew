@@ -1128,7 +1128,7 @@
     async function start() {
         try {
             const session = await api("/admin/session");
-            if (!session?.admin) {
+            if (!session?.admin || session.admin.role !== "admin") {
                 clearAdminSession();
                 return;
             }

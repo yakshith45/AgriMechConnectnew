@@ -27,6 +27,9 @@
             if (typeof result?.token !== "string" || !result.admin || typeof result.admin.email !== "string") {
                 throw new Error("The server returned an incomplete administrator session.");
             }
+            if (result.admin.role !== "admin") {
+                throw new Error("An administrator account is required.");
+            }
             localStorage.setItem("adminToken", result.token);
             localStorage.setItem("adminUser", JSON.stringify(result.admin));
             window.location.assign("admin-dashboard.html");

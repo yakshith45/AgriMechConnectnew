@@ -100,3 +100,41 @@ test("environment provisioning hashes password and refuses to change an existing
     );
     assert.equal(inserted.length, 1);
 });
+
+test("admin provisioning creates or updates with role=admin, bcrypt hash, and token rotation", async () => {
+    const { provisionAdmin, parseCliOptions } = require("./provision-admin");
+    const calls = [];
+    const database = {
+        async query(sql, values) {
+            calls.push({ sql, values });
+            return {
+                rows: [{
+                    id: 5,
+                    name: values[0],
+                    email: values[1],
+                    role: "admin",
+                    is_active: true,
+                    token_version: 2
+                }]
+            };
+        }
+    };
+
+    const updated = await provisionAdmin(database, " Yakshith ", "YakshithSullia@GMAIL.com", "very-strong-passphrase-2026");
+    assert.equal(calls.length, 1);
+    assert.match(calls[0].sql, /ON CONFLICT \(email\) DO UPDATE/);
+    assert.match(calls[0].sql, /role = 'admin'/);
+    assert.match(calls[0].sql, /token_version = admin_accounts\.token_version \+ 1/);
+    assert.equal(updated.email, "yakshithsullia@gmail.com");
+    assert.equal(updated.role, "admin");
+    assert.equal(await bcrypt.compare("very-strong-passphrase-2026", calls[0].values[2]), true);
+
+    assert.deepEqual(
+        parseCliOptions(["--email", "yakshithsullia@gmail.com", "--name=Yakshith"]),
+        { email: "yakshithsullia@gmail.com", name: "Yakshith" }
+    );
+    assert.throws(
+        () => parseCliOptions(["--password", "leak"]),
+        /Do not pass --password/
+    );
+});

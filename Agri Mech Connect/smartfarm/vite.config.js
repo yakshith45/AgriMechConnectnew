@@ -22,6 +22,17 @@ const MIME_TYPES = {
 function serveClassicFrontendPlugin() {
   const middleware = (req, res, next) => {
     const rawUrl = req.url || "";
+    const [requestPath] = rawUrl.split("?");
+    if (requestPath === "/admin-login" || requestPath === "/admin-login/") {
+      res.writeHead(302, { Location: "/classic/admin-login.html" });
+      res.end();
+      return;
+    }
+    if (requestPath === "/admin-dashboard" || requestPath === "/admin-dashboard/") {
+      res.writeHead(302, { Location: "/classic/admin-dashboard.html" });
+      res.end();
+      return;
+    }
     if (!rawUrl.startsWith("/classic/")) return next();
 
     const cleanPath = decodeURIComponent(rawUrl.split("?")[0].slice("/classic/".length)) || "index.html";

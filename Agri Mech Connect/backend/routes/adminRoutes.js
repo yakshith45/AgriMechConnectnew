@@ -74,7 +74,12 @@ async function withTransaction(work) {
 }
 
 function safeAdmin(admin) {
-    return { id: admin.id, name: admin.name, email: admin.email };
+    return {
+        id: admin.id,
+        name: admin.name,
+        email: admin.email,
+        role: admin.role || "admin"
+    };
 }
 
 router.post("/login", async (req, res) => {
@@ -88,7 +93,7 @@ router.post("/login", async (req, res) => {
             return res.status(503).json({ message: "Admin authentication is not configured." });
         }
         const result = await pool.query(
-            "SELECT id, name, email, password, is_active, token_version FROM admin_accounts WHERE email = $1",
+            "SELECT id, name, email, password, role, is_active, token_version FROM admin_accounts WHERE email = $1",
             [email]
         );
         const admin = result.rows[0];
@@ -98,12 +103,16 @@ router.post("/login", async (req, res) => {
         if (!admin.is_active) {
             return res.status(403).json({ message: "This administrator account is inactive." });
         }
+        if (admin.role && admin.role !== "admin") {
+            return res.status(403).json({ message: "An administrator account is required." });
+        }
+        const adminRole = admin.role || "admin";
         const token = jwt.sign(
-            { kind: "admin", adminId: admin.id, tokenVersion: admin.token_version },
+            { kind: "admin", role: adminRole, adminId: admin.id, tokenVersion: admin.token_version },
             process.env.JWT_SECRET,
             { expiresIn: "8h" }
         );
-        res.json({ token, admin: safeAdmin(admin) });
+        res.json({ token, admin: safeAdmin({ ...admin, role: adminRole }) });
     } catch (error) {
         errorResponse(res, error, "Admin sign-in could not be completed.");
     }

@@ -57,11 +57,15 @@ CREATE TABLE IF NOT EXISTS public.admin_accounts (
     name TEXT NOT NULL,
     email TEXT NOT NULL UNIQUE,
     password TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT 'admin' CHECK (role = 'admin'),
     is_active BOOLEAN NOT NULL DEFAULT TRUE,
     token_version INTEGER NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     password_changed_at TIMESTAMPTZ
 );
+
+ALTER TABLE public.admin_accounts
+    ADD COLUMN IF NOT EXISTS role TEXT NOT NULL DEFAULT 'admin' CHECK (role = 'admin');
 
 -- 4. Owner Access Requests
 CREATE TABLE IF NOT EXISTS public.owner_access_requests (

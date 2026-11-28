@@ -13,22 +13,29 @@ function authenticateAdmin(req, res, next) {
     } catch {
         return res.status(401).json({ message: "Admin session is invalid or expired. Sign in again." });
     }
-    if (decoded.kind !== "admin" || !decoded.adminId || !Number.isInteger(decoded.tokenVersion)) {
+    if (
+        decoded.kind !== "admin" ||
+        (decoded.role !== undefined && decoded.role !== "admin") ||
+        !decoded.adminId ||
+        !Number.isInteger(decoded.tokenVersion)
+    ) {
         return res.status(403).json({ message: "An administrator account is required." });
     }
 
     pool.query(
-        "SELECT id, name, email, is_active, token_version FROM admin_accounts WHERE id = $1",
+        "SELECT id, name, email, role, is_active, token_version FROM admin_accounts WHERE id = $1",
         [decoded.adminId]
     ).then(result => {
         const admin = result.rows[0];
-        if (!admin || !admin.is_active) {
-            return res.status(403).json({ message: "This administrator account is inactive." });
+        if (!admin || !admin.is_active || admin.role !== "admin") {
+            return res.status(403).json({
+                message: admin && admin.is_active ? "An administrator account is required." : "This administrator account is inactive."
+            });
         }
         if (decoded.tokenVersion !== admin.token_version) {
             return res.status(401).json({ message: "Admin session was revoked. Sign in again." });
         }
-        req.admin = admin;
+        req.admin = { ...admin, role: admin.role };
         next();
     }).catch(error => {
         console.error("Admin authorization failed:", error.message);

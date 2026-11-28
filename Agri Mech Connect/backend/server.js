@@ -150,6 +150,12 @@ app.use("/api/contact", contactRoutes);
 const classicFrontendDir = path.join(__dirname, "../frontend");
 const smartFarmDistDir = path.join(__dirname, "../smartfarm/dist");
 if (fs.existsSync(classicFrontendDir)) {
+    app.get(["/admin-login", "/admin-login/", "/admin-login.html"], (req, res) => {
+        res.redirect("/classic/admin-login.html");
+    });
+    app.get(["/admin-dashboard", "/admin-dashboard/", "/admin-dashboard.html"], (req, res) => {
+        res.redirect("/classic/admin-dashboard.html");
+    });
     app.use("/classic", express.static(classicFrontendDir));
 }
 if (fs.existsSync(smartFarmDistDir)) {
