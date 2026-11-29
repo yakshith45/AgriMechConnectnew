@@ -13,7 +13,6 @@ const DESIGN_PAGES = [
     "contact.html",
     "terms-and-conditions.html",
     "privacy-policy.html",
-    "login.html",
     "register.html",
     "select-role-location.html",
     "farmer-dashboard.html",

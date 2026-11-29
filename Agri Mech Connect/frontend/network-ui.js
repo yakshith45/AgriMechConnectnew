@@ -213,6 +213,19 @@
                 cache: "no-store",
                 signal: controller.signal
             });
+            if (window.AgriMachApi) {
+                if (!response.ok && response.status !== 503) {
+                    return false;
+                }
+                const rawBody = await response.text().catch(() => "");
+                let payload = null;
+                try {
+                    payload = rawBody ? JSON.parse(rawBody) : null;
+                } catch {
+                    payload = null;
+                }
+                return Boolean(payload && (payload.server === "running" || payload.status === "ok" || payload.status === "degraded"));
+            }
             return response.ok || response.status < 500;
         } catch {
             return false;

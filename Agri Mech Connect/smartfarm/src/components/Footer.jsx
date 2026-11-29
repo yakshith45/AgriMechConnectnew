@@ -9,21 +9,14 @@ export default function Footer({ onNavigate, onOpenListModal, onOpenAuth }) {
         <div className="grid grid-cols-1 gap-8 md:grid-cols-12">
           {/* Column 1: Brand & Mission */}
           <div className="md:col-span-5">
-            <a
-              href="#home"
-              onClick={(e) => {
-                e.preventDefault();
-                onNavigate("home");
-              }}
-              className="inline-flex items-center gap-2.5"
-            >
+            <div className="inline-flex items-center gap-2.5 cursor-default select-none">
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#16A34A]/20 ring-1 ring-[#4ADE80]/40">
                 <Leaf className="h-5 w-5 fill-[#4ADE80] text-[#4ADE80]" />
               </span>
               <span className="font-display text-2xl font-extrabold tracking-tight text-white">
                 Smart<span className="text-[#4ADE80]">Farm</span>
               </span>
-            </a>
+            </div>
 
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-emerald-100/75">
               Connecting Dakshina Kannada farmers directly with verified local machinery owners.

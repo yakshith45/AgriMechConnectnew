@@ -8,9 +8,21 @@ process.env.JWT_SECRET = "date-flow-test-jwt-secret";
 
 const users = new Map();
 const machineryListings = new Map();
+const aiJobs = new Map();
 const bookings = new Map();
 let nextMachineryId = 1;
 let nextBookingId = 1;
+let nextAiJobId = 1;
+
+function offsetIsoDate(daysAhead) {
+    const d = new Date(Date.now() + daysAhead * 86400000);
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
+}
+const D_START_1 = offsetIsoDate(5);
+const D_MID = offsetIsoDate(7);
+const D_OUT = offsetIsoDate(8);
+const D_END_2 = offsetIsoDate(11);
+const D_AFTER = offsetIsoDate(12);
 
 const databaseModulePath = require.resolve("../config/db");
 const mockedDatabaseModule = new Module(databaseModulePath);
@@ -42,6 +54,80 @@ function handleQuery(sql, values = []) {
     if (s.includes("FROM machinery m") && s.includes("ORDER BY m.created_at DESC LIMIT 100")) {
         return { rows: [] };
     }
+        if (s.includes("FROM machinery m") && s.includes("LEFT JOIN ai_verification_jobs j")) {
+            const [id, ownerId] = values;
+            const m = machineryListings.get(Number(id));
+            if (!m || Number(m.owner_id) !== Number(ownerId)) return { rows: [] };
+            return { rows: [{ ...m }] };
+        }
+        if (s.includes("SELECT * FROM ai_verification_jobs")) {
+            const mId = Number(values[0]);
+            return { rows: Array.from(aiJobs.values()).filter(j => j.machinery_id === mId && ["queued", "processing"].includes(j.status)).slice(0, 1) };
+        }
+        if (s.includes("SELECT COALESCE(MAX(job_generation)")) {
+            return { rows: [{ max_gen: aiJobs.size }] };
+        }
+        if (s.includes("UPDATE ai_verification_jobs SET status = 'cancelled'")) {
+            const j = aiJobs.get(Number(values[0]));
+            if (j) j.status = "cancelled";
+            return { rows: [] };
+        }
+        if (s.includes("INSERT INTO ai_verification_jobs")) {
+            const [machineryId, ownerId, gen, payloadStr, maxAttempts] = values;
+            const job = {
+                id: nextAiJobId++,
+                machinery_id: Number(machineryId),
+                owner_id: Number(ownerId),
+                job_generation: Number(gen),
+                status: "queued",
+                payload: typeof payloadStr === "string" ? JSON.parse(payloadStr) : payloadStr,
+                attempts: 0,
+                max_attempts: Number(maxAttempts),
+                started_at: new Date().toISOString()
+            };
+            aiJobs.set(job.id, job);
+            return { rows: [{ ...job }] };
+        }
+        if (s.includes("UPDATE machinery SET verification_status = 'processing'")) {
+            const [machineryId, reason, jobId, startedAt] = values;
+            const m = machineryListings.get(Number(machineryId));
+            if (m) {
+                m.verification_status = "processing";
+                m.verification_reason = reason;
+                m.verification_job_id = jobId;
+                m.verification_started_at = startedAt;
+            }
+            return { rows: [] };
+        }
+        if (s.includes("WITH next_job AS")) {
+            const q = Array.from(aiJobs.values()).find(j => j.status === "queued");
+            if (!q) return { rows: [] };
+            q.status = "processing";
+            q.attempts += 1;
+            return { rows: [{ ...q }] };
+        }
+        if (s.includes("SELECT id, status, job_generation FROM ai_verification_jobs")) {
+            const j = aiJobs.get(Number(values[0]));
+            return { rows: j ? [{ id: j.id, status: j.status, job_generation: j.job_generation }] : [] };
+        }
+        if (s.includes("UPDATE ai_verification_jobs SET status = 'completed'")) {
+            const j = aiJobs.get(Number(values[0]));
+            if (j) j.status = "completed";
+            return { rows: [] };
+        }
+        if (s.includes("UPDATE machinery SET verification_status = $2")) {
+            const [machineryId, st, isApproved, effAvail, conf, reason, detCat] = values;
+            const m = machineryListings.get(Number(machineryId));
+            if (m) {
+                m.verification_status = st;
+                m.admin_active = isApproved;
+                m.availability = effAvail;
+                m.verification_confidence = conf;
+                m.verification_reason = reason;
+                m.ai_detected_category = detCat;
+            }
+            return { rows: [] };
+        }
         if (s.includes("INSERT INTO machinery_verifications") || s.includes("FROM machinery_verifications")) {
             return { rows: [] };
         }
@@ -49,7 +135,7 @@ function handleQuery(sql, values = []) {
             const [
                 ownerId, name, type, brand, model, description, price,
                 priceUnit, specifications, location, latitude, longitude,
-                imageUrl, availability, availabilityStartDate, availabilityEndDate,
+                imageUrl, submittedImages, availability, availabilityStartDate, availabilityEndDate,
                 availabilityStartTime, availabilityEndTime
             ] = values;
             const newId = nextMachineryId++;
@@ -68,8 +154,10 @@ function handleQuery(sql, values = []) {
                 latitude,
                 longitude,
                 image_url: imageUrl,
+                submitted_images: typeof submittedImages === "string" ? JSON.parse(submittedImages) : (submittedImages || []),
                 availability,
-                admin_active: true,
+                admin_active: false,
+                verification_status: "processing",
                 availability_start_date: availabilityStartDate,
                 availability_end_date: availabilityEndDate,
                 availability_start_time: availabilityStartTime,
@@ -217,6 +305,8 @@ function handleQuery(sql, values = []) {
         async recordVerificationAudit() { }
     };
     require.cache[aiVerifierModulePath] = mockedAiVerifierModule;
+    delete require.cache[require.resolve("../utils/aiVerificationQueue")];
+    const aiQueueMod = require("../utils/aiVerificationQueue");
 
     const machineryRoutes = require("./machineryRoutes");
     const machineryOwnerRoutes = require("./machineryOwnerRoutes");
@@ -232,6 +322,21 @@ function handleQuery(sql, values = []) {
     let baseUrl;
     let farmerToken;
     let ownerToken;
+
+    async function waitForFlowVerified(machineryId) {
+        const deadline = Date.now() + 2000;
+        while (Date.now() < deadline) {
+            const r = await fetch(`${baseUrl}/api/machinery-owner/${machineryId}/verification-status`, {
+                headers: { Authorization: `Bearer ${ownerToken}` }
+            });
+            if (r.ok) {
+                const body = await r.json();
+                if (body.verification_status !== "processing") return body;
+            }
+            await new Promise(resolve => setTimeout(resolve, 10));
+        }
+        throw new Error(`Timed out waiting for machinery #${machineryId}`);
+    }
 
     before(async () => {
         users.set(1, {
@@ -272,16 +377,18 @@ function handleQuery(sql, values = []) {
     });
 
     after(async () => {
+        aiQueueMod.stopVerificationWorker();
         if (server) await new Promise(resolve => server.close(resolve));
         delete require.cache[databaseModulePath];
         delete require.cache[aiVerifierModulePath];
+        delete require.cache[require.resolve("../utils/aiVerificationQueue")];
     });
 
     test("Availability Date Flow Suite", async t => {
         let machine1Id;
         let machine2Id;
 
-        await t.test("Case 1: Owner publishes listing 1 (31 Oct - 1 Nov 2026)", async () => {
+        await t.test("Case 1: Owner publishes listing 1 (day+5 to day+7)", async () => {
             const response = await fetch(`${baseUrl}/api/machinery-owner`, {
                 method: "POST",
                 headers: {
@@ -289,11 +396,11 @@ function handleQuery(sql, values = []) {
                     Authorization: `Bearer ${ownerToken}`
                 },
                 body: JSON.stringify({
-                    name: "John Deere 31Oct-1Nov",
+                    name: "John Deere Day5-Day7",
                     type: "Tractor",
                     brand: "John Deere",
                     model: "5050D",
-                    description: "Available end of Oct to start of Nov",
+                    description: "Available day+5 to day+7",
                     price: 1500,
                     price_unit: "day",
                     image_url: "data:image/png;base64,iVBORw0KGgo=",
@@ -301,20 +408,21 @@ function handleQuery(sql, values = []) {
                     latitude: 12.561,
                     longitude: 75.387,
                     availability: true,
-                    availability_start_date: "2026-11-10",
-                    availability_end_date: "2026-11-12",
+                    availability_start_date: D_START_1,
+                    availability_end_date: D_MID,
                     availability_start_time: "08:00",
                     availability_end_time: "18:00"
                 })
             });
-            assert.equal(response.status, 201);
+            assert.equal(response.status, 202);
             const data = await response.json();
             machine1Id = data.machinery.id;
-            assert.equal(data.machinery.availability_start_date, "2026-11-10");
-            assert.equal(data.machinery.availability_end_date, "2026-11-12");
+            await waitForFlowVerified(machine1Id);
+            assert.equal(data.machinery.availability_start_date, D_START_1);
+            assert.equal(data.machinery.availability_end_date, D_MID);
         });
 
-        await t.test("Case 2: Owner publishes listing 2 (1 Nov - 5 Nov 2026)", async () => {
+        await t.test("Case 2: Owner publishes listing 2 (day+7 to day+11)", async () => {
             const response = await fetch(`${baseUrl}/api/machinery-owner`, {
                 method: "POST",
                 headers: {
@@ -322,11 +430,11 @@ function handleQuery(sql, values = []) {
                     Authorization: `Bearer ${ownerToken}`
                 },
                 body: JSON.stringify({
-                    name: "Mahindra 1Nov-5Nov",
+                    name: "Mahindra Day7-Day11",
                     type: "Tractor",
                     brand: "Mahindra",
                     model: "Yuvo 575",
-                    description: "Available first week of November",
+                    description: "Available day+7 to day+11",
                     price: 1800,
                     price_unit: "day",
                     image_url: "data:image/png;base64,iVBORw0KGgo=",
@@ -334,74 +442,75 @@ function handleQuery(sql, values = []) {
                     latitude: 12.561,
                     longitude: 75.387,
                     availability: true,
-                    availability_start_date: "2026-11-12",
-                    availability_end_date: "2026-11-16",
+                    availability_start_date: D_MID,
+                    availability_end_date: D_END_2,
                     availability_start_time: "07:00",
                     availability_end_time: "19:00"
                 })
             });
-            assert.equal(response.status, 201);
+            assert.equal(response.status, 202);
             const data = await response.json();
             machine2Id = data.machinery.id;
-            assert.equal(data.machinery.availability_start_date, "2026-11-12");
-            assert.equal(data.machinery.availability_end_date, "2026-11-16");
+            await waitForFlowVerified(machine2Id);
+            assert.equal(data.machinery.availability_start_date, D_MID);
+            assert.equal(data.machinery.availability_end_date, D_END_2);
         });
 
-        await t.test("Case 3: Farmer searches on 31 October 2026 - Listing 1 returned, Listing 2 NOT returned", async () => {
-            const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=2026-11-10`, {
+        await t.test("Case 3: Farmer searches on day+5 - Listing 1 returned, Listing 2 NOT returned", async () => {
+            const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=${D_START_1}`, {
                 headers: { Authorization: `Bearer ${farmerToken}` }
             });
             assert.equal(response.status, 200);
             const results = await response.json();
             const ids = results.map(r => r.id);
-            assert.ok(ids.includes(machine1Id), "Listing 1 (31 Oct-1 Nov) MUST be available on 31 Oct");
-            assert.ok(!ids.includes(machine2Id), "Listing 2 (1-5 Nov) must NOT be available on 31 Oct");
+            assert.ok(ids.includes(machine1Id), "Listing 1 (D_START_1..D_MID) MUST be available on D_START_1");
+            assert.ok(!ids.includes(machine2Id), "Listing 2 (D_MID..D_END_2) must NOT be available on D_START_1");
         });
 
-        await t.test("Case 4: Farmer searches on 1 November 2026 - Both listings returned", async () => {
-            const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=2026-11-12`, {
+        await t.test("Case 4: Farmer searches on day+7 - Both listings returned", async () => {
+            const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=${D_MID}`, {
                 headers: { Authorization: `Bearer ${farmerToken}` }
             });
             assert.equal(response.status, 200);
             const results = await response.json();
             const ids = results.map(r => r.id);
-            assert.ok(ids.includes(machine1Id), "Listing 1 (31 Oct-1 Nov) MUST be available on 1 Nov");
-            assert.ok(ids.includes(machine2Id), "Listing 2 (1-5 Nov) MUST be available on 1 Nov");
+            assert.ok(ids.includes(machine1Id), "Listing 1 MUST be available on boundary day");
+            assert.ok(ids.includes(machine2Id), "Listing 2 MUST be available on boundary day");
         });
 
-        await t.test("Case 5: Farmer searches on 2 November 2026 - Listing 1 NOT returned, Listing 2 returned", async () => {
-            const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=2026-11-13`, {
+        await t.test("Case 5: Farmer searches on day+8 - Listing 1 NOT returned, Listing 2 returned", async () => {
+            const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=${D_OUT}`, {
                 headers: { Authorization: `Bearer ${farmerToken}` }
             });
             assert.equal(response.status, 200);
             const results = await response.json();
             const ids = results.map(r => r.id);
-            assert.ok(!ids.includes(machine1Id), "Listing 1 (31 Oct-1 Nov) MUST NOT be available on 2 Nov");
-            assert.ok(ids.includes(machine2Id), "Listing 2 (1-5 Nov) MUST be available on 2 Nov");
+            assert.ok(!ids.includes(machine1Id), "Listing 1 MUST NOT be available on day+8");
+            assert.ok(ids.includes(machine2Id), "Listing 2 MUST be available on day+8");
         });
 
-        await t.test("Case 6: Farmer searches on 5 November 2026 - Listing 2 returned", async () => {
-            const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=2026-11-16`, {
+        await t.test("Case 6: Farmer searches on day+11 - Listing 2 returned", async () => {
+            const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=${D_END_2}`, {
                 headers: { Authorization: `Bearer ${farmerToken}` }
             });
             assert.equal(response.status, 200);
             const results = await response.json();
             const ids = results.map(r => r.id);
-            assert.ok(ids.includes(machine2Id), "Listing 2 (1-5 Nov) MUST be available on 5 Nov (inclusive end date)");
+            assert.ok(ids.includes(machine2Id), "Listing 2 MUST be available on inclusive end date");
         });
 
-        await t.test("Case 7: Farmer searches on 6 November 2026 - Neither listing returned", async () => {
-            const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=2026-11-17`, {
+        await t.test("Case 7: Farmer searches on day+12 - Neither listing returned", async () => {
+            const response = await fetch(`${baseUrl}/api/machinery?radius=25&booking_date=${D_AFTER}`, {
                 headers: { Authorization: `Bearer ${farmerToken}` }
             });
             assert.equal(response.status, 200);
             const results = await response.json();
             const ids = results.map(r => r.id);
-            assert.ok(!ids.includes(machine1Id), "Listing 1 must not be available on 6 Nov");
-            assert.ok(!ids.includes(machine2Id), "Listing 2 must not be available on 6 Nov");
+            assert.ok(!ids.includes(machine1Id), "Listing 1 must not be available after end date");
+            assert.ok(!ids.includes(machine2Id), "Listing 2 must not be available after end date");
         });
 
-        await t.test("Case 8: Booking outside availability (2 Nov for Listing 1) is rejected", async () => {
+        await t.test("Case 8: Booking outside availability (day+8 for Listing 1) is rejected", async () => {
             const response = await fetch(`${baseUrl}/api/bookings`, {
                 method: "POST",
                 headers: {
@@ -410,7 +519,7 @@ function handleQuery(sql, values = []) {
                 },
                 body: JSON.stringify({
                     machinery_id: machine1Id,
-                    booking_date: "2026-11-13",
+                    booking_date: D_OUT,
                     start_time: "09:00",
                     end_time: "17:00"
                 })
@@ -420,7 +529,7 @@ function handleQuery(sql, values = []) {
             assert.ok(body.message.includes("outside the owner's listed availability"));
         });
 
-        await t.test("Case 9: Booking within availability (1 Nov for Listing 1) succeeds", async () => {
+        await t.test("Case 9: Booking within availability (day+7 for Listing 1) succeeds", async () => {
             const response = await fetch(`${baseUrl}/api/bookings`, {
                 method: "POST",
                 headers: {
@@ -429,7 +538,7 @@ function handleQuery(sql, values = []) {
                 },
                 body: JSON.stringify({
                     machinery_id: machine1Id,
-                    booking_date: "2026-11-12",
+                    booking_date: D_MID,
                     start_time: "09:00",
                     end_time: "17:00"
                 })
@@ -437,6 +546,6 @@ function handleQuery(sql, values = []) {
             assert.equal(response.status, 201);
             const body = await response.json();
             assert.equal(body.booking.status, "pending");
-            assert.equal(body.booking.booking_date, "2026-11-12");
+            assert.equal(body.booking.booking_date, D_MID);
         });
     });

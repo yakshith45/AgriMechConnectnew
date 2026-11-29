@@ -26,13 +26,13 @@
     <!-- Premium Navigation Bar -->
     <header class="marketplace-navbar">
         <div class="nav-brand-container">
-            <a href="index.html" class="logo-wrap site-brand site-brand--dark" aria-label="AgriMachConnect Home">
+            <div class="logo-wrap site-brand site-brand--dark">
                 <picture class="brand-picture">
                     <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
                     <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg">
                 </picture>
                 <span class="site-brand-tagline" data-i18n="brand.tagline">Rent | Farm | Grow Together.</span>
-            </a>
+            </div>
         </div>
         <button class="mobile-toggle" id="mobileToggle" aria-label="Toggle navigation" type="button">☰</button>
         <nav id="mainNav" class="marketplace-main-nav" aria-label="Main navigation">
@@ -145,10 +145,17 @@
         <section class="farmer-marketplace-filter-card" aria-label="Machinery search and filters">
             <div class="filter-step-header filter-topbar-header">
                 <div class="step-badge-title">
-                    <span class="step-num-badge" aria-hidden="true">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
-                            <circle cx="11" cy="11" r="7"></circle>
-                            <path d="m20 20-4-4"></path>
+                    <span class="step-num-badge step-icon-chip" aria-hidden="true">
+                        <svg width="19" height="19" data-lucide="sliders-horizontal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="21" x2="14" y1="4" y2="4"></line>
+                            <line x1="10" x2="3" y1="4" y2="4"></line>
+                            <line x1="21" x2="12" y1="12" y2="12"></line>
+                            <line x1="8" x2="3" y1="12" y2="12"></line>
+                            <line x1="21" x2="16" y1="20" y2="20"></line>
+                            <line x1="12" x2="3" y1="20" y2="20"></line>
+                            <line x1="14" x2="14" y1="2" y2="6"></line>
+                            <line x1="8" x2="8" y1="10" y2="14"></line>
+                            <line x1="16" x2="16" y1="18" y2="22"></line>
                         </svg>
                     </span>
                     <div>
@@ -158,11 +165,20 @@
                 </div>
                 <div class="filter-topbar-actions">
                     <button type="button" id="quickDistancePillBtn" class="filter-quick-summary-pill" aria-controls="machineryFilters" title="Adjust search radius (1–25 km)">
-                        <span>📍</span>
+                        <svg class="filter-pill-icon" width="18" height="18" data-lucide="map-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path>
+                            <circle cx="12" cy="10" r="3"></circle>
+                        </svg>
                         <span id="quickDistanceBadgeText">Within 25 km</span>
                     </button>
                     <button type="button" id="quickBudgetPillBtn" class="filter-quick-summary-pill" aria-controls="machineryFilters" title="Adjust rental price range">
-                        <span>₹</span>
+                        <svg class="filter-pill-icon" width="18" height="18" data-lucide="indian-rupee" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M6 3h12"></path>
+                            <path d="M6 8h12"></path>
+                            <path d="m6 13 8.5 8"></path>
+                            <path d="M6 13h3"></path>
+                            <path d="M9 13c6.667 0 6.667-10 0-10"></path>
+                        </svg>
                         <span id="quickBudgetBadgeText">Any Price</span>
                     </button>
                     <button type="button" id="resetFiltersBtn" class="show-all-seven-btn reset-filters-pill"
@@ -174,9 +190,9 @@
 
             <div class="filter-primary-search-row">
                 <div class="filter-search-field-wrap">
-                    <svg class="filter-field-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <circle cx="11" cy="11" r="7"></circle>
-                        <path d="m20 20-4-4"></path>
+                    <svg class="filter-field-icon" width="19" height="19" data-lucide="search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="11" cy="11" r="8"></circle>
+                        <path d="m21 21-4.3-4.3"></path>
                     </svg>
                     <input id="machinerySearchInput" type="search"
                         placeholder="Search name, brand, model or specifications (e.g. Mahindra, Rotavator, 55 HP)..."
@@ -185,22 +201,30 @@
                         hidden>×</button>
                 </div>
                 <div class="filter-search-field-wrap">
-                    <svg class="filter-field-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path>
-                        <circle cx="12" cy="10" r="2.5"></circle>
+                    <svg class="filter-field-icon" width="19" height="19" data-lucide="map-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path>
+                        <circle cx="12" cy="10" r="3"></circle>
                     </svg>
                     <input id="villageFilter" type="search" placeholder="Filter by pickup village or address"
                         data-i18n-placeholder="farmerDashboard.villagePlaceholder">
                 </div>
                 <button type="button" id="openFiltersBtn" class="btn btn-outline advanced-filters-toggle-btn"
                     aria-expanded="false" aria-controls="machineryFilters">
-                    <svg class="market-button-icon" viewBox="0 0 24 24" aria-hidden="true">
-                        <path d="M3 6h18M7 12h10M10 18h4"></path>
+                    <svg class="market-button-icon" width="19" height="19" data-lucide="sliders-horizontal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="21" x2="14" y1="4" y2="4"></line>
+                        <line x1="10" x2="3" y1="4" y2="4"></line>
+                        <line x1="21" x2="12" y1="12" y2="12"></line>
+                        <line x1="8" x2="3" y1="12" y2="12"></line>
+                        <line x1="21" x2="16" y1="20" y2="20"></line>
+                        <line x1="12" x2="3" y1="20" y2="20"></line>
+                        <line x1="14" x2="14" y1="2" y2="6"></line>
+                        <line x1="8" x2="8" y1="10" y2="14"></line>
+                        <line x1="16" x2="16" y1="18" y2="22"></line>
                     </svg>
                     <span data-i18n="farmerDashboard.filtersToggle">Filters</span>
                     <span id="activeFilterCount" class="filter-count-badge" hidden>0</span>
-                    <svg class="filter-chevron-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <polyline points="6 9 12 15 18 9"></polyline>
+                    <svg class="filter-chevron-icon" width="18" height="18" data-lucide="chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="m6 9 6 6 6-6"></path>
                     </svg>
                 </button>
             </div>
@@ -209,11 +233,19 @@
             <div class="filter-step-header category-step-header">
                 <div class="step-badge-title">
                     <span class="step-num-badge">1</span>
-                    <svg class="step-icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-                        <path
-                            d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z">
-                        </path>
-                    </svg>
+                    <span class="step-icon-badge" aria-hidden="true">
+                        <svg class="step-icon-svg" width="20" height="20" data-lucide="tractor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="m10 11 11 .9a1 1 0 0 1 .8 1.1l-.665 4.158a1 1 0 0 1-.988.842H20"></path>
+                            <path d="M16 18h-5"></path>
+                            <path d="M18 5a1 1 0 0 0-1 1v5.573"></path>
+                            <path d="M3 4h8.129a1 1 0 0 1 .99.863L13 11.246"></path>
+                            <path d="M4 11V4"></path>
+                            <path d="M7 15h.01"></path>
+                            <path d="M8 10.1V4"></path>
+                            <circle cx="18" cy="18" r="2"></circle>
+                            <circle cx="7" cy="15" r="5"></circle>
+                        </svg>
+                    </span>
                     <h3 class="step-title-text" data-i18n="farmerDashboard.step2">Choose a machinery category</h3>
                 </div>
                 <div class="category-reset-bar">
@@ -222,12 +254,11 @@
                         Show all categories
                     </button>
                     <button type="button" id="openCategoryModalBtn" class="show-all-seven-btn browse-category-modal-pill">
-                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
-                            aria-hidden="true">
-                            <rect x="3" y="3" width="7" height="7"></rect>
-                            <rect x="14" y="3" width="7" height="7"></rect>
-                            <rect x="14" y="14" width="7" height="7"></rect>
-                            <rect x="3" y="14" width="7" height="7"></rect>
+                        <svg class="filter-pill-icon" width="18" height="18" data-lucide="layout-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect width="7" height="7" x="3" y="3" rx="1"></rect>
+                            <rect width="7" height="7" x="14" y="3" rx="1"></rect>
+                            <rect width="7" height="7" x="14" y="14" rx="1"></rect>
+                            <rect width="7" height="7" x="3" y="14" rx="1"></rect>
                         </svg>
                         <span>Browse Categories</span>
                     </button>
@@ -237,16 +268,14 @@
                 <button type="button" class="market-category-card active" data-category="all" aria-pressed="true">
                     <img class="market-category-image" src="images/All Machinery_ Modern Farm Lineup.png"
                         alt="All agricultural machinery lineup" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                    <span class="market-category-placeholder" data-category="all" hidden><span
-                            aria-hidden="true">✨</span><small>All machinery</small></span>
+                    <span class="market-category-placeholder" data-category="all" hidden><svg width="20" height="20" data-lucide="layout-grid" viewBox="0 0 24 24" fill="none" stroke="#087F5B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></svg><small>All machinery</small></span>
                     <strong class="market-category-title" data-i18n="categories.all">All Machinery</strong>
                     <span class="category-check-badge" aria-hidden="true">✓</span>
                 </button>
                 <button type="button" class="market-category-card" data-category="tractor" aria-pressed="false">
                     <img class="market-category-image" src="images/Mahindra Tractor in Sunny Fields.png"
                         alt="Tractor in a field" onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                    <span class="market-category-placeholder" data-category="tractor" hidden><span
-                            aria-hidden="true">🚜</span><small>Tractor sample</small></span>
+                    <span class="market-category-placeholder" data-category="tractor" hidden><svg width="20" height="20" data-lucide="tractor" viewBox="0 0 24 24" fill="none" stroke="#087F5B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m10 11 11 .9a1 1 0 0 1 .8 1.1l-.665 4.158a1 1 0 0 1-.988.842H20"/><path d="M16 18h-5"/><path d="M18 5a1 1 0 0 0-1 1v5.573"/><path d="M3 4h8.129a1 1 0 0 1 .99.863L13 11.246"/><path d="M4 11V4"/><path d="M7 15h.01"/><path d="M8 10.1V4"/><circle cx="18" cy="18" r="2"/><circle cx="7" cy="15" r="5"/></svg><small>Tractor sample</small></span>
                     <strong class="market-category-title" data-i18n="categories.tractor">Tractor</strong>
                     <span class="category-check-badge" aria-hidden="true">✓</span>
                 </button>
@@ -255,8 +284,7 @@
                         src="images/8. Combine Harvester Working, Uses, and Importance-min (1)_0.jpg.jpeg"
                         alt="Combine harvester in a crop field"
                         onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                    <span class="market-category-placeholder" data-category="harvester" hidden><span
-                            aria-hidden="true">🌾</span><small>Harvester sample</small></span>
+                    <span class="market-category-placeholder" data-category="harvester" hidden><svg width="20" height="20" data-lucide="wheat" viewBox="0 0 24 24" fill="none" stroke="#087F5B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 22 16 8"/><path d="M3.47 12.53 5 11l1.53 1.53a3.5 3.5 0 0 1 0 4.94L5 19l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M7.47 8.53 9 7l1.53 1.53a3.5 3.5 0 0 1 0 4.94L9 15l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/><path d="M11.47 4.53 13 3l1.53 1.53a3.5 3.5 0 0 1 0 4.94L13 11l-1.53-1.53a3.5 3.5 0 0 1 0-4.94Z"/></svg><small>Harvester sample</small></span>
                     <strong class="market-category-title" data-i18n="categories.harvester">Harvester</strong>
                     <span class="category-check-badge" aria-hidden="true">✓</span>
                 </button>
@@ -264,8 +292,7 @@
                     <img class="market-category-image" src="images/Tractor-Mounted-Rotavator.jpg"
                         alt="Tractor-mounted rotary tiller cultivating field soil"
                         onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                    <span class="market-category-placeholder" data-category="rotavator" hidden><span
-                            aria-hidden="true">⚙️</span><small>Rotavator sample</small></span>
+                    <span class="market-category-placeholder" data-category="rotavator" hidden><svg width="20" height="20" data-lucide="cog" viewBox="0 0 24 24" fill="none" stroke="#087F5B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20a8 8 0 1 0 0-16 8 8 0 0 0 0 16Z"/><path d="M12 14a2 2 0 1 0 0-4 2 2 0 0 0 0 4Z"/><path d="M12 2v2"/><path d="M12 22v-2"/><path d="m17 20.66-1-1.73"/><path d="M11 10.27 7 3.34"/><path d="m20.66 17-1.73-1"/><path d="m3.34 7 1.73 1"/></svg><small>Rotavator sample</small></span>
                     <strong class="market-category-title" data-i18n="categories.rotavator">Tiller / Rotavator</strong>
                     <span class="category-check-badge" aria-hidden="true">✓</span>
                 </button>
@@ -273,8 +300,7 @@
                     <img class="market-category-image" src="images/Walk-Behind-Power-Tiller.jpg"
                         alt="Farmer operating a walk-behind power tiller in a field"
                         onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                    <span class="market-category-placeholder" data-category="power-tiller" hidden><span
-                            aria-hidden="true">⚙️</span><small>Power tiller sample</small></span>
+                    <span class="market-category-placeholder" data-category="power-tiller" hidden><svg width="20" height="20" data-lucide="wrench" viewBox="0 0 24 24" fill="none" stroke="#087F5B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76Z"/></svg><small>Power tiller sample</small></span>
                     <strong class="market-category-title" data-i18n="categories.powerTiller">Power Tiller</strong>
                     <span class="category-check-badge" aria-hidden="true">✓</span>
                 </button>
@@ -282,8 +308,7 @@
                     <img class="market-category-image" src="images/Areca Palm Orchard Sprayer in Mist.png"
                         alt="Sprayer working in an arecanut orchard"
                         onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                    <span class="market-category-placeholder" data-category="adike-sprayer" hidden><span
-                            aria-hidden="true">🌴</span><small>Adike sprayer sample</small></span>
+                    <span class="market-category-placeholder" data-category="adike-sprayer" hidden><svg width="20" height="20" data-lucide="droplets" viewBox="0 0 24 24" fill="none" stroke="#087F5B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/></svg><small>Adike sprayer sample</small></span>
                     <strong class="market-category-title" data-i18n="categories.adikeSprayer">Adike (Arecanut)
                         Sprayer</strong>
                     <span class="category-check-badge" aria-hidden="true">✓</span>
@@ -292,16 +317,14 @@
                     <img class="market-category-image" src="images/Agricultural Drone Spraying Green Crops.png"
                         alt="Agricultural drone spraying crops"
                         onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                    <span class="market-category-placeholder" data-category="drone" hidden><span
-                            aria-hidden="true">🛸</span><small>Drone sample</small></span>
+                    <span class="market-category-placeholder" data-category="drone" hidden><svg width="20" height="20" data-lucide="send" viewBox="0 0 24 24" fill="none" stroke="#087F5B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></svg><small>Drone sample</small></span>
                     <strong class="market-category-title" data-i18n="categories.drone">Agricultural Drone</strong>
                     <span class="category-check-badge" aria-hidden="true">✓</span>
                 </button>
                 <button type="button" class="market-category-card" data-category="trailer" aria-pressed="false">
                     <img class="market-category-image" src="images/trailer.jpg" alt="Farm trailer"
                         onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                    <span class="market-category-placeholder" data-category="trailer" hidden><span
-                            aria-hidden="true">🚛</span><small>Trailer sample</small></span>
+                    <span class="market-category-placeholder" data-category="trailer" hidden><svg width="20" height="20" data-lucide="truck" viewBox="0 0 24 24" fill="none" stroke="#087F5B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg><small>Trailer sample</small></span>
                     <strong class="market-category-title" data-i18n="categories.trailer">Trailer</strong>
                     <span class="category-check-badge" aria-hidden="true">✓</span>
                 </button>
@@ -309,8 +332,7 @@
                     <img class="market-category-image" src="images/All Machinery_ Modern Farm Lineup.png"
                         alt="Other agricultural machinery"
                         onerror="this.hidden=true;this.nextElementSibling.hidden=false;">
-                    <span class="market-category-placeholder" data-category="other" hidden><span
-                            aria-hidden="true">🛠️</span><small>Other machinery sample</small></span>
+                    <span class="market-category-placeholder" data-category="other" hidden><svg width="20" height="20" data-lucide="package" viewBox="0 0 24 24" fill="none" stroke="#087F5B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg><small>Other machinery sample</small></span>
                     <strong class="market-category-title" data-i18n="categories.other">Other Machinery</strong>
                     <span class="category-check-badge" aria-hidden="true">✓</span>
                 </button>
@@ -326,10 +348,12 @@
                     <div class="filter-step-header">
                         <div class="step-badge-title">
                             <span class="step-num-badge">2</span>
-                            <svg class="step-icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-                                <path d="M20 10c0 5-8 11-8 11S4 15 4 10a8 8 0 1 1 16 0Z"></path>
-                                <circle cx="12" cy="10" r="2.5"></circle>
-                            </svg>
+                            <span class="step-icon-badge" aria-hidden="true">
+                                <svg class="step-icon-svg" width="20" height="20" data-lucide="map-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path>
+                                    <circle cx="12" cy="10" r="3"></circle>
+                                </svg>
+                            </span>
                             <h3 class="step-title-text" data-i18n="farmerDashboard.step1">How far would you like to search?</h3>
                         </div>
                         <span class="step-hint-text" data-i18n="farmerDashboard.step1Help">Distance is measured from your saved location (1–25 km)</span>
@@ -352,10 +376,12 @@
                         <div class="distance-slider-control-panel" aria-label="Fine-tune search distance">
                             <div class="distance-slider-header-info">
                                 <span class="distance-control-label">
-                                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                                        <circle cx="12" cy="12" r="10"></circle>
-                                        <path d="m12 6 3 6-6 3 3-9"></path>
-                                    </svg>
+                                    <span class="filter-label-icon-box" aria-hidden="true">
+                                        <svg class="filter-field-icon" width="18" height="18" data-lucide="map-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path>
+                                            <circle cx="12" cy="10" r="3"></circle>
+                                        </svg>
+                                    </span>
                                     <span>Distance Radius (1–25 km)</span>
                                 </span>
                                 <span class="distance-readout-pill">Selected: <strong id="distanceCurrentDisplay">25</strong> km</span>
@@ -382,8 +408,14 @@
                 <div class="collapsible-filter-block price-refinement-card" aria-label="Rental price budget controls">
                     <div class="price-refinement-header">
                         <div class="price-header-left">
-                            <div class="price-icon-badge">
-                                <span class="currency-glyph">₹</span>
+                            <div class="price-icon-badge" aria-hidden="true">
+                                <svg class="filter-field-icon" width="20" height="20" data-lucide="indian-rupee" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M6 3h12"></path>
+                                    <path d="M6 8h12"></path>
+                                    <path d="m6 13 8.5 8"></path>
+                                    <path d="M6 13h3"></path>
+                                    <path d="M9 13c6.667 0 6.667-10 0-10"></path>
+                                </svg>
                             </div>
                             <div class="price-header-text">
                                 <strong class="price-refinement-title">Price Range Controls</strong>
@@ -399,9 +431,15 @@
                     <div class="price-numeric-range-grid">
                         <label class="filter-field-item">
                             <span class="filter-field-label">
-                                <svg class="filter-field-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="m7 15 5 5 5-5M7 9l5-5 5 5"></path>
-                                </svg>
+                                <span class="filter-label-icon-box" aria-hidden="true">
+                                    <svg class="filter-field-icon" width="18" height="18" data-lucide="indian-rupee" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M6 3h12"></path>
+                                        <path d="M6 8h12"></path>
+                                        <path d="m6 13 8.5 8"></path>
+                                        <path d="M6 13h3"></path>
+                                        <path d="M9 13c6.667 0 6.667-10 0-10"></path>
+                                    </svg>
+                                </span>
                                 <span data-i18n="farmerDashboard.minPrice">Minimum price (₹)</span>
                             </span>
                             <input id="minPrice" type="number" min="0" step="50" placeholder="Min ₹ (Any)"
@@ -410,9 +448,15 @@
                         <div class="price-range-dash" aria-hidden="true">to</div>
                         <label class="filter-field-item">
                             <span class="filter-field-label">
-                                <svg class="filter-field-icon" viewBox="0 0 24 24" aria-hidden="true">
-                                    <path d="m7 15 5 5 5-5M7 9l5-5 5 5"></path>
-                                </svg>
+                                <span class="filter-label-icon-box" aria-hidden="true">
+                                    <svg class="filter-field-icon" width="18" height="18" data-lucide="indian-rupee" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M6 3h12"></path>
+                                        <path d="M6 8h12"></path>
+                                        <path d="m6 13 8.5 8"></path>
+                                        <path d="M6 13h3"></path>
+                                        <path d="M9 13c6.667 0 6.667-10 0-10"></path>
+                                    </svg>
+                                </span>
                                 <span data-i18n="farmerDashboard.maxPrice">Maximum price (₹)</span>
                             </span>
                             <input id="maxPrice" type="number" min="0" step="50" placeholder="Max ₹ (Any)"
@@ -448,22 +492,30 @@
                     <div class="filter-step-header">
                         <div class="step-badge-title">
                             <span class="step-num-badge">3</span>
-                            <svg class="step-icon-svg" viewBox="0 0 24 24" aria-hidden="true">
-                                <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                                <line x1="16" y1="2" x2="16" y2="6"></line>
-                                <line x1="8" y1="2" x2="8" y2="6"></line>
-                                <line x1="3" y1="10" x2="21" y2="10"></line>
-                            </svg>
+                            <span class="step-icon-badge" aria-hidden="true">
+                                <svg class="step-icon-svg" width="20" height="20" data-lucide="calendar-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M8 2v4"></path>
+                                    <path d="M16 2v4"></path>
+                                    <rect width="18" height="18" x="3" y="4" rx="2"></rect>
+                                    <path d="M3 10h18"></path>
+                                    <path d="m9 16 2 2 4-4"></path>
+                                </svg>
+                            </span>
                             <h3 class="step-title-text">Availability, Date &amp; Equipment Specifications</h3>
                         </div>
                     </div>
                     <div class="advanced-filters-grid">
                         <label class="filter-field-item">
                             <span class="filter-field-label">
-                                <svg class="filter-field-icon" viewBox="0 0 24 24">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <polyline points="12 6 12 12 16 14"></polyline>
-                                </svg>
+                                <span class="filter-label-icon-box" aria-hidden="true">
+                                    <svg class="filter-field-icon" width="18" height="18" data-lucide="calendar-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M8 2v4"></path>
+                                        <path d="M16 2v4"></path>
+                                        <rect width="18" height="18" x="3" y="4" rx="2"></rect>
+                                        <path d="M3 10h18"></path>
+                                        <path d="m9 16 2 2 4-4"></path>
+                                    </svg>
+                                </span>
                                 <span data-i18n="farmerDashboard.availability">Availability</span>
                             </span>
                             <select id="availabilityFilter">
@@ -475,9 +527,12 @@
                         </label>
                         <label id="tractorHorsepowerFilter" class="filter-field-item">
                             <span class="filter-field-label">
-                                <svg class="filter-field-icon" viewBox="0 0 24 24">
-                                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
-                                </svg>
+                                <span class="filter-label-icon-box" aria-hidden="true">
+                                    <svg class="filter-field-icon" width="18" height="18" data-lucide="gauge" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="m12 14 4-4"></path>
+                                        <path d="M3.34 19a10 10 0 1 1 17.32 0"></path>
+                                    </svg>
+                                </span>
                                 <span data-i18n="farmerDashboard.tractorPower">Tractor power</span>
                             </span>
                             <select id="tractorHorsepowerRange">
@@ -490,10 +545,15 @@
                         </label>
                         <label id="sprayerTankCapacityFilter" class="filter-field-item">
                             <span class="filter-field-label">
-                                <svg class="filter-field-icon" viewBox="0 0 24 24">
-                                    <path d="M7 3h10M7 21h10M9 3c0 4 6 5 6 9s-6 5-6 9"></path>
-                                </svg>
-                                <span data-i18n="farmerDashboard.sprayerCapacity">Adike sprayer tank capacity</span>
+                                <span class="filter-label-icon-box" aria-hidden="true">
+                                    <svg class="filter-field-icon" width="18" height="18" data-lucide="package" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="m7.5 4.27 9 5.15"></path>
+                                        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"></path>
+                                        <path d="m3.3 7 8.7 5 8.7-5"></path>
+                                        <path d="M12 22V12"></path>
+                                    </svg>
+                                </span>
+                                <span data-i18n="farmerDashboard.sprayerCapacity">Additional equipment capacity</span>
                             </span>
                             <select id="sprayerTankCapacity">
                                 <option value="" data-i18n="farmerDashboard.anyCapacity">Any capacity</option>
@@ -502,32 +562,46 @@
                         </label>
                         <label class="filter-field-item">
                             <span class="filter-field-label">
-                                <svg class="filter-field-icon" viewBox="0 0 24 24">
-                                    <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
-                                    <line x1="16" y1="2" x2="16" y2="6"></line>
-                                    <line x1="8" y1="2" x2="8" y2="6"></line>
-                                    <line x1="3" y1="10" x2="21" y2="10"></line>
-                                </svg>
+                                <span class="filter-label-icon-box" aria-hidden="true">
+                                    <svg class="filter-field-icon" width="18" height="18" data-lucide="calendar-days" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M8 2v4"></path>
+                                        <path d="M16 2v4"></path>
+                                        <rect width="18" height="18" x="3" y="4" rx="2"></rect>
+                                        <path d="M3 10h18"></path>
+                                        <path d="M8 14h.01"></path>
+                                        <path d="M12 14h.01"></path>
+                                        <path d="M16 14h.01"></path>
+                                        <path d="M8 18h.01"></path>
+                                        <path d="M12 18h.01"></path>
+                                        <path d="M16 18h.01"></path>
+                                    </svg>
+                                </span>
                                 <span data-i18n="farmerDashboard.bookingDate">Booking date</span>
                             </span>
                             <input id="availabilityDate" type="date">
                         </label>
                         <label class="filter-field-item">
                             <span class="filter-field-label">
-                                <svg class="filter-field-icon" viewBox="0 0 24 24">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <polyline points="12 6 12 12 16 14"></polyline>
-                                </svg>
+                                <span class="filter-label-icon-box" aria-hidden="true">
+                                    <svg class="filter-field-icon" width="18" height="18" data-lucide="clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <circle cx="12" cy="12" r="10"></circle>
+                                        <polyline points="12 6 12 12 16 14"></polyline>
+                                    </svg>
+                                </span>
                                 <span data-i18n="farmerDashboard.startTime">Start time</span>
                             </span>
                             <input id="availabilityStart" type="time">
                         </label>
                         <label class="filter-field-item filter-field-end-time">
                             <span class="filter-field-label">
-                                <svg class="filter-field-icon" viewBox="0 0 24 24">
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <polyline points="12 6 12 12 16 14"></polyline>
-                                </svg>
+                                <span class="filter-label-icon-box" aria-hidden="true">
+                                    <svg class="filter-field-icon" width="18" height="18" data-lucide="clock-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M12 6v6l4 1.5"></path>
+                                        <path d="M22 12a10 10 0 1 0-11.02 9.95"></path>
+                                        <path d="m17 15 4 3-4 3"></path>
+                                        <path d="M13 18h8"></path>
+                                    </svg>
+                                </span>
                                 <span data-i18n="farmerDashboard.endTime">End time</span>
                             </span>
                             <input id="availabilityEnd" type="time">
@@ -537,7 +611,7 @@
 
                 <div class="advanced-filters-actions">
                     <button type="button" id="applyFiltersBtn" class="btn btn-accent"
-                        data-i18n="farmerDashboard.applyLiveFilters">Apply live filters</button>
+                        data-i18n="farmerDashboard.applyLiveFilters">Apply Fine Filters</button>
                     <button type="button" id="saveFilterPreferencesBtn" class="btn btn-outline">Save
                         Preferences</button>
                     <button type="button" id="closeFiltersBtn" class="btn btn-outline"

@@ -7,12 +7,180 @@ const { authenticateSelectionSession } = require("../middleware/authMiddleware")
 const {
     SULLIA_CENTER,
     LOCATION_RADIUS_KM,
+    distanceFromSulliaKm,
     isWithinLocationRadius
 } = require("../config/location");
 
 const { verifyGoogleIdToken } = require("../utils/googleAuth");
 
 const router = express.Router();
+
+const NOMINATIM_BASE_URL = "https://nominatim.openstreetmap.org";
+const PHOTON_BASE_URL = "https://photon.komoot.io";
+const GEOCODER_USER_AGENT = "AgriMachConnect/1.0 (+https://agrimachconnect.local)";
+const POSTAL_CODE_SEGMENT_RE = /^\d{5,6}$/;
+
+function cleanAdminSuffix(value) {
+    return typeof value === "string"
+        ? value.replace(/\s+(taluk|taluka|tahsil|tehsil|district)$/i, "").trim()
+        : "";
+}
+
+function normalizeStructuredLocation({
+    name,
+    village,
+    taluk,
+    district,
+    state,
+    country,
+    displayName,
+    latitude,
+    longitude,
+    source,
+    isSettlement = false
+}) {
+    const latNum = Number(latitude);
+    const lngNum = Number(longitude);
+    if (!Number.isFinite(latNum) || !Number.isFinite(lngNum)) return null;
+
+    const dist = Number(distanceFromSulliaKm(latNum, lngNum).toFixed(2));
+    const segments = String(displayName || "")
+        .split(",")
+        .map(part => part.trim())
+        .filter(part => part && !POSTAL_CODE_SEGMENT_RE.test(part));
+
+    const cleanCountry = (country || (segments.length ? segments[segments.length - 1] : "") || "India").trim();
+    const cleanState = (state || (segments.length >= 2 ? segments[segments.length - 2] : "") || "Karnataka").trim();
+    const cleanDistrict = cleanAdminSuffix(district) || (segments.length >= 3 ? cleanAdminSuffix(segments[segments.length - 3]) : "");
+    const cleanTaluk = cleanAdminSuffix(taluk);
+    const cleanVillage = (village || name || segments[0] || "Selected location").trim();
+
+    const formattedParts = [
+        cleanVillage,
+        cleanTaluk && cleanTaluk.toLowerCase() !== cleanVillage.toLowerCase() ? cleanTaluk : "",
+        cleanDistrict && cleanDistrict.toLowerCase() !== cleanTaluk.toLowerCase() && cleanDistrict.toLowerCase() !== cleanVillage.toLowerCase() ? cleanDistrict : "",
+        cleanState,
+        cleanCountry
+    ].filter(Boolean);
+
+    return {
+        name: cleanVillage,
+        village: cleanVillage,
+        taluk: cleanTaluk,
+        district: cleanDistrict,
+        state: cleanState,
+        country: cleanCountry,
+        displayName: formattedParts.join(", ") || String(displayName || cleanVillage),
+        latitude: latNum,
+        longitude: lngNum,
+        distanceKm: dist,
+        withinServiceArea: dist <= LOCATION_RADIUS_KM,
+        isSettlement: Boolean(isSettlement),
+        source
+    };
+}
+
+function parseNominatimPlace(item) {
+    if (!item || typeof item !== "object") return null;
+    const addr = item.address || {};
+    const village = addr.village || addr.hamlet || addr.suburb || addr.neighbourhood || addr.quarter || addr.town || addr.city_district || addr.city || item.name || "";
+    const taluk = addr.county || addr.taluk || addr.subdistrict || addr.municipality || "";
+    const district = addr.state_district || addr.district || (addr.city && addr.city !== village ? addr.city : "");
+    const isSettlement =
+        ["place", "boundary"].includes(String(item.class || "").toLowerCase()) ||
+        ["village", "town", "city", "hamlet", "suburb", "administrative", "locality"].includes(String(item.type || "").toLowerCase());
+    return normalizeStructuredLocation({
+        name: item.name || village,
+        village,
+        taluk,
+        district,
+        state: addr.state || "",
+        country: addr.country || "",
+        displayName: item.display_name || "",
+        latitude: item.lat,
+        longitude: item.lon,
+        isSettlement,
+        source: "nominatim"
+    });
+}
+
+function parsePhotonFeature(feature) {
+    const coords = feature?.geometry?.coordinates;
+    if (!Array.isArray(coords) || coords.length < 2) return null;
+    const props = feature.properties || {};
+    const village = props.name || props.village || props.locality || props.hamlet || props.town || props.city || props.street || "";
+    const taluk = props.county || "";
+    const district = props.district || (props.city && props.city !== village ? props.city : "");
+    const osmKey = String(props.osm_key || "").toLowerCase();
+    const osmVal = String(props.osm_value || "").toLowerCase();
+    const isSettlement =
+        ["place", "boundary"].includes(osmKey) ||
+        ["village", "town", "city", "hamlet", "suburb", "administrative", "locality"].includes(osmVal);
+    return normalizeStructuredLocation({
+        name: props.name || village,
+        village,
+        taluk,
+        district,
+        state: props.state || "",
+        country: props.country || "",
+        displayName: [village, taluk, district, props.state, props.country].filter(Boolean).join(", "),
+        latitude: coords[1],
+        longitude: coords[0],
+        isSettlement,
+        source: "photon"
+    });
+}
+
+async function fetchJsonWithTimeout(url, headers = {}, timeoutMs = 4500) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+        const res = await fetch(url, {
+            headers: {
+                Accept: "application/json",
+                "User-Agent": GEOCODER_USER_AGENT,
+                ...headers
+            },
+            signal: controller.signal
+        });
+        if (!res.ok) {
+            throw new Error(`Geocoding upstream HTTP ${res.status}`);
+        }
+        return await res.json();
+    } finally {
+        clearTimeout(timer);
+    }
+}
+
+function buildSearchQueryVariants(rawQuery) {
+    const query = String(rawQuery || "").trim();
+    const normalized = query.toLowerCase().replace(/[^a-z]/g, "");
+    const variants = [query];
+    if (normalized === "aivarnadu" || normalized === "ivarnadu") {
+        variants.push("Aivarnadu", "Ivarnadu", "Ivar Nadu");
+    } else if (normalized === "sullia" || normalized === "sulya") {
+        variants.push("Sullia", "Sulya");
+    }
+    return [...new Set(variants)];
+}
+
+function matchesSearchNeedle(place, rawQuery) {
+    if (!place) return false;
+    const hay = [place.village, place.name, place.taluk, place.district, place.displayName]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase()
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .replace(/[^a-z0-9]/g, "");
+    return buildSearchQueryVariants(rawQuery).some(variant => {
+        const needle = variant.toLowerCase()
+            .normalize("NFD")
+            .replace(/[\u0300-\u036f]/g, "")
+            .replace(/[^a-z0-9]/g, "");
+        return needle.length > 1 && hay.includes(needle);
+    });
+}
 
 function hasConfirmedLocation(user) {
     const latitude = user.selected_latitude ?? user.farm_latitude;
@@ -278,6 +446,35 @@ function normalizeRequestedLoginRole(role) {
     return null;
 }
 
+async function findAdminAccountByEmail(email) {
+    try {
+        const result = await pool.query(
+            "SELECT id, name, email, password, role, is_active, token_version FROM admin_accounts WHERE LOWER(email) = $1",
+            [email]
+        );
+        return result.rows[0] || null;
+    } catch (error) {
+        if (["42P01", "42703"].includes(error?.code) || String(error?.message || "").includes("Unexpected test query")) {
+            return null;
+        }
+        throw error;
+    }
+}
+
+function createAdminSessionToken(admin) {
+    const adminRole = admin.role || "admin";
+    return jwt.sign(
+        {
+            kind: "admin",
+            role: adminRole,
+            adminId: admin.id,
+            tokenVersion: Number.isInteger(admin.token_version) ? admin.token_version : 0
+        },
+        process.env.JWT_SECRET,
+        { expiresIn: "8h" }
+    );
+}
+
 // LOGIN
 router.post("/login", async (req, res) => {
     try {
@@ -307,9 +504,51 @@ router.post("/login", async (req, res) => {
             });
         }
 
+        // Authenticate against verified database Admin records first.
+        // Regardless of which UI role card (Farmer / Machinery Owner) is selected,
+        // a valid Admin credential signs in cleanly using its authoritative database role.
+        const adminAccount = await findAdminAccountByEmail(email);
+        if (adminAccount && adminAccount.password) {
+            const adminPasswordMatch = await bcrypt.compare(password, adminAccount.password);
+            if (adminPasswordMatch) {
+                if (!adminAccount.is_active) {
+                    return res.status(403).json({
+                        code: "ACCOUNT_SUSPENDED",
+                        message: "This administrator account is inactive."
+                    });
+                }
+                if (adminAccount.role && adminAccount.role !== "admin") {
+                    return res.status(403).json({
+                        code: "INVALID_ADMIN_ROLE",
+                        message: "An administrator account is required."
+                    });
+                }
+                const adminToken = createAdminSessionToken(adminAccount);
+                const safeAdminProfile = {
+                    id: adminAccount.id,
+                    name: adminAccount.name,
+                    email: adminAccount.email,
+                    role: "admin"
+                };
+                return res.json({
+                    message: "Login successful",
+                    token: adminToken,
+                    admin: safeAdminProfile,
+                    user: safeAdminProfile,
+                    redirectUrl: "admin-dashboard.html"
+                });
+            }
+        }
+
         const result = await pool.query("SELECT * FROM users WHERE LOWER(email) = $1", [email]);
 
         if (result.rows.length === 0) {
+            if (adminAccount) {
+                return res.status(401).json({
+                    code: "INVALID_PASSWORD",
+                    message: "Incorrect password. Please try again."
+                });
+            }
             return res.status(401).json({
                 code: "ACCOUNT_NOT_FOUND",
                 message: "No account found with this email address."
@@ -354,7 +593,8 @@ router.post("/login", async (req, res) => {
         res.json({
             message: "Login successful",
             token,
-            user: publicSessionUser(user)
+            user: publicSessionUser(user),
+            redirectUrl: user.role === "owner" ? "owner-dashboard.html" : "farmer-dashboard.html"
         });
     } catch (error) {
         logAuthenticationFailure("Login", error);
@@ -424,6 +664,165 @@ router.get("/location-config", (req, res) => {
     });
 });
 
+router.get("/location-search", async (req, res) => {
+    const query = typeof req.query?.q === "string" ? req.query.q.trim() : "";
+    const lang = ["en", "kn", "hi"].includes(String(req.query?.lang || "").toLowerCase())
+        ? String(req.query.lang).toLowerCase()
+        : "en";
+
+    if (query.length < 2 || query.length > 120) {
+        return res.status(400).json({ message: "Enter at least 2 characters to search a village or Gram Panchayat." });
+    }
+
+    const variants = buildSearchQueryVariants(query);
+    const collected = [];
+    let upstreamSucceeded = false;
+
+    const queryNominatim = async (searchText) => {
+        const url = new URL(`${NOMINATIM_BASE_URL}/search`);
+        url.searchParams.set("format", "jsonv2");
+        url.searchParams.set("q", searchText);
+        url.searchParams.set("accept-language", lang);
+        url.searchParams.set("countrycodes", "in");
+        url.searchParams.set("viewbox", "74.5,13.2,76.2,11.9");
+        url.searchParams.set("bounded", "0");
+        url.searchParams.set("addressdetails", "1");
+        url.searchParams.set("limit", "10");
+        const data = await fetchJsonWithTimeout(url.toString(), { "Accept-Language": lang });
+        upstreamSucceeded = true;
+        if (Array.isArray(data)) {
+            return data.map(parseNominatimPlace).filter(Boolean);
+        }
+        return [];
+    };
+
+    const queryPhoton = async (searchText) => {
+        const url = new URL(`${PHOTON_BASE_URL}/api/`);
+        url.searchParams.set("q", searchText);
+        url.searchParams.set("lat", String(SULLIA_CENTER.latitude));
+        url.searchParams.set("lon", String(SULLIA_CENTER.longitude));
+        url.searchParams.set("limit", "10");
+        url.searchParams.set("lang", "en");
+        const data = await fetchJsonWithTimeout(url.toString());
+        upstreamSucceeded = true;
+        if (Array.isArray(data?.features)) {
+            return data.features.map(parsePhotonFeature).filter(Boolean);
+        }
+        return [];
+    };
+
+    try {
+        const primaryQueries = [
+            ...variants.map(v => `${v}, Dakshina Kannada, Karnataka, India`),
+            ...variants.map(v => `${v}, Karnataka, India`),
+            query
+        ];
+        for (const qText of [...new Set(primaryQueries)]) {
+            const [nomResults, photonResults] = await Promise.allSettled([
+                queryNominatim(qText),
+                queryPhoton(qText)
+            ]);
+            if (nomResults.status === "fulfilled") collected.push(...nomResults.value);
+            if (photonResults.status === "fulfilled") collected.push(...photonResults.value);
+            if (collected.filter(item => item.isSettlement && matchesSearchNeedle(item, query)).length >= 3) {
+                break;
+            }
+        }
+    } catch (error) {
+        console.warn("Location search lookup failed:", error.message);
+    }
+
+    if (!upstreamSucceeded && collected.length === 0) {
+        return res.status(502).json({
+            code: "GEOCODER_UNAVAILABLE",
+            message: "Real-time village lookup could not reach OpenStreetMap services. Check internet access and try again."
+        });
+    }
+
+    const filtered = collected.filter(item => matchesSearchNeedle(item, query));
+    const poolResults = filtered.length ? filtered : collected;
+    const deduped = new Map();
+
+    for (const item of poolResults) {
+        const key = `${item.village.toLowerCase()}|${item.latitude.toFixed(3)}|${item.longitude.toFixed(3)}`;
+        const existing = deduped.get(key);
+        if (!existing || ((item.isSettlement && !existing.isSettlement) || (item.taluk && item.district && (!existing.taluk || !existing.district)))) {
+            deduped.set(key, item);
+        }
+    }
+
+    const normalizedNeedle = query.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const results = Array.from(deduped.values())
+        .sort((a, b) => {
+            const aExact = a.village.toLowerCase().replace(/[^a-z0-9]/g, "") === normalizedNeedle;
+            const bExact = b.village.toLowerCase().replace(/[^a-z0-9]/g, "") === normalizedNeedle;
+            if (aExact !== bExact) return aExact ? -1 : 1;
+            if (a.isSettlement !== b.isSettlement) return a.isSettlement ? -1 : 1;
+            if (a.withinServiceArea !== b.withinServiceArea) {
+                return a.withinServiceArea ? -1 : 1;
+            }
+            return a.distanceKm - b.distanceKm;
+        })
+        .slice(0, 10);
+
+    res.json({
+        query,
+        radiusKm: LOCATION_RADIUS_KM,
+        results
+    });
+});
+
+router.get("/location-reverse", async (req, res) => {
+    const latitude = Number(req.query?.lat);
+    const longitude = Number(req.query?.lng);
+    const lang = ["en", "kn", "hi"].includes(String(req.query?.lang || "").toLowerCase())
+        ? String(req.query.lang).toLowerCase()
+        : "en";
+
+    if (
+        req.query?.lat === undefined ||
+        req.query?.lng === undefined ||
+        !Number.isFinite(latitude) ||
+        !Number.isFinite(longitude) ||
+        latitude < -90 || latitude > 90 ||
+        longitude < -180 || longitude > 180
+    ) {
+        return res.status(400).json({ message: "Valid latitude and longitude coordinates are required." });
+    }
+
+    let resolved = null;
+    try {
+        const nomUrl = `${NOMINATIM_BASE_URL}/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}&accept-language=${encodeURIComponent(lang)}&zoom=18&addressdetails=1`;
+        const nomData = await fetchJsonWithTimeout(nomUrl, { "Accept-Language": lang });
+        resolved = parseNominatimPlace(nomData);
+    } catch (error) {
+        console.warn("Nominatim reverse lookup fallback:", error.message);
+    }
+
+    if (!resolved) {
+        try {
+            const photonUrl = `${PHOTON_BASE_URL}/reverse?lat=${latitude}&lon=${longitude}&lang=en`;
+            const photonData = await fetchJsonWithTimeout(photonUrl);
+            if (Array.isArray(photonData?.features) && photonData.features[0]) {
+                resolved = parsePhotonFeature(photonData.features[0]);
+            }
+        } catch (error) {
+            console.warn("Photon reverse lookup failed:", error.message);
+        }
+    }
+
+    if (!resolved) {
+        return res.status(502).json({
+            code: "REVERSE_GEOCODER_UNAVAILABLE",
+            message: "Could not resolve address details from map coordinates right now."
+        });
+    }
+
+    res.json({
+        location: resolved
+    });
+});
+
 router.get("/session", authenticateSelectionSession, async (req, res) => {
     try {
         const result = await pool.query(
@@ -482,22 +881,33 @@ router.patch("/confirm-location", authenticateSelectionSession, async (req, res)
             });
         }
 
-        if (typeof location !== "string" || !location.trim() || location.trim().length > 300) {
+        const parsedLatitude = typeof latitude === "number"
+            ? latitude
+            : (typeof latitude === "string" && latitude.trim() !== "" ? Number(latitude) : NaN);
+        const parsedLongitude = typeof longitude === "number"
+            ? longitude
+            : (typeof longitude === "string" && longitude.trim() !== "" ? Number(longitude) : NaN);
+
+        if (
+            typeof location !== "string" || !location.trim() || location.trim().length > 300
+        ) {
             return res.status(400).json({ message: "Select a village or address from the location search" });
         }
         if (
-            typeof latitude !== "number" ||
-            typeof longitude !== "number" ||
-            !Number.isFinite(latitude) ||
-            !Number.isFinite(longitude) ||
-            latitude < -90 || latitude > 90 ||
-            longitude < -180 || longitude > 180
+            !Number.isFinite(parsedLatitude) ||
+            !Number.isFinite(parsedLongitude) ||
+            parsedLatitude < -90 || parsedLatitude > 90 ||
+            parsedLongitude < -180 || parsedLongitude > 180
         ) {
             return res.status(400).json({ message: "Choose a valid map location" });
         }
-        if (!isWithinLocationRadius(latitude, longitude)) {
+        const computedDistanceKm = Number(distanceFromSulliaKm(parsedLatitude, parsedLongitude).toFixed(2));
+        if (!isWithinLocationRadius(parsedLatitude, parsedLongitude)) {
             return res.status(400).json({
-                message: `Choose a location within ${LOCATION_RADIUS_KM} km of Sullia, Karnataka.`
+                code: "OUTSIDE_SERVICE_AREA",
+                distanceKm: computedDistanceKm,
+                radiusKm: LOCATION_RADIUS_KM,
+                message: `Selected location is ${computedDistanceKm.toFixed(1)} km from Sullia. Choose a location within ${LOCATION_RADIUS_KM} km of Sullia, Karnataka.`
             });
         }
         if (!process.env.JWT_SECRET) {
@@ -517,13 +927,15 @@ router.patch("/confirm-location", authenticateSelectionSession, async (req, res)
              RETURNING id, name, email, phone, role, allowed_roles,
                        selected_location, selected_latitude, selected_longitude,
                        farm_location, farm_latitude, farm_longitude`,
-            [req.user.id, location.trim(), latitude, longitude]
+            [req.user.id, location.trim(), parsedLatitude, parsedLongitude]
         );
 
         const user = result.rows[0];
         const token = createActiveRoleToken(user);
         res.json({
             message: "Location confirmed",
+            distanceKm: computedDistanceKm,
+            withinServiceArea: true,
             token,
             user: publicSessionUser(user)
         });

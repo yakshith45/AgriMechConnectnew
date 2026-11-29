@@ -29,6 +29,8 @@ test("login.html markup contains interactive role cards and success role highlig
   assert.match(html, /\.login-role-card\.is-active\[data-role="owner"\]/, "Must have owner active style");
   assert.match(html, /\.role-pulse/, "Must have role-pulse animation style");
   assert.match(html, /\.login-success-role-badge/, "Must have login-success-role-badge style");
+  assert.equal(/network-ui\.js/.test(html), false, "Restored login.html must not load network-ui.js offline banner script");
+  assert.equal(/theme-system\.css/.test(html), false, "Restored login.html must not load theme-system.css override");
 });
 
 test("login.js dynamically highlights Farmer or Machinery Owner role at login time", () => {
@@ -416,5 +418,154 @@ test("api.js and login.js load together in browser context without syntax/init f
   assert.match(fetchCalls[0].url, /\/api\/auth\/login$/);
   while (timers.length) timers.shift()();
   assert.deepEqual(assignedUrls, ["farmer-dashboard.html"]);
+});
+
+test("login.js + api.js skip offline-banner detection and restore classic connection error copy", async () => {
+  const apiCode = fs.readFileSync(path.join(frontendDir, "api.js"), "utf8");
+  const loginCode = fs.readFileSync(path.join(frontendDir, "login.js"), "utf8");
+
+  assert.equal(/navigator\.onLine|isOffline|You are currently offline/.test(loginCode), false);
+
+  const formListeners = [];
+  const makeEl = (id, attrs = {}, classes = []) => {
+    const classSet = new Set(classes);
+    return {
+      id,
+      value: "",
+      textContent: id === "loginSubmitBtn" ? "Log in" : "",
+      disabled: false,
+      hidden: id === "loginSuccess",
+      className: "",
+      offsetWidth: 100,
+      classList: {
+        contains: (c) => classSet.has(c),
+        add: (...cs) => cs.forEach((c) => classSet.add(c)),
+        remove: (...cs) => cs.forEach((c) => classSet.delete(c)),
+        toggle: (c, f) => { if (f) classSet.add(c); else classSet.delete(c); }
+      },
+      getAttribute: (k) => attrs[k] ?? null,
+      setAttribute: (k, v) => { attrs[k] = String(v); },
+      addEventListener: (evt, fn) => {
+        if (id === "loginForm" && evt === "submit") formListeners.push(fn);
+      },
+      focus: () => {}
+    };
+  };
+
+  const elements = {
+    loginForm: makeEl("loginForm"),
+    loginMessage: makeEl("loginMessage"),
+    loginSuccess: makeEl("loginSuccess"),
+    loginEmail: makeEl("loginEmail"),
+    loginPassword: makeEl("loginPassword"),
+    loginPasswordToggle: makeEl("loginPasswordToggle"),
+    loginSubmitBtn: makeEl("loginSubmitBtn"),
+    roleCardFarmer: makeEl("roleCardFarmer", { "data-role": "farmer", "aria-checked": "true" }, ["login-role-card", "is-active"]),
+    roleCardOwner: makeEl("roleCardOwner", { "data-role": "owner", "aria-checked": "false" }, ["login-role-card"])
+  };
+  const storageMap = new Map();
+  let networkOfflineCalls = 0;
+
+  const ctx = vm.createContext({
+    console: { log: () => {}, warn: () => {}, error: () => {} },
+    URL,
+    URLSearchParams,
+    AbortController,
+    Promise,
+    JSON,
+    String,
+    Number,
+    Boolean,
+    Object,
+    Array,
+    Math,
+    Date,
+    Set,
+    Map,
+    Error,
+    navigator: { onLine: false },
+    AgriMachNetwork: { markOffline: () => { networkOfflineCalls += 1; } },
+    localStorage: {
+      getItem: (k) => (storageMap.has(k) ? storageMap.get(k) : null),
+      setItem: (k, v) => storageMap.set(k, String(v)),
+      removeItem: (k) => storageMap.delete(k),
+      get length() { return storageMap.size; },
+      key: (i) => Array.from(storageMap.keys())[i] || null
+    },
+    sessionStorage: {
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: () => {},
+      get length() { return 0; },
+      key: () => null
+    },
+    setTimeout: () => 1,
+    clearTimeout: () => {},
+    location: {
+      hostname: "127.0.0.1",
+      protocol: "http:",
+      href: "http://127.0.0.1:5500/login.html",
+      origin: "http://127.0.0.1:5500",
+      pathname: "/login.html",
+      search: "",
+      assign: () => {},
+      replace: () => {}
+    },
+    document: {
+      getElementById: (id) => elements[id] || null,
+      querySelector: (sel) => sel === ".login-role-card.is-active" ? elements.roleCardFarmer : null,
+      querySelectorAll: (sel) => sel === ".login-role-card" ? [elements.roleCardFarmer, elements.roleCardOwner] : [],
+      addEventListener: () => {}
+    },
+    fetch: async () => {
+      throw new TypeError("Failed to fetch");
+    }
+  });
+  ctx.window = ctx;
+
+  vm.runInContext(apiCode, ctx, { filename: "api.js" });
+  vm.runInContext(loginCode, ctx, { filename: "login.js" });
+
+  elements.loginEmail.value = "asha@example.com";
+  elements.loginPassword.value = "pass1234";
+  for (const fn of formListeners) {
+    await fn({ preventDefault: () => {} });
+  }
+
+  assert.equal(networkOfflineCalls, 0);
+  assert.doesNotMatch(elements.loginMessage.textContent, /currently offline/i);
+  assert.match(elements.loginMessage.textContent, /Could not connect to .*\/api\/auth\/login/);
+  assert.equal(elements.loginSubmitBtn.disabled, false);
+  assert.equal(elements.loginSubmitBtn.textContent, "Log in");
+});
+
+test("common login.js authenticates Admin accounts regardless of Farmer/Owner UI card selection and redirects to admin-dashboard.html", async () => {
+  for (const cardClickId of ["roleCardFarmer", "roleCardOwner"]) {
+    const harness = createLoginTestHarness({
+      requestHandler: async () => ({
+        token: "verified-admin-jwt",
+        admin: { id: 7, name: "Yakshith Admin", email: "admin@example.com", role: "admin" },
+        user: { id: 7, name: "Yakshith Admin", email: "admin@example.com", role: "admin" },
+        redirectUrl: "admin-dashboard.html"
+      })
+    });
+    harness.storageMap.set("token", "stale-farmer-token");
+    harness.storageMap.set("user", "{\"role\":\"farmer\"}");
+
+    await harness.elements[cardClickId].dispatchEvent("click");
+    harness.elements.loginEmail.value = "admin@example.com";
+    harness.elements.loginPassword.value = "Yakshith@264";
+    await harness.submit();
+
+    assert.equal(harness.storageMap.get("adminToken"), "verified-admin-jwt");
+    assert.equal(JSON.parse(harness.storageMap.get("adminUser")).role, "admin");
+    assert.equal(harness.storageMap.get("token"), undefined, "Admin login must clear non-admin token");
+    assert.equal(harness.storageMap.get("user"), undefined, "Admin login must clear non-admin user");
+    assert.equal(harness.elements.loginSuccessRoleBadge.className, "login-success-role-badge role-admin");
+    assert.equal(harness.elements.loginSuccess.hidden, false);
+
+    harness.flushRedirects();
+    assert.deepEqual(harness.assignedUrls, ["admin-dashboard.html"]);
+  }
 });
 

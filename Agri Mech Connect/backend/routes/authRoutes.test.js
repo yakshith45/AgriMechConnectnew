@@ -14,15 +14,146 @@ const {
 process.env.JWT_SECRET = "role-location-test-secret";
 
 const users = new Map();
+const adminAccounts = new Map();
 const machineryListings = new Map();
+const aiJobs = new Map();
 const bookings = new Map();
 let nextBookingId = 1;
+let nextAiJobId = 1;
+
+function handleAuthTestAiJobQuery(rawSql, values = []) {
+    const sql = rawSql.replace(/\s+/g, " ").trim();
+    if (sql.includes("FROM machinery m") && sql.includes("LEFT JOIN ai_verification_jobs j")) {
+        const [id, ownerId] = values;
+        const m = machineryListings.get(Number(id));
+        if (!m || Number(m.owner_id) !== Number(ownerId)) return { rows: [] };
+        const j = m.verification_job_id ? aiJobs.get(Number(m.verification_job_id)) : null;
+        return {
+            rows: [{
+                ...m,
+                job_status: j?.status || null,
+                job_attempts: j?.attempts ?? null,
+                job_max_attempts: j?.max_attempts ?? null,
+                job_started_at: j?.started_at || null,
+                job_completed_at: j?.completed_at || null,
+                job_duration_ms: j?.duration_ms ?? null,
+                job_last_error: j?.last_error || null
+            }]
+        };
+    }
+    if (sql.includes("SELECT * FROM ai_verification_jobs") || sql.includes("FROM ai_verification_jobs WHERE machinery_id = $1 AND status IN")) {
+        const machineryId = Number(values[0]);
+        const active = Array.from(aiJobs.values())
+            .filter(j => j.machinery_id === machineryId && ["queued", "processing"].includes(j.status))
+            .sort((a, b) => b.id - a.id);
+        return { rows: active.slice(0, 1).map(j => ({ ...j })) };
+    }
+    if (sql.includes("SELECT COALESCE(MAX(job_generation), 0)::BIGINT AS max_gen")) {
+        const machineryId = Number(values[0]);
+        const maxGen = Array.from(aiJobs.values())
+            .filter(j => j.machinery_id === machineryId)
+            .reduce((mx, j) => Math.max(mx, Number(j.job_generation || 0)), 0);
+        return { rows: [{ max_gen: maxGen }] };
+    }
+    if (sql.includes("UPDATE ai_verification_jobs SET status = 'cancelled'")) {
+        const job = aiJobs.get(Number(values[0]));
+        if (job) {
+            job.status = "cancelled";
+            job.last_error = values[1];
+        }
+        return { rows: [] };
+    }
+    if (sql.includes("INSERT INTO ai_verification_jobs")) {
+        const [machineryId, ownerId, gen, payloadStr, maxAttempts] = values;
+        const job = {
+            id: nextAiJobId++,
+            machinery_id: Number(machineryId),
+            owner_id: Number(ownerId),
+            job_generation: Number(gen),
+            status: "queued",
+            payload: typeof payloadStr === "string" ? JSON.parse(payloadStr) : payloadStr,
+            attempts: 0,
+            max_attempts: Number(maxAttempts),
+            started_at: new Date().toISOString(),
+            created_at: new Date().toISOString()
+        };
+        aiJobs.set(job.id, job);
+        return { rows: [{ ...job }] };
+    }
+    if (sql.includes("UPDATE machinery SET verification_status = 'processing'")) {
+        const [machineryId, reason, jobId, startedAt] = values;
+        const m = machineryListings.get(Number(machineryId));
+        if (m) {
+            m.verification_status = "processing";
+            m.admin_active = false;
+            m.verification_reason = reason;
+            m.verification_job_id = jobId;
+            m.verification_started_at = startedAt;
+        }
+        return { rows: [] };
+    }
+    if (sql.includes("WITH next_job AS")) {
+        const queued = Array.from(aiJobs.values())
+            .filter(j => j.status === "queued")
+            .sort((a, b) => a.id - b.id)[0];
+        if (!queued) return { rows: [] };
+        queued.status = "processing";
+        queued.attempts += 1;
+        return { rows: [{ ...queued }] };
+    }
+    if (sql.includes("SELECT id, status, job_generation FROM ai_verification_jobs")) {
+        const job = aiJobs.get(Number(values[0]));
+        return { rows: job ? [{ id: job.id, status: job.status, job_generation: job.job_generation }] : [] };
+    }
+    if (sql.includes("UPDATE machinery SET verification_attempts = $2")) {
+        const [machineryId, attempts] = values;
+        const m = machineryListings.get(Number(machineryId));
+        if (m) m.verification_attempts = attempts;
+        return { rows: [] };
+    }
+    if (sql.includes("UPDATE ai_verification_jobs SET status = 'completed'")) {
+        const [jobId, durationMs] = values;
+        const job = aiJobs.get(Number(jobId));
+        if (job) {
+            job.status = "completed";
+            job.duration_ms = durationMs;
+            job.completed_at = new Date().toISOString();
+        }
+        return { rows: [] };
+    }
+    if (sql.includes("UPDATE machinery SET verification_status = $2")) {
+        const [machineryId, finalStatus, isApproved, effAvail, conf, reason, detCat, scoresJson, durMs, attempts] = values;
+        const m = machineryListings.get(Number(machineryId));
+        if (m) {
+            m.verification_status = finalStatus;
+            m.admin_active = isApproved;
+            m.availability = effAvail;
+            m.verification_confidence = conf;
+            m.verification_reason = reason;
+            m.ai_detected_category = detCat;
+            m.ai_raw_scores = typeof scoresJson === "string" ? JSON.parse(scoresJson) : scoresJson;
+            m.verification_duration_ms = durMs;
+            m.verification_attempts = attempts;
+            m.verification_completed_at = new Date().toISOString();
+            if (isApproved) m.verified_at = m.verification_completed_at;
+        }
+        return { rows: [] };
+    }
+    if (sql.includes("UPDATE machinery SET verification_reason = $1 WHERE verification_status = 'processing'")) {
+        return { rows: [] };
+    }
+    return null;
+}
 const databaseModulePath = require.resolve("../config/db");
 const mockedDatabaseModule = new Module(databaseModulePath);
 mockedDatabaseModule.filename = databaseModulePath;
 mockedDatabaseModule.loaded = true;
 mockedDatabaseModule.exports = {
     async query(sql, values = []) {
+        if (sql.includes("FROM admin_accounts WHERE LOWER(email) = $1")) {
+            const admin = Array.from(adminAccounts.values()).find(item => item.email.toLowerCase() === values[0]);
+            return { rows: admin ? [{ ...admin }] : [] };
+        }
         if (sql.includes("SELECT * FROM users WHERE LOWER(email) = $1")) {
             const user = Array.from(users.values()).find(item => item.email.toLowerCase() === values[0]);
             return { rows: user ? [{ ...user }] : [] };
@@ -148,12 +279,15 @@ mockedDatabaseModule.exports = {
                 }] : []
             };
         }
+            const aiJobHandled = handleAuthTestAiJobQuery(sql, values);
+            if (aiJobHandled) return aiJobHandled;
             if (sql.includes("INSERT INTO machinery") && !sql.includes("machinery_verifications")) {
                 const [
                     ownerId, name, type, brand, model, description, price,
                     priceUnit, specifications, location, latitude, longitude,
-                    imageUrl, availability, availabilityStartDate, availabilityEndDate,
-                    availabilityStartTime, availabilityEndTime
+                    imageUrl, submittedImages, availability, availabilityStartDate, availabilityEndDate,
+                    availabilityStartTime, availabilityEndTime, adminActive, verificationStatus,
+                    verificationConfidence, verificationReason, aiDetectedCategory, aiRawScores, verifiedAt
                 ] = values;
                 const listing = {
                     id: machineryListings.size + 1,
@@ -165,13 +299,21 @@ mockedDatabaseModule.exports = {
                     description,
                     price,
                     price_unit: priceUnit,
-                    specifications: JSON.parse(specifications),
+                    specifications: typeof specifications === "string" ? JSON.parse(specifications) : specifications,
                     location,
                     latitude,
                     longitude,
                     image_url: imageUrl,
+                    submitted_images: typeof submittedImages === "string" ? JSON.parse(submittedImages) : (submittedImages || []),
                     availability,
-                    admin_active: true,
+                    admin_active: Boolean(adminActive),
+                    verification_status: verificationStatus || "processing",
+                    verification_confidence: verificationConfidence ?? null,
+                    verification_reason: verificationReason ?? null,
+                    ai_detected_category: aiDetectedCategory ?? null,
+                    ai_raw_scores: typeof aiRawScores === "string" ? JSON.parse(aiRawScores) : (aiRawScores || {}),
+                    verified_at: verifiedAt ?? null,
+                    created_at: new Date().toISOString(),
                     availability_start_date: availabilityStartDate,
                     availability_end_date: availabilityEndDate,
                     availability_start_time: availabilityStartTime,
@@ -199,7 +341,8 @@ mockedDatabaseModule.exports = {
                     const [name, type, brand, model, description, price, priceUnit, specifications,
                         location, latitude, longitude, imageUrl, availability,
                         hasStartDate, startDate, hasEndDate, endDate,
-                        hasStartTime, startTime, hasEndTime, endTime, id, ownerId] = values;
+                        hasStartTime, startTime, hasEndTime, endTime, id, ownerId,
+                        shouldReverify, mergedImagesJson, procReason] = values;
                     const listing = machineryListings.get(Number(id));
                     if (!listing || listing.owner_id !== ownerId) return { rows: [] };
                     for (const [key, value] of Object.entries({
@@ -212,6 +355,12 @@ mockedDatabaseModule.exports = {
                     if (hasEndDate) listing.availability_end_date = endDate;
                     if (hasStartTime) listing.availability_start_time = startTime;
                     if (hasEndTime) listing.availability_end_time = endTime;
+                    if (shouldReverify) {
+                        listing.admin_active = false;
+                        listing.verification_status = "processing";
+                        listing.verification_reason = procReason;
+                        if (mergedImagesJson) listing.submitted_images = JSON.parse(mergedImagesJson);
+                    }
                     return { rows: [{ ...listing }] };
                 }
                 if (sql.includes("FROM bookings b") && sql.includes("WHERE b.farmer_id = $1")) {
@@ -386,6 +535,11 @@ mockedDatabaseModule.exports = {
                             booking.status = status;
                             return { rows: [{ ...booking }] };
                         }
+                        const aiTxHandled = handleAuthTestAiJobQuery(sql, values);
+                        if (aiTxHandled) return aiTxHandled;
+                        if (sql.includes("INSERT INTO machinery_verifications") || sql.includes("FROM machinery_verifications")) {
+                            return { rows: [] };
+                        }
                         throw new Error(`Unexpected transaction query: ${sql}`);
                     },
                     release() { }
@@ -435,6 +589,8 @@ mockedDatabaseModule.exports = {
             async recordVerificationAudit() { }
         };
         require.cache[aiVerifierModulePath] = mockedAiVerifierModule;
+        delete require.cache[require.resolve("../utils/aiVerificationQueue")];
+        const aiQueueMod = require("../utils/aiVerificationQueue");
 
         const authRoutes = require("./authRoutes");
         const machineryOwnerRoutes = require("./machineryOwnerRoutes");
@@ -460,6 +616,21 @@ mockedDatabaseModule.exports = {
         let singleRoleActiveToken;
         let dualRoleToken;
         let dualRoleActiveToken;
+
+        async function waitForAuthTestVerified(listingId, token = dualRoleActiveToken) {
+            const deadline = Date.now() + 2000;
+            while (Date.now() < deadline) {
+                const res = await fetch(`${baseUrl}/api/machinery-owner/${listingId}/verification-status`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+                if (res.ok) {
+                    const st = await res.json();
+                    if (st.verification_status !== "processing") return st;
+                }
+                await new Promise(r => setTimeout(r, 10));
+            }
+            throw new Error(`Timed out waiting for async mock verification on listing #${listingId}`);
+        }
 
         before(async () => {
             const passwordHash = await bcrypt.hash("test-password", 4);
@@ -1042,8 +1213,9 @@ mockedDatabaseModule.exports = {
                 headers,
                 body: JSON.stringify(listing)
             });
-            assert.equal(created.status, 201);
+            assert.equal(created.status, 202);
             const createdPayload = await created.json();
+            await waitForAuthTestVerified(createdPayload.machinery.id);
             assert.equal(createdPayload.machinery.location, listing.location);
             assert.equal(createdPayload.machinery.latitude, listing.latitude);
             assert.equal(createdPayload.machinery.longitude, listing.longitude);
@@ -1070,8 +1242,9 @@ mockedDatabaseModule.exports = {
                 headers,
                 body: JSON.stringify({ description: "Owner-edited description" })
             });
-            assert.equal(ownerEdit.status, 200);
+            assert.equal(ownerEdit.status, 202);
             assert.equal((await ownerEdit.json()).machinery.description, "Owner-edited description");
+            await waitForAuthTestVerified(1);
             assert.equal(machineryListings.get(1).image_url, listing.image_url);
 
             const markUnavailable = await fetch(`${baseUrl}/api/machinery-owner/1`, {
@@ -1280,7 +1453,9 @@ mockedDatabaseModule.exports = {
                         longitude: SULLIA_CENTER.longitude
                     })
                 });
-                assert.equal(createdCategory.status, 201);
+                assert.equal(createdCategory.status, 202);
+                const catData = await createdCategory.json();
+                await waitForAuthTestVerified(catData.machinery.id);
             }
 
             const powerTillerSearch = await fetch(`${baseUrl}/api/machinery?radius=5&category=power-tiller`, {
@@ -1338,7 +1513,9 @@ mockedDatabaseModule.exports = {
                     specifications: { tank_capacity_l: "25" }
                 })
             });
-            assert.equal(sprayer.status, 201);
+            assert.equal(sprayer.status, 202);
+            const sprayerData = await sprayer.json();
+            await waitForAuthTestVerified(sprayerData.machinery.id);
             const allCategoriesSearch = await fetch(`${baseUrl}/api/machinery?radius=5&category=all`, {
                 headers: { Authorization: `Bearer ${singleRoleActiveToken}` }
             });
@@ -1428,8 +1605,9 @@ mockedDatabaseModule.exports = {
                     longitude: SULLIA_CENTER.longitude
                 })
             });
-            assert.equal(hourlyListing.status, 201);
+            assert.equal(hourlyListing.status, 202);
             const hourlyMachine = (await hourlyListing.json()).machinery;
+            await waitForAuthTestVerified(hourlyMachine.id);
             assert.equal(hourlyMachine.specifications.payload_capacity_kg, 10);
             assert.equal(hourlyMachine.specifications.tank_capacity_l, 5);
             const hourlyBookingResponse = await fetch(`${baseUrl}/api/bookings`, {
@@ -1674,4 +1852,108 @@ mockedDatabaseModule.exports = {
             const ownerSession = await ownerLogin.json();
             assert.equal(ownerSession.user.role, "owner");
             assert.ok(ownerSession.token);
+        });
+
+        test("common /api/auth/login authenticates verified admin_accounts regardless of selected Farmer/Owner card and never allows escalation", async () => {
+            const adminHash = await bcrypt.hash("AdminPass@2026", 4);
+            adminAccounts.set(1, {
+                id: 70,
+                name: "Portal Admin",
+                email: "portal-admin@example.invalid",
+                password: adminHash,
+                role: "admin",
+                is_active: true,
+                token_version: 3
+            });
+            adminAccounts.set(2, {
+                id: 71,
+                name: "Disabled Admin",
+                email: "inactive-admin@example.invalid",
+                password: adminHash,
+                role: "admin",
+                is_active: false,
+                token_version: 0
+            });
+            adminAccounts.set(3, {
+                id: 72,
+                name: "Non-Admin Escalation Guard",
+                email: "nonadmin-row@example.invalid",
+                password: adminHash,
+                role: "farmer",
+                is_active: true,
+                token_version: 0
+            });
+
+            // 1. Admin logging in while Farmer card is selected succeeds with verified DB admin role & token
+            const adminViaFarmerCard = await fetch(`${baseUrl}/api/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: "  PORTAL-ADMIN@example.invalid ",
+                    password: "AdminPass@2026",
+                    role: "farmer"
+                })
+            });
+            assert.equal(adminViaFarmerCard.status, 200);
+            const body1 = await adminViaFarmerCard.json();
+            assert.equal(body1.user.role, "admin");
+            assert.equal(body1.admin.role, "admin");
+            assert.equal(body1.redirectUrl, "admin-dashboard.html");
+            const verifiedClaims1 = jwt.verify(body1.token, process.env.JWT_SECRET);
+            assert.equal(verifiedClaims1.kind, "admin");
+            assert.equal(verifiedClaims1.role, "admin");
+            assert.equal(verifiedClaims1.adminId, 70);
+            assert.equal(verifiedClaims1.tokenVersion, 3);
+
+            // 2. Admin logging in while Owner card is selected also succeeds as admin
+            const adminViaOwnerCard = await fetch(`${baseUrl}/api/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: "portal-admin@example.invalid",
+                    password: "AdminPass@2026",
+                    role: "owner"
+                })
+            });
+            assert.equal(adminViaOwnerCard.status, 200);
+            const body2 = await adminViaOwnerCard.json();
+            assert.equal(body2.user.role, "admin");
+            assert.equal(body2.redirectUrl, "admin-dashboard.html");
+
+            // 3. Wrong password for Admin returns 401 INVALID_PASSWORD
+            const wrongAdminPw = await fetch(`${baseUrl}/api/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: "portal-admin@example.invalid",
+                    password: "wrong-password-123",
+                    role: "farmer"
+                })
+            });
+            assert.equal(wrongAdminPw.status, 401);
+            assert.equal((await wrongAdminPw.json()).code, "INVALID_PASSWORD");
+
+            // 4. Inactive Admin account is blocked cleanly (403)
+            const inactiveRes = await fetch(`${baseUrl}/api/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: "inactive-admin@example.invalid",
+                    password: "AdminPass@2026",
+                    role: "farmer"
+                })
+            });
+            assert.equal(inactiveRes.status, 403);
+
+            // 5. Row in admin_accounts without role='admin' is rejected cleanly (403)
+            const misconfiguredRes = await fetch(`${baseUrl}/api/auth/login`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    email: "nonadmin-row@example.invalid",
+                    password: "AdminPass@2026",
+                    role: "farmer"
+                })
+            });
+            assert.equal(misconfiguredRes.status, 403);
         });

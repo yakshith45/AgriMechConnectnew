@@ -18,13 +18,13 @@
 <body class="auth-page role-location-page farmer-location-mode">
     <!-- Dark Forest-Green Header Bar -->
     <header class="role-location-header">
-        <a href="index.html" class="logo-wrap site-brand site-brand--dark" aria-label="AgriMachConnect Home">
+        <div class="logo-wrap site-brand site-brand--dark">
             <picture class="brand-picture">
                 <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
                 <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect" class="logo-svg logo-dark">
             </picture>
             <span class="site-brand-tagline" data-i18n="brand.tagline">Rent | Farm | Grow Together.</span>
-        </a>
+        </div>
         <nav class="nav-links" aria-label="Main navigation">
             <a href="index.html" class="nav-home-link"><svg class="amc-nav-icon" data-lucide="house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span data-i18n="nav.home">Home</span></a>
             <!-- Mount point for multi-language selector pill -->
@@ -68,14 +68,16 @@
             <section class="farmer-search-section" aria-label="Location search">
                 <label for="locationSearch" class="search-label" data-i18n="location.searchLabel">Search village or Gram Panchayat</label>
                 <div class="search-input-wrapper">
-                    <span class="search-leading-icon" aria-hidden="true">
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="11" cy="11" r="8"></circle>
-                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                        </svg>
-                    </span>
-                    <input id="locationSearch" type="search" autocomplete="off" placeholder="Search village or Gram Panchayat" data-i18n-placeholder="location.searchPlaceholder" aria-describedby="locationSearchHelp">
-                    <button type="button" id="clearLocationSearch" class="btn-search-clear" aria-label="Clear search" data-i18n-title="location.clearSearch" title="Clear search" hidden>✕</button>
+                    <div class="search-field-box">
+                        <span class="search-leading-icon" aria-hidden="true">
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                <circle cx="11" cy="11" r="8"></circle>
+                                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                            </svg>
+                        </span>
+                        <input id="locationSearch" type="search" autocomplete="off" placeholder="Search village or Gram Panchayat" data-i18n-placeholder="location.searchPlaceholder" aria-describedby="locationSearchHelp" aria-controls="locationSearchResults">
+                        <button type="button" id="clearLocationSearch" class="btn-search-clear" aria-label="Clear search" data-i18n-title="location.clearSearch" title="Clear search" hidden>✕</button>
+                    </div>
                     <button type="button" class="btn btn-outline btn-use-curr-location" id="useCurrentLocation">
                         <span class="btn-curr-loc-icon" aria-hidden="true">◎</span>
                         <span class="btn-curr-loc-label" data-i18n="location.useCurrentLocation">Use My Current Location</span>
@@ -221,10 +223,10 @@
     <!-- Footer -->
     <footer class="auth-footer">
         <div class="footer-bottom">
-            <a href="index.html" class="site-brand footer-brand site-brand--dark" aria-label="AgriMachConnect home">
+            <div class="site-brand footer-brand site-brand--dark" style="cursor: default;">
                 <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect leaf and gear logo">
                 <span class="site-brand-tagline">Rent | Farm | Grow Together.</span>
-            </a>
+            </div>
             <div>&copy; 2026 AgriMachConnect. All rights reserved.</div>
             <span data-i18n="location.poweredByOsm">Location services powered by OpenStreetMap</span>
         </div>

@@ -70,6 +70,7 @@ header.messages-topbar {
     gap: 2px;
     text-decoration: none;
     flex-shrink: 0;
+    cursor: default;
 }
 
 .messages-topbar .site-brand img.logo-svg {

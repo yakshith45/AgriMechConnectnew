@@ -40,15 +40,7 @@ export default function Navbar({
     <header className="sticky top-0 z-50 w-full border-b border-[#F2C14E]/25 bg-[#103D30]/95 backdrop-blur-lg shadow-[0_6px_28px_rgba(11,44,34,0.3)]">
       <div className="mx-auto flex h-[68px] max-w-[1360px] items-center justify-between gap-3 px-4 sm:px-6 lg:px-8">
         {/* Brand Logo: Dual Green Leaves + SmartFarm */}
-        <a
-          href="#home"
-          onClick={(e) => {
-            e.preventDefault();
-            handleNavClick("home");
-          }}
-          className="group flex shrink-0 items-center gap-2.5 rounded-xl py-1 pr-2 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15]"
-          aria-label="SmartFarm Home"
-        >
+        <div className="flex shrink-0 items-center gap-2.5 rounded-xl py-1 pr-2 cursor-default select-none">
           <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 ring-1 ring-[#4ADE80]/40 transition-transform duration-200 group-hover:scale-105">
             <svg
               viewBox="0 0 36 36"
@@ -85,7 +77,7 @@ export default function Navbar({
           <span className="font-display text-xl sm:text-[22px] font-extrabold tracking-tight text-white">
             Smart<span className="text-[#4ADE80]">Farm</span>
           </span>
-        </a>
+        </div>
 
         {/* Desktop Center Navigation */}
         <nav className="hidden lg:flex items-center gap-1.5" aria-label="Primary Navigation">

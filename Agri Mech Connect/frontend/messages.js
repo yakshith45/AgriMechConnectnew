@@ -298,9 +298,9 @@
 
     async function sendPresenceUpdate(status, manual = false, { keepalive = false } = {}) {
         try {
-            if (keepalive && typeof fetch === "function") {
-                const base = window.AgriMachApi?.baseUrl || "http://127.0.0.1:5000/api";
-                await fetch(`${base}/chat/presence`, {
+            const apiBaseUrl = window.AgriMachApi?.baseUrl;
+            if (keepalive && apiBaseUrl && typeof fetch === "function") {
+                await fetch(`${apiBaseUrl}/chat/presence`, {
                     method: "POST",
                     headers: authHeaders(),
                     body: JSON.stringify({ status, manual }),
@@ -345,7 +345,6 @@
 
         // Configure links based on user role
         if (isOwner) {
-            if (brandHomeLink) brandHomeLink.href = "owner-dashboard.html";
             if (navDashboardLink) navDashboardLink.href = "owner-dashboard.html";
             if (navSecondaryLink) {
                 navSecondaryLink.href = "booking-requests.html";
@@ -355,7 +354,6 @@
                 roleFilterChip.textContent = "Farmers";
             }
         } else {
-            if (brandHomeLink) brandHomeLink.href = "farmer-dashboard.html";
             if (navDashboardLink) navDashboardLink.href = "farmer-dashboard.html";
             if (navSecondaryLink) {
                 navSecondaryLink.href = "my-bookings.html";

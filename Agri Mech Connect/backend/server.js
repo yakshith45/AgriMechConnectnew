@@ -2,6 +2,7 @@
 const express = require("express");
 const cors = require("cors");
 const fs = require("fs");
+const net = require("node:net");
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
 
@@ -14,11 +15,19 @@ const bookingRoutes = require("./routes/bookingRoutes");
 const adminRoutes = require("./routes/adminRoutes");
 const chatRoutes = require("./routes/chatRoutes");
 const contactRoutes = require("./routes/contactRoutes");
+const {
+    ensureLocalAiVerifierRunning,
+    stopLocalAiVerifier
+} = require("./utils/aiVerifier");
+const {
+    startVerificationWorker,
+    stopVerificationWorker
+} = require("./utils/aiVerificationQueue");
 
 const app = express();
 
 function isLocalDevelopmentOrigin(origin) {
-    if (!origin || origin === "null") return true;
+    if (!origin || origin === "null") return false;
     try {
         const url = new URL(origin);
         if (!["http:", "https:"].includes(url.protocol)) return false;
@@ -39,30 +48,65 @@ function isLocalDevelopmentOrigin(origin) {
     }
 }
 
-const configuredOrigins = new Set(
-    (process.env.FRONTEND_ORIGINS || "")
-        .split(",")
-        .map(origin => origin.trim())
-        .filter(Boolean)
-);
+const DEFAULT_DEV_ORIGINS = new Set([
+    "http://127.0.0.1:5500",
+    "http://localhost:5500",
+    "http://127.0.0.1:5501",
+    "http://localhost:5501",
+    "http://127.0.0.1:5173",
+    "http://localhost:5173",
+    "http://127.0.0.1:4173",
+    "http://localhost:4173",
+    "http://127.0.0.1:3000",
+    "http://localhost:3000",
+    "http://127.0.0.1:5000",
+    "http://localhost:5000"
+]);
 
-// Middleware
-app.use(cors({
-    origin(origin, callback) {
-        if (
-            !origin ||
-            origin === "null" ||
-            configuredOrigins.has(origin) ||
-            isLocalDevelopmentOrigin(origin)
-        ) {
+function parseConfiguredOrigins(rawOrigins) {
+    return new Set(
+        String(rawOrigins || "")
+            .split(",")
+            .map(origin => origin.trim().replace(/\/+$/, ""))
+            .filter(origin => origin && origin !== "*")
+    );
+}
+
+function createCorsOriginValidator({
+    nodeEnv = process.env.NODE_ENV,
+    frontendOrigins = process.env.FRONTEND_ORIGINS
+} = {}) {
+    const isProduction = String(nodeEnv || "").trim().toLowerCase() === "production";
+    const allowedConfiguredOrigins = parseConfiguredOrigins(frontendOrigins);
+
+    return (origin, callback) => {
+        if (!origin) {
+            return callback(null, true);
+        }
+        if (origin === "null") {
+            return callback(new Error("This frontend origin is not allowed by CORS."));
+        }
+        const normalizedOrigin = String(origin).trim().replace(/\/+$/, "");
+        if (allowedConfiguredOrigins.has(normalizedOrigin)) {
+            return callback(null, true);
+        }
+        if (!isProduction && (DEFAULT_DEV_ORIGINS.has(normalizedOrigin) || isLocalDevelopmentOrigin(normalizedOrigin))) {
             return callback(null, true);
         }
         return callback(new Error("This frontend origin is not allowed by CORS."));
-    },
-    credentials: true,
+    };
+}
+
+// Middleware
+const corsMiddleware = cors({
+    origin: createCorsOriginValidator(),
+    credentials: false,
     methods: ["GET", "HEAD", "PUT", "PATCH", "POST", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization", "Accept", "X-Requested-With"]
-}));
+    allowedHeaders: ["Content-Type", "Authorization", "Accept", "X-Requested-With"],
+    optionsSuccessStatus: 204
+});
+app.use(corsMiddleware);
+app.options(/.*/, corsMiddleware);
 app.use(express.json({ limit: "6mb" }));
 app.use("/api/auth", (req, res, next) => {
     const startedAt = Date.now();
@@ -151,7 +195,7 @@ const classicFrontendDir = path.join(__dirname, "../frontend");
 const smartFarmDistDir = path.join(__dirname, "../smartfarm/dist");
 if (fs.existsSync(classicFrontendDir)) {
     app.get(["/admin-login", "/admin-login/", "/admin-login.html"], (req, res) => {
-        res.redirect("/classic/admin-login.html");
+        res.redirect("/classic/login.html");
     });
     app.get(["/admin-dashboard", "/admin-dashboard/", "/admin-dashboard.html"], (req, res) => {
         res.redirect("/classic/admin-dashboard.html");
@@ -165,7 +209,8 @@ if (fs.existsSync(smartFarmDistDir)) {
 // Handle unknown API routes
 app.use((req, res) => {
     res.status(404).json({
-        message: "API route not found"
+        message: "API route not found",
+        code: "API_ROUTE_NOT_FOUND"
     });
 });
 
@@ -190,7 +235,8 @@ app.use((err, req, res, next) => {
             ? "This frontend origin is not allowed by CORS. Add its full origin to FRONTEND_ORIGINS in backend/.env."
             : err.type === "entity.parse.failed"
                 ? "Request body must contain valid JSON."
-                : "Internal server error"
+                : "Internal server error",
+        ...(isCorsRejection ? { code: "CORS_BLOCKED" } : {})
     });
 });
 
@@ -202,26 +248,57 @@ if (!process.env.JWT_SECRET?.trim()) {
     throw new Error("JWT_SECRET must be configured in backend/.env.");
 }
 
+function probeLocalPortOccupied(port, timeoutMs = 600) {
+    return new Promise((resolve) => {
+        const socket = net.createConnection({ host: "127.0.0.1", port });
+        let settled = false;
+        const finish = (occupied) => {
+            if (settled) return;
+            settled = true;
+            socket.destroy();
+            resolve(occupied);
+        };
+        socket.setTimeout(timeoutMs);
+        socket.once("connect", () => finish(true));
+        socket.once("timeout", () => finish(false));
+        socket.once("error", () => finish(false));
+    });
+}
+
 async function startServer() {
-    // Check if an instance of AgriMachConnect backend is already running on this port
+    // Check if an instance of AgriMachConnect backend or another service is already running on this port
     try {
         const controller = new AbortController();
         const timeout = setTimeout(() => controller.abort(), 800);
         const res = await fetch(`http://127.0.0.1:${PORT}/api/health`, { signal: controller.signal });
         clearTimeout(timeout);
-        if (res.ok) {
-            const data = await res.json();
-            if (data.server === "running") {
-                console.log("\n========================================================");
-                console.log(`[INFO] AgriMachConnect backend is ALREADY RUNNING at http://127.0.0.1:${PORT}`);
-                console.log(`API Health: http://127.0.0.1:${PORT}/api/health`);
-                console.log("No duplicate server process was started.");
-                console.log("========================================================\n");
-                return;
-            }
+        const rawBody = await res.text();
+        let data = null;
+        try {
+            data = rawBody ? JSON.parse(rawBody) : null;
+        } catch {
+            data = null;
         }
+        if (res.ok && data?.server === "running" && data?.database) {
+            console.log("\n========================================================");
+            console.log(`[INFO] AgriMachConnect backend is ALREADY RUNNING at http://127.0.0.1:${PORT}`);
+            console.log(`API Health: http://127.0.0.1:${PORT}/api/health`);
+            console.log("No duplicate server process was started.");
+            console.log("========================================================\n");
+            return;
+        }
+        console.error(`\n[ERROR] Another application is already responding on http://127.0.0.1:${PORT} (HTTP ${res.status}).`);
+        console.error(`Stop the process using port ${PORT} or configure a different PORT before starting AgriMachConnect.\n`);
+        process.exitCode = 1;
+        return;
     } catch {
-        // Port is free or not responding to HTTP health check; proceed to listen
+        // Check raw TCP on 127.0.0.1:PORT so Windows 0.0.0.0 binding cannot silently shadow another app
+        if (await probeLocalPortOccupied(PORT)) {
+            console.error(`\n[ERROR] Another process is already listening on 127.0.0.1:${PORT}.`);
+            console.error(`Stop the conflicting process or configure a different PORT before starting AgriMachConnect.\n`);
+            process.exitCode = 1;
+            return;
+        }
     }
 
     const server = app.listen(PORT, HOST, () => {
@@ -231,7 +308,11 @@ async function startServer() {
         console.log(`API Health: http://127.0.0.1:${PORT}/api/health`);
         console.log("========================================================\n");
         pool.query("SELECT 1")
-            .then(() => console.log("PostgreSQL connected successfully"))
+            .then(() => {
+                console.log("PostgreSQL connected successfully");
+                startVerificationWorker(pool);
+                ensureLocalAiVerifierRunning().catch(() => {});
+            })
             .catch(error => {
                 console.error(
                     "PostgreSQL is unavailable. Start the database and verify DB_* settings in backend/.env:",
@@ -252,6 +333,8 @@ async function startServer() {
 
     function closeServer(signal) {
         console.log(`${signal} received; closing HTTP server and PostgreSQL pool.`);
+        stopVerificationWorker();
+        stopLocalAiVerifier();
         server.close(async closeError => {
             if (closeError) {
                 console.error("Backend shutdown failed:", closeError.message);
@@ -278,4 +361,16 @@ process.on("uncaughtException", (error) => {
     console.error("Uncaught Exception detected:", error);
 });
 
-startServer();
+if (require.main === module) {
+    startServer();
+}
+
+module.exports = {
+    app,
+    startServer,
+    createCorsOriginValidator,
+    parseConfiguredOrigins,
+    isLocalDevelopmentOrigin,
+    DEFAULT_DEV_ORIGINS,
+    probeLocalPortOccupied
+};

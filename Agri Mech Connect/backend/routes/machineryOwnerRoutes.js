@@ -13,11 +13,14 @@ const {
     getIndiaToday
 } = require("../utils/dateAvailability");
 const {
-    verifyListingWithAI,
-    recordVerificationAudit,
     extractListingImages,
     VERIFICATION_MESSAGES
 } = require("../utils/aiVerifier");
+const {
+    enqueueVerificationJob,
+    getTargetSlaMs,
+    refreshOverdueProcessingStatuses
+} = require("../utils/aiVerificationQueue");
 
 const router = express.Router();
 const PRICE_UNITS = ["hour", "day", "week"];
@@ -230,15 +233,39 @@ function validateListing(body, { partial = false } = {}) {
     return { fields };
 }
 
+function enrichVerificationTelemetry(listing) {
+    const slaMs = getTargetSlaMs();
+    const verStatus = String(listing.verification_status || "approved").toLowerCase();
+    const startedMs = listing.verification_started_at ? new Date(listing.verification_started_at).getTime() : null;
+    const liveElapsed = (verStatus === "processing" && Number.isFinite(startedMs))
+        ? Math.max(0, Date.now() - startedMs)
+        : (listing.verification_duration_ms != null ? Number(listing.verification_duration_ms) : null);
+    const over60s = verStatus === "processing" && liveElapsed != null && liveElapsed >= slaMs;
+    const verificationReason = over60s
+        ? VERIFICATION_MESSAGES.processing_slow
+        : listing.verification_reason;
+    return {
+        ...listing,
+        verification_elapsed_ms: liveElapsed,
+        verification_over_60s: over60s,
+        verification_reason: verificationReason
+    };
+}
+
 router.get("/", async (req, res) => {
     try {
+        await refreshOverdueProcessingStatuses(pool);
         const result = await pool.query(
             `SELECT m.id, m.owner_id, m.name, m.type, m.brand, m.model,
                     m.description, m.price, m.price_unit, m.specifications,
                     m.location, m.latitude, m.longitude, m.image_url,
-                    m.availability, m.admin_active, m.created_at,
+                    m.submitted_images, m.availability, m.admin_active, m.created_at,
                     m.verification_status, m.verification_confidence, m.verification_reason,
-                    m.ai_detected_category, m.verified_at, m.admin_verification_note,
+                    m.ai_detected_category, m.ai_raw_scores, m.verified_at,
+                    m.admin_verification_note, m.correction_requested, m.correction_note,
+                    m.verification_started_at, m.verification_completed_at,
+                    m.verification_duration_ms, m.verification_attempts,
+                    m.verification_last_error, m.verification_job_id,
                     m.availability_start_date::TEXT AS availability_start_date,
                     m.availability_end_date::TEXT AS availability_end_date,
                     m.availability_start_time::TEXT AS availability_start_time,
@@ -275,10 +302,10 @@ router.get("/", async (req, res) => {
         const enriched = result.rows.map(listing => {
             const acceptedBookings = (listing.active_bookings || []).filter(b => b.status === "accepted");
             const availabilityInfo = calculateListingAvailability(listing, acceptedBookings);
-            return {
+            return enrichVerificationTelemetry({
                 ...listing,
                 ...availabilityInfo
-            };
+            });
         });
         console.info("Owner machinery listings loaded:", {
             ownerId: req.user.id,
@@ -292,6 +319,133 @@ router.get("/", async (req, res) => {
     } catch (error) {
         console.error("Owner listing fetch failed:", error.message);
         res.status(500).json({ message: "Failed to fetch your listings" });
+    }
+});
+
+router.get("/:id/verification-status", async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) {
+        return res.status(400).json({ message: "Invalid machinery listing ID." });
+    }
+    try {
+        await refreshOverdueProcessingStatuses(pool);
+        const result = await pool.query(
+            `SELECT m.id, m.owner_id, m.name, m.type, m.image_url, m.availability, m.admin_active,
+                    m.verification_status, m.verification_confidence, m.verification_reason,
+                    m.ai_detected_category, m.ai_raw_scores, m.verified_at,
+                    m.admin_verification_note, m.correction_requested, m.correction_note,
+                    m.verification_started_at, m.verification_completed_at,
+                    m.verification_duration_ms, m.verification_attempts,
+                    m.verification_last_error, m.verification_job_id,
+                    j.status AS job_status, j.attempts AS job_attempts, j.max_attempts AS job_max_attempts,
+                    j.started_at AS job_started_at, j.completed_at AS job_completed_at,
+                    j.duration_ms AS job_duration_ms, j.last_error AS job_last_error
+             FROM machinery m
+             LEFT JOIN ai_verification_jobs j ON j.id = m.verification_job_id
+             WHERE m.id = $1 AND m.owner_id = $2`,
+            [req.params.id, req.user.id]
+        );
+        if (!result.rows.length) {
+            return res.status(404).json({ message: "Machinery listing not found." });
+        }
+        const row = enrichVerificationTelemetry(result.rows[0]);
+        res.json({
+            machinery_id: row.id,
+            name: row.name,
+            type: row.type,
+            verification_status: row.verification_status,
+            admin_active: row.admin_active,
+            availability: row.availability,
+            verification_confidence: row.verification_confidence,
+            verification_reason: row.verification_reason,
+            ai_detected_category: row.ai_detected_category,
+            ai_raw_scores: row.ai_raw_scores,
+            verified_at: row.verified_at,
+            admin_verification_note: row.admin_verification_note,
+            correction_requested: row.correction_requested,
+            correction_note: row.correction_note,
+            verification_started_at: row.verification_started_at,
+            verification_completed_at: row.verification_completed_at,
+            verification_duration_ms: row.verification_duration_ms,
+            verification_elapsed_ms: row.verification_elapsed_ms,
+            verification_over_60s: row.verification_over_60s,
+            verification_attempts: row.verification_attempts,
+            verification_last_error: row.verification_last_error,
+            verification_job_id: row.verification_job_id,
+            target_sla_ms: getTargetSlaMs(),
+            job: row.verification_job_id ? {
+                id: row.verification_job_id,
+                status: row.job_status,
+                attempts: row.job_attempts,
+                max_attempts: row.job_max_attempts,
+                started_at: row.job_started_at,
+                completed_at: row.job_completed_at,
+                duration_ms: row.job_duration_ms,
+                last_error: row.job_last_error
+            } : null
+        });
+    } catch (error) {
+        console.error("Verification status check failed:", error.message);
+        res.status(500).json({ message: "Failed to check verification status." });
+    }
+});
+
+router.post("/:id/reverify", async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) {
+        return res.status(400).json({ message: "Invalid machinery listing ID." });
+    }
+    try {
+        const existingRes = await pool.query(
+            `SELECT id, owner_id, name, type, brand, model, description, image_url, submitted_images,
+                    availability, verification_status
+             FROM machinery
+             WHERE id = $1 AND owner_id = $2`,
+            [req.params.id, req.user.id]
+        );
+        if (!existingRes.rows.length) {
+            return res.status(404).json({ message: "Machinery listing not found." });
+        }
+        const existing = existingRes.rows[0];
+        if (existing.verification_status === "processing") {
+            return res.status(202).json({
+                message: VERIFICATION_MESSAGES.processing,
+                verification_status: "processing",
+                deduplicated: true
+            });
+        }
+        const uploadedImages = extractListingImages({
+            image_url: existing.image_url,
+            images: Array.isArray(existing.submitted_images) ? existing.submitted_images : []
+        });
+        if (!uploadedImages.length) {
+            return res.status(400).json({
+                message: VERIFICATION_MESSAGES.missing_image,
+                verification_status: "rejected"
+            });
+        }
+        const enqueueRes = await enqueueVerificationJob(pool, {
+            machineryId: existing.id,
+            ownerId: req.user.id,
+            force: true,
+            listingPayload: {
+                name: existing.name,
+                type: existing.type,
+                brand: existing.brand || "",
+                model: existing.model || "",
+                description: existing.description || "",
+                image_url: uploadedImages[0],
+                images: uploadedImages,
+                requested_availability: existing.verification_status === "rejected" ? true : (existing.availability ?? true)
+            }
+        });
+        res.status(202).json({
+            message: VERIFICATION_MESSAGES.processing,
+            verification_status: "processing",
+            deduplicated: Boolean(enqueueRes.deduplicated),
+            job_id: enqueueRes.job?.id || null
+        });
+    } catch (error) {
+        console.error("Owner re-verification trigger failed:", error.message);
+        res.status(500).json({ message: "Failed to queue listing for AI re-verification." });
     }
 });
 
@@ -312,40 +466,20 @@ router.post("/", async (req, res) => {
     }
 
     try {
-        const verification = await verifyListingWithAI(pool, {
-            ownerId: req.user.id,
-            name: listing.name,
-            type: listing.type,
-            brand: listing.brand || "",
-            model: listing.model || "",
-            description: listing.description || "",
-            image_url: listing.image_url,
-            images: uploadedImages
-        });
-
-        if (verification.status === "missing_image") {
-            return res.status(400).json({
-                message: VERIFICATION_MESSAGES.missing_image,
-                verification_status: "rejected"
-            });
-        }
-
-        const isApproved = verification.status === "approved";
-        const effectiveAvailability = verification.status === "rejected"
-            ? false
-            : (listing.availability ?? true);
-        const verifiedAt = isApproved ? new Date().toISOString() : null;
+        const requestedAvailability = listing.availability ?? true;
+        const primaryImage = listing.image_url ?? uploadedImages[0] ?? null;
 
         const result = await pool.query(
             `INSERT INTO machinery
                 (owner_id, name, type, brand, model, description, price,
                  price_unit, specifications, location, latitude, longitude,
-                 image_url, availability, availability_start_date, availability_end_date,
+                 image_url, submitted_images, availability, availability_start_date, availability_end_date,
                  availability_start_time, availability_end_time,
                  admin_active, verification_status, verification_confidence,
-                 verification_reason, ai_detected_category, ai_raw_scores, verified_at)
-             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::JSONB,$10,$11,$12,$13,$14,$15,$16,$17,$18,
-                     $19,$20,$21,$22,$23,$24::JSONB,$25)
+                 verification_reason, ai_detected_category, ai_raw_scores,
+                 verified_at, verification_started_at)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::JSONB,$10,$11,$12,$13,$14::JSONB,$15,$16,$17,$18,$19,
+                     $20,$21,$22,$23,$24,$25::JSONB,$26,NOW())
              RETURNING *,
                  availability_start_date::TEXT AS availability_start_date,
                  availability_end_date::TEXT AS availability_end_date,
@@ -364,47 +498,59 @@ router.post("/", async (req, res) => {
                 listing.location,
                 listing.latitude,
                 listing.longitude,
-                listing.image_url ?? uploadedImages[0] ?? null,
-                effectiveAvailability,
+                primaryImage,
+                JSON.stringify(uploadedImages),
+                requestedAvailability,
                 listing.availability_start_date,
                 listing.availability_end_date,
                 listing.availability_start_time,
                 listing.availability_end_time,
-                isApproved,
-                verification.status,
-                verification.confidence,
-                verification.reason,
-                verification.detectedCategory,
-                JSON.stringify(verification.scores || {}),
-                verifiedAt
+                false,
+                "processing",
+                null,
+                VERIFICATION_MESSAGES.processing,
+                "Processing",
+                JSON.stringify({ queued: true, images_count: uploadedImages.length }),
+                null
             ]
         );
         const inserted = result.rows[0];
-        await recordVerificationAudit(pool, {
+
+        const enqueueRes = await enqueueVerificationJob(pool, {
             machineryId: inserted.id,
             ownerId: req.user.id,
-            imageUrl: inserted.image_url,
-            listingName: inserted.name,
-            selectedCategory: inserted.type,
-            verification
+            listingPayload: {
+                name: inserted.name,
+                type: inserted.type,
+                brand: inserted.brand || "",
+                model: inserted.model || "",
+                description: inserted.description || "",
+                image_url: primaryImage,
+                images: uploadedImages,
+                requested_availability: requestedAvailability
+            }
         });
 
-        const httpStatus = verification.status === "rejected"
-            ? 422
-            : (verification.status === "manual_review" ? 202 : 201);
+        const responseMachinery = enrichVerificationTelemetry({
+            ...inserted,
+            verification_status: "processing",
+            admin_active: false,
+            verification_job_id: enqueueRes.job?.id || inserted.verification_job_id || null,
+            verification_started_at: enqueueRes.job?.started_at || inserted.verification_started_at || new Date().toISOString()
+        });
 
-        res.status(httpStatus).json({
-            message: verification.userMessage,
-            verification_status: verification.status,
+        res.status(202).json({
+            message: VERIFICATION_MESSAGES.processing,
+            verification_status: "processing",
             verification: {
-                status: verification.status,
-                confidence: verification.confidence,
-                detected_category: verification.detectedCategory,
-                reason: verification.reason,
-                model: verification.model,
-                service_available: verification.serviceAvailable
+                status: "processing",
+                job_id: enqueueRes.job?.id || null,
+                deduplicated: Boolean(enqueueRes.deduplicated),
+                target_sla_ms: getTargetSlaMs(),
+                reason: VERIFICATION_MESSAGES.processing,
+                detected_category: "Processing"
             },
-            machinery: inserted
+            machinery: responseMachinery
         });
     } catch (error) {
         console.error("Machinery listing creation failed:", error.message);
@@ -425,7 +571,7 @@ router.put("/:id", async (req, res) => {
 
     try {
         const existingRes = await pool.query(
-            `SELECT id, owner_id, name, type, brand, model, description, image_url,
+            `SELECT id, owner_id, name, type, brand, model, description, image_url, submitted_images,
                     availability, admin_active, verification_status
              FROM machinery
              WHERE owner_id = $1`,
@@ -438,9 +584,12 @@ router.put("/:id", async (req, res) => {
 
         const visualOrTextChanged = ["name", "type", "brand", "model", "description", "image_url", "images"]
             .some(key => listing[key] !== undefined);
+        const existingImages = Array.isArray(existing.submitted_images) && existing.submitted_images.length
+            ? existing.submitted_images
+            : extractListingImages({ image_url: existing.image_url });
         const mergedImages = extractListingImages({
             image_url: listing.image_url !== undefined ? listing.image_url : existing.image_url,
-            images: listing.images
+            images: listing.images !== undefined ? listing.images : existingImages
         });
 
         if (listing.availability === true && !visualOrTextChanged &&
@@ -450,30 +599,18 @@ router.put("/:id", async (req, res) => {
             });
         }
 
-        let verification = null;
-        if (visualOrTextChanged && (mergedImages.length > 0 || listing.image_url !== undefined || listing.images !== undefined)) {
-            if (!mergedImages.length) {
-                return res.status(400).json({
-                    message: VERIFICATION_MESSAGES.missing_image,
-                    verification_status: "rejected"
-                });
-            }
-            verification = await verifyListingWithAI(pool, {
-                ownerId: req.user.id,
-                listingId: existing.id,
-                name: listing.name ?? existing.name,
-                type: listing.type ?? existing.type,
-                brand: listing.brand !== undefined ? listing.brand : (existing.brand || ""),
-                model: listing.model !== undefined ? listing.model : (existing.model || ""),
-                description: listing.description !== undefined ? listing.description : (existing.description || ""),
-                image_url: mergedImages[0],
-                images: mergedImages
+        const shouldReverify = visualOrTextChanged &&
+            (mergedImages.length > 0 || listing.image_url !== undefined || listing.images !== undefined);
+        if (shouldReverify && !mergedImages.length) {
+            return res.status(400).json({
+                message: VERIFICATION_MESSAGES.missing_image,
+                verification_status: "rejected"
             });
         }
 
-        const effectiveAvailability = verification
-            ? (verification.status === "rejected" ? false : (listing.availability ?? null))
-            : (listing.availability ?? null);
+        const requestedAvailability = listing.availability !== undefined
+            ? listing.availability
+            : (existing.verification_status === "rejected" ? true : existing.availability);
 
         const result = await pool.query(
             `UPDATE machinery
@@ -489,18 +626,23 @@ router.put("/:id", async (req, res) => {
                  latitude = COALESCE($10, latitude),
                  longitude = COALESCE($11, longitude),
                  image_url = COALESCE($12, image_url),
+                 submitted_images = CASE WHEN $24::BOOLEAN THEN $25::JSONB ELSE submitted_images END,
                  availability = COALESCE($13, availability),
                  availability_start_date = CASE WHEN $14 THEN $15::DATE ELSE availability_start_date END,
                  availability_end_date = CASE WHEN $16 THEN $17::DATE ELSE availability_end_date END,
                  availability_start_time = CASE WHEN $18 THEN $19::TIME ELSE availability_start_time END,
                  availability_end_time = CASE WHEN $20 THEN $21::TIME ELSE availability_end_time END,
-                 admin_active = CASE WHEN $24::BOOLEAN THEN $25 ELSE admin_active END,
-                 verification_status = CASE WHEN $24::BOOLEAN THEN $26 ELSE verification_status END,
-                 verification_confidence = CASE WHEN $24::BOOLEAN THEN $27 ELSE verification_confidence END,
-                 verification_reason = CASE WHEN $24::BOOLEAN THEN $28 ELSE verification_reason END,
-                 ai_detected_category = CASE WHEN $24::BOOLEAN THEN $29 ELSE ai_detected_category END,
-                 ai_raw_scores = CASE WHEN $24::BOOLEAN THEN $30::JSONB ELSE ai_raw_scores END,
-                 verified_at = CASE WHEN $24::BOOLEAN THEN $31 ELSE verified_at END
+                 admin_active = CASE WHEN $24::BOOLEAN THEN FALSE ELSE admin_active END,
+                 verification_status = CASE WHEN $24::BOOLEAN THEN 'processing' ELSE verification_status END,
+                 verification_confidence = CASE WHEN $24::BOOLEAN THEN NULL ELSE verification_confidence END,
+                 verification_reason = CASE WHEN $24::BOOLEAN THEN $26 ELSE verification_reason END,
+                 ai_detected_category = CASE WHEN $24::BOOLEAN THEN 'Processing' ELSE ai_detected_category END,
+                 verified_at = CASE WHEN $24::BOOLEAN THEN NULL ELSE verified_at END,
+                 verification_started_at = CASE WHEN $24::BOOLEAN THEN NOW() ELSE verification_started_at END,
+                 verification_completed_at = CASE WHEN $24::BOOLEAN THEN NULL ELSE verification_completed_at END,
+                 verification_duration_ms = CASE WHEN $24::BOOLEAN THEN NULL ELSE verification_duration_ms END,
+                 verification_last_error = CASE WHEN $24::BOOLEAN THEN NULL ELSE verification_last_error END,
+                 correction_requested = CASE WHEN $24::BOOLEAN THEN FALSE ELSE correction_requested END
              WHERE id = $22 AND owner_id = $23
              RETURNING *,
                  availability_start_date::TEXT AS availability_start_date,
@@ -519,8 +661,8 @@ router.put("/:id", async (req, res) => {
                 listing.location ?? null,
                 listing.latitude ?? null,
                 listing.longitude ?? null,
-                listing.image_url ?? null,
-                effectiveAvailability,
+                listing.image_url ?? (shouldReverify ? mergedImages[0] : null),
+                shouldReverify ? requestedAvailability : (listing.availability ?? null),
                 listing.availability_start_date !== undefined,
                 listing.availability_start_date ?? null,
                 listing.availability_end_date !== undefined,
@@ -531,45 +673,55 @@ router.put("/:id", async (req, res) => {
                 listing.availability_end_time ?? null,
                 req.params.id,
                 req.user.id,
-                Boolean(verification),
-                verification ? (verification.status === "approved") : null,
-                verification ? verification.status : null,
-                verification ? verification.confidence : null,
-                verification ? verification.reason : null,
-                verification ? verification.detectedCategory : null,
-                verification ? JSON.stringify(verification.scores || {}) : null,
-                verification && verification.status === "approved" ? new Date().toISOString() : null
+                shouldReverify,
+                JSON.stringify(mergedImages),
+                VERIFICATION_MESSAGES.processing
             ]
         );
         if (!result.rows.length) {
             return res.status(404).json({ message: "Machinery listing not found" });
         }
         const updated = result.rows[0];
-        if (verification) {
-            await recordVerificationAudit(pool, {
+        let enqueueRes = null;
+        if (shouldReverify) {
+            enqueueRes = await enqueueVerificationJob(pool, {
                 machineryId: updated.id,
                 ownerId: req.user.id,
-                imageUrl: updated.image_url,
-                listingName: updated.name,
-                selectedCategory: updated.type,
-                verification
+                listingPayload: {
+                    name: updated.name,
+                    type: updated.type,
+                    brand: updated.brand || "",
+                    model: updated.model || "",
+                    description: updated.description || "",
+                    image_url: updated.image_url || mergedImages[0],
+                    images: mergedImages,
+                    requested_availability: requestedAvailability
+                }
             });
         }
-        const httpStatus = verification?.status === "rejected"
-            ? 422
-            : (verification?.status === "manual_review" ? 202 : 200);
+
+        const httpStatus = shouldReverify ? 202 : 200;
+        const enriched = enrichVerificationTelemetry({
+            ...updated,
+            ...(shouldReverify ? {
+                verification_status: "processing",
+                admin_active: false,
+                verification_job_id: enqueueRes?.job?.id || updated.verification_job_id || null
+            } : {})
+        });
+
         res.status(httpStatus).json({
-            message: verification ? verification.userMessage : "Machinery updated successfully",
-            verification_status: verification?.status || updated.verification_status || "approved",
-            verification: verification ? {
-                status: verification.status,
-                confidence: verification.confidence,
-                detected_category: verification.detectedCategory,
-                reason: verification.reason,
-                model: verification.model,
-                service_available: verification.serviceAvailable
+            message: shouldReverify ? VERIFICATION_MESSAGES.processing : "Machinery updated successfully",
+            verification_status: enriched.verification_status || "approved",
+            verification: shouldReverify ? {
+                status: "processing",
+                job_id: enqueueRes?.job?.id || null,
+                deduplicated: Boolean(enqueueRes?.deduplicated),
+                target_sla_ms: getTargetSlaMs(),
+                reason: VERIFICATION_MESSAGES.processing,
+                detected_category: "Processing"
             } : null,
-            machinery: updated
+            machinery: enriched
         });
     } catch (error) {
         console.error("Machinery listing update failed:", error.message);

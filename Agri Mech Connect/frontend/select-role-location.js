@@ -72,6 +72,11 @@
     let mapTileErrorTimer = null;
     let lastPhotonRequestAt = 0;
     let searchRequestId = 0;
+    let reverseRequestId = 0;
+    let inFlightReversePromise = null;
+    let isSavingLocation = false;
+    let highlightedResultIndex = -1;
+    let currentSearchItems = [];
     let photonQueue = Promise.resolve();
 
     /**
@@ -100,10 +105,26 @@
         return 6371 * angle;
     }
 
-    function showMessage(text, isError = true) {
+    function showMessage(text, variant = "error") {
         if (!message) return;
-        message.textContent = text;
-        message.className = `form-feedback ${isError ? "error" : "success"}`;
+        const cleanText = typeof text === "string" ? text.trim() : "";
+        message.textContent = cleanText;
+        if (!cleanText) {
+            message.className = "form-feedback role-location-feedback";
+            return;
+        }
+        const resolvedVariant = variant === false ? "success" : variant === true ? "error" : variant;
+        message.className = `form-feedback role-location-feedback ${resolvedVariant}`;
+    }
+
+    function clearMessage() {
+        showMessage("", "");
+    }
+
+    function cleanAdminText(value) {
+        return typeof value === "string"
+            ? value.replace(/\s+(taluk|taluka|tahsil|tehsil|district)$/i, "").trim()
+            : "";
     }
 
     function validCoordinates(latitude, longitude) {
@@ -116,38 +137,95 @@
     }
 
     /**
-     * Parse structured components from reverse geocode properties or raw address string
+     * Parse structured components from Nominatim/Photon properties or formatted address string
      */
     function parseAddressComponents(rawAddress, properties = null) {
         if (properties && typeof properties === "object") {
-            const villageName = properties.name || properties.locality || properties.village || properties.hamlet || properties.town || "";
-            const county = properties.county || "";
-            const district = properties.district || properties.city || "";
-            const talukDistrictList = [county, district].filter(Boolean).filter((v, i, a) => a.indexOf(v) === i);
-            const talukDistrictStr = talukDistrictList.length ? talukDistrictList.join(", ") : "Dakshina Kannada";
-            const state = properties.state || "Karnataka";
-            const country = properties.country || "India";
+            const addr = properties.address && typeof properties.address === "object"
+                ? properties.address
+                : properties;
+            const villageName = (
+                addr.village ||
+                addr.hamlet ||
+                addr.village_district ||
+                addr.suburb ||
+                addr.neighbourhood ||
+                addr.locality ||
+                addr.town ||
+                addr.name ||
+                properties.name ||
+                addr.city ||
+                ""
+            ).trim();
+            const taluk = cleanAdminText(addr.taluk || addr.county || addr.subdistrict || addr.municipality || "");
+            const district = cleanAdminText(addr.state_district || addr.district || (addr.city && addr.city !== villageName ? addr.city : "") || "");
+            const talukDistrictList = [taluk, district]
+                .filter(Boolean)
+                .filter((v, i, a) => a.findIndex(item => item.toLowerCase() === v.toLowerCase()) === i);
+            const talukDistrictStr = talukDistrictList.length
+                ? talukDistrictList.join(", ")
+                : (rawAddress ? parseAddressComponents(rawAddress, null).talukDistrict : "Dakshina Kannada");
+            const state = addr.state || "Karnataka";
+            const country = addr.country || "India";
 
             return {
                 village: villageName || (rawAddress ? rawAddress.split(",")[0].trim() : "Sullia"),
                 talukDistrict: talukDistrictStr,
-                stateCountry: `${state}, ${country}`
+                stateCountry: [state, country].filter(Boolean).join(", ")
             };
         }
 
-        const segments = (rawAddress || "").split(",").map(s => s.trim()).filter(Boolean);
-        const village = segments[0] || "Sullia";
-        const talukDistrict = segments.length > 2 ? segments[1] : (segments[1] || "Dakshina Kannada");
-        const stateCountry = segments.length > 2 ? segments.slice(2).join(", ") : "Karnataka, India";
+        const segments = (rawAddress || "")
+            .split(",")
+            .map(s => s.trim())
+            .filter(part => part && !/^\d{5,6}$/.test(part));
 
-        return { village, talukDistrict, stateCountry };
+        if (!segments.length) {
+            return {
+                village: "Sullia",
+                talukDistrict: "Sullia, Dakshina Kannada",
+                stateCountry: "Karnataka, India"
+            };
+        }
+
+        const village = segments[0] || "Sullia";
+        if (segments.length <= 2) {
+            return {
+                village,
+                talukDistrict: segments[1] || "Dakshina Kannada",
+                stateCountry: "Karnataka, India"
+            };
+        }
+        if (segments.length === 3) {
+            return {
+                village,
+                talukDistrict: segments[1],
+                stateCountry: `${segments[2]}, India`
+            };
+        }
+
+        const country = segments[segments.length - 1];
+        const state = segments[segments.length - 2];
+        const midSegments = segments
+            .slice(1, segments.length - 2)
+            .map(cleanAdminText)
+            .filter(Boolean)
+            .filter((v, i, a) => a.findIndex(item => item.toLowerCase() === v.toLowerCase()) === i);
+
+        return {
+            village,
+            talukDistrict: midSegments.slice(-2).join(", ") || "Dakshina Kannada",
+            stateCountry: `${state}, ${country}`
+        };
     }
 
     function locationPartsFromGeo(geo) {
         const fallback = parseAddressComponents(geo?.displayName || "");
-        const talukDistrictList = [geo?.taluk, geo?.district]
+        const taluk = cleanAdminText(geo?.taluk || "");
+        const district = cleanAdminText(geo?.district || "");
+        const talukDistrictList = [taluk, district]
             .filter(Boolean)
-            .filter((v, i, a) => a.indexOf(v) === i);
+            .filter((v, i, a) => a.findIndex(item => item.toLowerCase() === v.toLowerCase()) === i);
         const stateCountryList = [geo?.state, geo?.country].filter(Boolean);
         return {
             village: geo?.village || fallback.village,
@@ -156,16 +234,31 @@
         };
     }
 
+    function applyRoleBadgeForUser(role) {
+        const titleEl = document.getElementById("roleBadgeTitle");
+        const descEl = document.getElementById("roleBadgeDescription");
+        const iconEl = document.querySelector?.(".farmer-account-badge-card .badge-icon-box");
+        if (role === "owner") {
+            if (iconEl) iconEl.textContent = "🚜";
+            if (titleEl) titleEl.textContent = t("location.ownerAccount", "Machinery Owner Account");
+            if (descEl) descEl.textContent = t("location.ownerBadgeDesc", "Your Machinery Owner role is permanent. Confirm your base service location within 25 km of Sullia.");
+        } else {
+            if (iconEl) iconEl.textContent = "🌾";
+            if (titleEl) titleEl.textContent = t("location.farmerAccount", "Farmer Account");
+            if (descEl) descEl.textContent = t("location.farmerBadgeDesc", "Your Farmer role is permanent and cannot be modified.");
+        }
+    }
+
     function savedLocationFromUser(user) {
-        const latitudeValue = user.farm_latitude ?? user.selected_latitude;
-        const longitudeValue = user.farm_longitude ?? user.selected_longitude;
+        const latitudeValue = user.selected_latitude ?? user.farm_latitude;
+        const longitudeValue = user.selected_longitude ?? user.farm_longitude;
         if (latitudeValue == null || longitudeValue == null) return;
 
         const latitude = Number(latitudeValue);
         const longitude = Number(longitudeValue);
         if (validCoordinates(latitude, longitude)) {
             selectedCoordinates = { latitude, longitude };
-            selectedLocation = user.farm_location || user.selected_location || selectedLocation;
+            selectedLocation = user.selected_location || user.farm_location || selectedLocation;
             locationParts = parseAddressComponents(selectedLocation);
         }
     }
@@ -182,7 +275,8 @@
     /**
      * Render the selected location card, status badges, distance, and submit button state
      */
-    function renderSelection() {
+    function renderSelection(options = {}) {
+        const { syncWarning = true } = options;
         if (selectedLocationName) selectedLocationName.textContent = selectedLocation;
         if (selectedVillage) selectedVillage.textContent = locationParts.village || "Sullia";
         if (selectedTalukDistrict) selectedTalukDistrict.textContent = locationParts.talukDistrict || "Dakshina Kannada";
@@ -201,7 +295,7 @@
         const insideRadius = hasValidLocation && distance <= radiusKm;
 
         if (selectedDistanceKm) {
-            selectedDistanceKm.textContent = `${distance.toFixed(1)} km`;
+            selectedDistanceKm.textContent = Number.isFinite(distance) ? `${distance.toFixed(1)} km` : "—";
         }
 
         // Update radius status badge (Green inside vs Red outside)
@@ -228,7 +322,22 @@
 
         // Disable Save & Continue if outside service area or coordinates invalid
         if (submitButton) {
-            submitButton.disabled = !insideRadius;
+            submitButton.disabled = isSavingLocation || !insideRadius;
+        }
+
+        // Surface clear out-of-radius warning banner when outside 25 km and clear stale warning when valid
+        if (syncWarning && !isSavingLocation) {
+            if (hasValidLocation && !insideRadius) {
+                showMessage(
+                    t(
+                        "location.errorOutsideRadiusDetailed",
+                        `${locationParts.village || "Selected location"} is ${distance.toFixed(1)} km from Sullia (outside the ${radiusKm} km service area). Choose a village or move the pin within ${radiusKm} km of Sullia to enable Save & Continue.`
+                    ),
+                    "warning"
+                );
+            } else if (insideRadius && message?.className?.includes("warning")) {
+                clearMessage();
+            }
         }
 
         // Toggle clear search button visibility
@@ -245,13 +354,24 @@
         }
     }
 
-    function selectCoordinates(latitude, longitude, label, reverseGeocode = false, zoom, properties = null) {
+    function selectCoordinates(latitude, longitude, label, reverseGeocode = false, zoom, properties = null, options = {}) {
+        const { panOnly = false, clearOldFeedback = true } = options;
         if (!validCoordinates(latitude, longitude)) {
-            showMessage(t("location.errorInvalidLocation", "The selected map location has invalid coordinates. Choose another location."));
+            showMessage(t("location.errorInvalidLocation", "The selected map location has invalid coordinates. Choose another location."), "error");
             return;
         }
         selectedCoordinates = { latitude, longitude };
-        if (label) {
+        if (clearOldFeedback) {
+            clearMessage();
+        }
+        if (reverseGeocode) {
+            selectedLocation = t("location.lookingUpAddress", `Pinned location (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`);
+            locationParts = {
+                village: t("location.lookingUpVillage", "Looking up village…"),
+                talukDistrict: t("location.lookingUpDistrict", "Updating Taluk & District…"),
+                stateCountry: "Karnataka, India"
+            };
+        } else if (label) {
             selectedLocation = label;
             locationParts = parseAddressComponents(label, properties);
         }
@@ -259,12 +379,18 @@
         renderSelection();
 
         if (activeProvider === "osm" && activeMap) {
-            activeMap.setView([latitude, longitude], zoom ?? activeMap.getZoom());
+            if (panOnly && typeof activeMap.panTo === "function") {
+                activeMap.panTo([latitude, longitude]);
+            } else {
+                activeMap.setView([latitude, longitude], zoom ?? activeMap.getZoom());
+            }
         } else if (activeProvider === "google" && activeMap) {
             activeMap.setCenter({ lat: latitude, lng: longitude });
-            if (zoom != null) activeMap.setZoom(zoom);
+            if (zoom != null && !panOnly) activeMap.setZoom(zoom);
         }
-        if (reverseGeocode) scheduleReverseGeocode(latitude, longitude);
+        if (reverseGeocode) {
+            scheduleReverseGeocode(latitude, longitude);
+        }
     }
 
     function invalidateOsmMap() {
@@ -386,13 +512,22 @@
 
         // Click to place marker
         activeMap.on("click", event => {
-            selectCoordinates(event.latlng.lat, event.latlng.lng, "Selected map location", true);
+            selectCoordinates(event.latlng.lat, event.latlng.lng, "", true, undefined, null, { panOnly: true });
         });
 
-        // Drag to place marker
+        // Update coordinates & radius live while dragging marker
+        mapMarker.on("drag", event => {
+            const point = event.target.getLatLng();
+            if (validCoordinates(point.lat, point.lng)) {
+                selectedCoordinates = { latitude: point.lat, longitude: point.lng };
+                renderSelection();
+            }
+        });
+
+        // Drag to place marker and resolve village/taluk/district
         mapMarker.on("dragend", event => {
             const point = event.target.getLatLng();
-            selectCoordinates(point.lat, point.lng, selectedLocation, true);
+            selectCoordinates(point.lat, point.lng, "", true, undefined, null, { panOnly: true });
         });
 
         activeProvider = "osm";
@@ -457,11 +592,11 @@
         });
 
         activeMap.addListener("click", event => {
-            selectCoordinates(event.latLng.lat(), event.latLng.lng(), "Selected map location", true);
+            selectCoordinates(event.latLng.lat(), event.latLng.lng(), "", true, undefined, null, { panOnly: true });
         });
 
         mapMarker.addListener("dragend", event => {
-            selectCoordinates(event.latLng.lat(), event.latLng.lng(), selectedLocation, true);
+            selectCoordinates(event.latLng.lat(), event.latLng.lng(), "", true, undefined, null, { panOnly: true });
         });
 
         activeProvider = "google";
@@ -537,132 +672,307 @@
         });
     }
 
-    function renderSearchResults(features) {
+    function normalizeSearchCandidate(rawItem) {
+        if (!rawItem || typeof rawItem !== "object") return null;
+        if (rawItem.geometry && Array.isArray(rawItem.geometry.coordinates)) {
+            const [lng, lat] = rawItem.geometry.coordinates;
+            if (!validCoordinates(Number(lat), Number(lng))) return null;
+            const props = rawItem.properties || {};
+            const parsed = parseAddressComponents(photonLabel(props), props);
+            const displayName = photonLabel(props) || [parsed.village, parsed.talukDistrict, parsed.stateCountry].filter(Boolean).join(", ");
+            const dist = distanceKm(mapCenter, { latitude: Number(lat), longitude: Number(lng) });
+            return {
+                displayName,
+                village: parsed.village,
+                talukDistrict: parsed.talukDistrict,
+                stateCountry: parsed.stateCountry,
+                latitude: Number(lat),
+                longitude: Number(lng),
+                distanceKm: dist,
+                withinServiceArea: dist <= radiusKm,
+                properties: props
+            };
+        }
+
+        const lat = Number(rawItem.latitude ?? rawItem.lat);
+        const lng = Number(rawItem.longitude ?? rawItem.lng ?? rawItem.lon);
+        if (!validCoordinates(lat, lng)) return null;
+        const props = rawItem.address || rawItem;
+        const parsed = (rawItem.village || rawItem.taluk || rawItem.district)
+            ? locationPartsFromGeo({
+                displayName: rawItem.displayName || rawItem.name || "",
+                village: rawItem.village || rawItem.name,
+                taluk: rawItem.taluk,
+                district: rawItem.district,
+                state: rawItem.state,
+                country: rawItem.country
+            })
+            : parseAddressComponents(rawItem.displayName || rawItem.name || "", props);
+        const dist = distanceKm(mapCenter, { latitude: lat, longitude: lng });
+        return {
+            displayName: rawItem.displayName || [parsed.village, parsed.talukDistrict, parsed.stateCountry].filter(Boolean).join(", "),
+            village: parsed.village,
+            talukDistrict: parsed.talukDistrict,
+            stateCountry: parsed.stateCountry,
+            latitude: lat,
+            longitude: lng,
+            distanceKm: dist,
+            withinServiceArea: dist <= radiusKm,
+            properties: props
+        };
+    }
+
+    function applySelectedCandidate(candidate) {
+        if (!candidate) return;
+        resultsContainer.hidden = true;
+        highlightedResultIndex = -1;
+        if (searchInput) searchInput.value = candidate.village || candidate.displayName.split(",")[0].trim();
+        selectCoordinates(
+            candidate.latitude,
+            candidate.longitude,
+            candidate.displayName,
+            false,
+            14,
+            candidate.properties,
+            { clearOldFeedback: true }
+        );
+        // Enrich missing Taluk/District asynchronously if needed without overwriting user's chosen village
+        if (!candidate.properties?.taluk && !candidate.properties?.county && !candidate.properties?.state_district) {
+            scheduleReverseGeocode(candidate.latitude, candidate.longitude, { preserveVillage: candidate.village });
+        }
+    }
+
+    function renderSearchResults(candidates) {
         resultsContainer.replaceChildren();
-        if (!features.length) {
+        currentSearchItems = candidates;
+        highlightedResultIndex = -1;
+
+        if (!candidates.length) {
             const empty = document.createElement("p");
             empty.className = "location-search-empty";
-            empty.textContent = t("location.noPlacesFound", "No matching places were found within 25 km. Try another spelling or refine your search.");
+            empty.textContent = t("location.noPlacesFound", "No matching villages or towns were found. Try another spelling or pin your location directly on the map.");
             resultsContainer.append(empty);
             resultsContainer.hidden = false;
             return;
         }
 
-        features.forEach(feature => {
-            const [longitude, latitude] = feature.geometry.coordinates;
-            const label = photonLabel(feature.properties);
-            if (!label || !Number.isFinite(latitude) || !Number.isFinite(longitude)) return;
+        candidates.forEach((candidate, idx) => {
             const result = document.createElement("button");
             result.type = "button";
             result.className = "location-search-result";
             result.setAttribute("role", "option");
-            result.innerHTML = `<span class="res-pin-icon" aria-hidden="true">📍</span> <span class="res-label">${label}</span>`;
+            result.setAttribute("aria-selected", "false");
+
+            const mainWrap = document.createElement("span");
+            mainWrap.className = "res-main";
+
+            const iconSpan = document.createElement("span");
+            iconSpan.className = "res-pin-icon";
+            iconSpan.setAttribute("aria-hidden", "true");
+            iconSpan.textContent = "📍";
+
+            const textGroup = document.createElement("span");
+            textGroup.className = "res-text-group";
+
+            const titleSpan = document.createElement("span");
+            titleSpan.className = "res-title";
+            titleSpan.textContent = candidate.village;
+
+            const subSpan = document.createElement("span");
+            subSpan.className = "res-label";
+            subSpan.textContent = [candidate.talukDistrict, candidate.stateCountry].filter(Boolean).join(" · ") || candidate.displayName;
+
+            textGroup.append(titleSpan, subSpan);
+            mainWrap.append(iconSpan, textGroup);
+
+            const badgeSpan = document.createElement("span");
+            badgeSpan.className = `res-distance-pill ${candidate.withinServiceArea ? "inside" : "outside"}`;
+            badgeSpan.textContent = candidate.withinServiceArea
+                ? `${candidate.distanceKm.toFixed(1)} km · Within ${radiusKm} km`
+                : `${candidate.distanceKm.toFixed(1)} km · Outside ${radiusKm} km`;
+
+            result.append(mainWrap, badgeSpan);
             result.addEventListener("click", () => {
-                resultsContainer.hidden = true;
-                if (searchInput) searchInput.value = feature.properties.name || label.split(",")[0].trim();
-                selectCoordinates(latitude, longitude, label, false, 15, feature.properties);
+                applySelectedCandidate(candidates[idx]);
             });
             resultsContainer.append(result);
         });
         resultsContainer.hidden = resultsContainer.childElementCount === 0;
     }
 
-    function showSearchStatus(text) {
+    function showSearchStatus(text, isLoading = false) {
         resultsContainer.replaceChildren();
+        currentSearchItems = [];
+        highlightedResultIndex = -1;
         const status = document.createElement("p");
-        status.className = "location-search-empty";
-        status.textContent = text;
+        status.className = isLoading
+            ? "location-search-empty location-search-loading"
+            : "location-search-empty";
+        if (isLoading) {
+            const spinner = document.createElement("span");
+            spinner.className = "location-search-spinner";
+            spinner.setAttribute("aria-hidden", "true");
+            status.append(spinner);
+        }
+        const label = document.createElement("span");
+        label.textContent = text;
+        status.append(label);
         resultsContainer.append(status);
         resultsContainer.hidden = false;
     }
 
     async function searchLocations(query) {
         const requestId = ++searchRequestId;
-        const variants = searchQueries(query);
-        const allFeatures = [];
+        const currentLang = window.AgriMachI18n?.getLanguage ? window.AgriMachI18n.getLanguage() : "en";
+        let rawCandidates = [];
+
         try {
-            for (const variant of variants) {
-                const url = new URL(PHOTON_API_URL);
-                url.searchParams.set("q", `${variant} Sullia Dakshina Kannada Karnataka India`);
-                url.searchParams.set("lat", String(mapCenter.latitude));
-                url.searchParams.set("lon", String(mapCenter.longitude));
-                url.searchParams.set("limit", "10");
-                url.searchParams.set("lang", "en");
-                const result = await photonRequest(url);
-                if (requestId !== searchRequestId || searchInput.value.trim() !== query) return;
-                const nearbyFeatures = (result.features || []).filter(feature => {
-                    const [longitude, latitude] = feature.geometry.coordinates;
-                    return Number.isFinite(latitude) &&
-                        Number.isFinite(longitude) &&
-                        distanceKm(mapCenter, { latitude, longitude }) <= radiusKm &&
-                        matchesSearchQuery(feature, query);
-                });
-                allFeatures.push(...nearbyFeatures);
-                if (nearbyFeatures.length) break;
-            }
-            if (requestId !== searchRequestId || searchInput.value.trim() !== query) return;
-            const unique = new Map();
-            allFeatures.forEach(feature => {
-                const [longitude, latitude] = feature.geometry.coordinates;
-                if (
-                    Number.isFinite(latitude) &&
-                    Number.isFinite(longitude) &&
-                    distanceKm(mapCenter, { latitude, longitude }) <= radiusKm
-                ) {
-                    const label = photonLabel(feature.properties);
-                    if (label) unique.set(`${latitude},${longitude},${label}`, feature);
+            // 1. Prefer unified backend + map-config localized search (handles Nominatim User-Agent & real OSM data)
+            if (window.AGRIMACHCONNECT_MAP_CONFIG?.searchLocalized) {
+                const localized = await window.AGRIMACHCONNECT_MAP_CONFIG.searchLocalized(query, currentLang);
+                if (Array.isArray(localized) && localized.length) {
+                    rawCandidates.push(...localized);
                 }
+            } else if (window.AgriMachApi?.request) {
+                const backendSearch = await window.AgriMachApi.request(
+                    `/auth/location-search?q=${encodeURIComponent(query)}&lang=${encodeURIComponent(currentLang)}`,
+                    { noRetry: true, timeoutMs: 7000, quietNetworkUi: true }
+                );
+                if (Array.isArray(backendSearch?.results) && backendSearch.results.length) {
+                    rawCandidates.push(...backendSearch.results);
+                }
+            }
+
+            if (requestId !== searchRequestId || (searchInput && searchInput.value.trim() !== query)) return;
+
+            // 2. Fallback to Photon direct query if localized helper returned 0 items
+            if (rawCandidates.length === 0) {
+                const variants = searchQueries(query);
+                for (const variant of variants) {
+                    const url = new URL(PHOTON_API_URL);
+                    url.searchParams.set("q", variant);
+                    url.searchParams.set("lat", String(mapCenter.latitude));
+                    url.searchParams.set("lon", String(mapCenter.longitude));
+                    url.searchParams.set("limit", "10");
+                    url.searchParams.set("lang", "en");
+                    const result = await photonRequest(url);
+                    if (requestId !== searchRequestId || (searchInput && searchInput.value.trim() !== query)) return;
+                    const matched = (result.features || []).filter(feature => {
+                        const coords = feature?.geometry?.coordinates;
+                        return Array.isArray(coords) &&
+                            validCoordinates(Number(coords[1]), Number(coords[0])) &&
+                            matchesSearchQuery(feature, query);
+                    });
+                    rawCandidates.push(...matched);
+                    if (matched.length) break;
+                }
+            }
+
+            if (requestId !== searchRequestId || (searchInput && searchInput.value.trim() !== query)) return;
+
+            const unique = new Map();
+            rawCandidates
+                .map(normalizeSearchCandidate)
+                .filter(Boolean)
+                .forEach(candidate => {
+                    const key = `${candidate.village.toLowerCase()}|${candidate.latitude.toFixed(3)}|${candidate.longitude.toFixed(3)}`;
+                    if (!unique.has(key)) unique.set(key, candidate);
+                });
+
+            const sorted = Array.from(unique.values()).sort((a, b) => {
+                if (a.withinServiceArea !== b.withinServiceArea) {
+                    return a.withinServiceArea ? -1 : 1;
+                }
+                return a.distanceKm - b.distanceKm;
             });
-            renderSearchResults(Array.from(unique.values()));
+
+            renderSearchResults(sorted);
         } catch (error) {
-            if (requestId !== searchRequestId || searchInput.value.trim() !== query) return;
-            resultsContainer.replaceChildren();
-            const failure = document.createElement("p");
-            failure.className = "location-search-empty";
-            failure.textContent = t("location.searchUnavailable", "Location search is temporarily unavailable. Check your connection and try again.");
-            resultsContainer.append(failure);
-            resultsContainer.hidden = false;
+            if (requestId !== searchRequestId || (searchInput && searchInput.value.trim() !== query)) return;
+            showSearchStatus(t("location.searchUnavailable", "Location search is temporarily unavailable. Check your internet connection or select your location directly on the map."), false);
             console.error("Village search failed:", error);
         }
     }
 
-    function scheduleReverseGeocode(latitude, longitude) {
+    function scheduleReverseGeocode(latitude, longitude, options = {}) {
+        const { preserveVillage = "" } = options;
         clearTimeout(reverseTimer);
-        reverseTimer = setTimeout(async () => {
-            const currentLang = window.AgriMachI18n?.getLanguage ? window.AgriMachI18n.getLanguage() : "en";
-            if (window.AGRIMACHCONNECT_MAP_CONFIG?.reverseGeocodeLocalized) {
+        const requestId = ++reverseRequestId;
+
+        inFlightReversePromise = new Promise((resolve) => {
+            reverseTimer = setTimeout(async () => {
+                const currentLang = window.AgriMachI18n?.getLanguage ? window.AgriMachI18n.getLanguage() : "en";
                 try {
-                    const geo = await window.AGRIMACHCONNECT_MAP_CONFIG.reverseGeocodeLocalized(latitude, longitude, currentLang);
-                    if (geo && geo.displayName) {
-                        selectedLocation = geo.displayName;
-                        locationParts = locationPartsFromGeo(geo);
-                        renderSelection();
+                    let resolvedGeo = null;
+                    if (window.AGRIMACHCONNECT_MAP_CONFIG?.reverseGeocodeLocalized) {
+                        try {
+                            resolvedGeo = await window.AGRIMACHCONNECT_MAP_CONFIG.reverseGeocodeLocalized(latitude, longitude, currentLang);
+                        } catch (e) {
+                            console.warn("Localized reverse geocode fallback:", e);
+                        }
+                    }
+
+                    if (!resolvedGeo?.displayName) {
+                        try {
+                            const url = new URL(PHOTON_REVERSE_URL);
+                            url.searchParams.set("lat", String(latitude));
+                            url.searchParams.set("lon", String(longitude));
+                            url.searchParams.set("lang", "en");
+                            const result = await photonRequest(url);
+                            const feature = result.features?.[0];
+                            if (feature) {
+                                const label = photonLabel(feature.properties);
+                                if (label) {
+                                    const parsed = parseAddressComponents(label, feature.properties);
+                                    resolvedGeo = {
+                                        displayName: label,
+                                        village: parsed.village,
+                                        talukDistrict: parsed.talukDistrict,
+                                        stateCountry: parsed.stateCountry,
+                                        fromPhoton: true
+                                    };
+                                }
+                            }
+                        } catch (err) {
+                            console.warn("Could not look up the selected address:", err.message);
+                        }
+                    }
+
+                    if (requestId !== reverseRequestId) {
+                        resolve();
                         return;
                     }
-                } catch (e) {
-                    console.warn("Localized reverse geocode fallback:", e);
-                }
-            }
 
-            try {
-                const url = new URL(PHOTON_REVERSE_URL);
-                url.searchParams.set("lat", String(latitude));
-                url.searchParams.set("lon", String(longitude));
-                url.searchParams.set("lang", "en");
-                const result = await photonRequest(url);
-                const feature = result.features?.[0];
-                if (feature) {
-                    const label = photonLabel(feature.properties);
-                    if (label) {
-                        selectedLocation = label;
-                        locationParts = parseAddressComponents(label, feature.properties);
-                        renderSelection();
+                    if (resolvedGeo?.displayName) {
+                        const nextParts = resolvedGeo.fromPhoton
+                            ? {
+                                village: resolvedGeo.village,
+                                talukDistrict: resolvedGeo.talukDistrict,
+                                stateCountry: resolvedGeo.stateCountry
+                            }
+                            : locationPartsFromGeo(resolvedGeo);
+                        if (preserveVillage) {
+                            nextParts.village = preserveVillage;
+                        }
+                        locationParts = nextParts;
+                        selectedLocation = preserveVillage && resolvedGeo.displayName && !resolvedGeo.displayName.toLowerCase().includes(preserveVillage.toLowerCase())
+                            ? `${preserveVillage}, ${nextParts.talukDistrict}, ${nextParts.stateCountry}`
+                            : resolvedGeo.displayName;
+                    } else if (!preserveVillage) {
+                        selectedLocation = `Pinned location (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`;
+                        locationParts = {
+                            village: `Pinned (${latitude.toFixed(4)}, ${longitude.toFixed(4)})`,
+                            talukDistrict: "Dakshina Kannada",
+                            stateCountry: "Karnataka, India"
+                        };
                     }
+                    renderSelection();
+                } finally {
+                    resolve();
                 }
-            } catch (error) {
-                console.warn("Could not look up the selected address:", error.message);
-            }
-        }, 350);
+            }, 200);
+        });
+        return inFlightReversePromise;
     }
 
     async function loadLocationConfig() {
@@ -743,6 +1053,7 @@
             if (currentUser.role === "owner" || currentUser.role === "farmer") {
                 selectedRole = currentUser.role;
             }
+            applyRoleBadgeForUser(selectedRole);
             savedLocationFromUser(currentUser);
         }
         updateOsmMapLocation();
@@ -774,7 +1085,7 @@
         localStorage.removeItem("rolePermissionsToken");
     });
 
-    // Search Input debounce
+    // Search Input debounce + Enter/Keyboard support
     searchInput?.addEventListener("input", () => {
         clearTimeout(searchTimer);
         searchRequestId += 1;
@@ -782,17 +1093,65 @@
         if (clearSearchBtn) {
             clearSearchBtn.hidden = query.length === 0;
         }
+        if (message?.className?.includes("error")) {
+            clearMessage();
+        }
         if (query.length < 2) {
             resultsContainer.hidden = true;
             resultsContainer.replaceChildren();
+            currentSearchItems = [];
             return;
         }
         searchTimer = setTimeout(() => {
-            showSearchStatus(t("location.searchingVillages", "Searching nearby villages…"));
+            showSearchStatus(t("location.searchingVillages", "Searching villages and Gram Panchayats…"), true);
             searchLocations(query).catch(error => {
                 console.warn("Village search aborted or failed:", error);
             });
-        }, 450);
+        }, 350);
+    });
+
+    searchInput?.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+            resultsContainer.hidden = true;
+            highlightedResultIndex = -1;
+            return;
+        }
+        if (event.key === "ArrowDown" && currentSearchItems.length) {
+            event.preventDefault();
+            highlightedResultIndex = (highlightedResultIndex + 1) % currentSearchItems.length;
+            Array.from(resultsContainer.querySelectorAll(".location-search-result")).forEach((node, idx) => {
+                const active = idx === highlightedResultIndex;
+                node.classList.toggle("is-highlighted", active);
+                node.setAttribute("aria-selected", String(active));
+            });
+            return;
+        }
+        if (event.key === "ArrowUp" && currentSearchItems.length) {
+            event.preventDefault();
+            highlightedResultIndex = highlightedResultIndex <= 0 ? currentSearchItems.length - 1 : highlightedResultIndex - 1;
+            Array.from(resultsContainer.querySelectorAll(".location-search-result")).forEach((node, idx) => {
+                const active = idx === highlightedResultIndex;
+                node.classList.toggle("is-highlighted", active);
+                node.setAttribute("aria-selected", String(active));
+            });
+            return;
+        }
+        if (event.key === "Enter") {
+            event.preventDefault();
+            if (highlightedResultIndex >= 0 && currentSearchItems[highlightedResultIndex]) {
+                applySelectedCandidate(currentSearchItems[highlightedResultIndex]);
+                return;
+            }
+            const query = searchInput.value.trim();
+            if (query.length >= 2) {
+                clearTimeout(searchTimer);
+                searchRequestId += 1;
+                showSearchStatus(t("location.searchingVillages", "Searching villages and Gram Panchayats…"), true);
+                searchLocations(query).catch(error => {
+                    console.warn("Village search failed:", error);
+                });
+            }
+        }
     });
 
     // Close search dropdown on click outside
@@ -812,36 +1171,45 @@
         }
     });
 
-    // Use Current Location
+    // Use Current Location (strictly optional — permission denial never blocks manual search/map/save)
     currentLocationButton?.addEventListener("click", () => {
         if (!navigator.geolocation) {
-            showMessage(t("location.errorGeoUnavailable", "Your browser does not support location access. Search for your village or place a pin on the map."));
+            showMessage(
+                t("location.errorGeoUnavailable", "Your browser does not support location access. Search for your village or click/drag on the map — GPS is not required."),
+                "warning"
+            );
             return;
         }
         currentLocationButton.disabled = true;
         const origLabel = currentLocationButton.querySelector(".btn-curr-loc-label");
-        const origText = origLabel ? origLabel.textContent : currentLocationButton.textContent;
         if (origLabel) origLabel.textContent = t("location.findingLocation", "Finding location...");
 
         navigator.geolocation.getCurrentPosition(
             position => {
                 const { latitude, longitude } = position.coords;
-                selectCoordinates(latitude, longitude, "Current location", true);
-                if (distanceKm(mapCenter, { latitude, longitude }) > radiusKm) {
-                    showMessage(t("location.errorOutsideRadius", `Your current location is outside the ${radiusKm} km area around Sullia. Move the pin or choose a nearby result.`));
+                selectCoordinates(latitude, longitude, "", true, 15, null, { clearOldFeedback: false });
+                const dist = distanceKm(mapCenter, { latitude, longitude });
+                if (dist > radiusKm) {
+                    showMessage(
+                        t("location.errorOutsideRadius", `Your current location (${dist.toFixed(1)} km) is outside the ${radiusKm} km area around Sullia. Search for a nearby village or move the pin within ${radiusKm} km.`),
+                        "warning"
+                    );
                 } else {
-                    showMessage(t("location.withinDistance", `Current location selected within ${radiusKm} km of Sullia.`, { distance: distanceKm(mapCenter, { latitude, longitude }).toFixed(1) }), false);
+                    showMessage(
+                        t("location.withinDistance", `Current location selected (${dist.toFixed(1)} km from Sullia · within ${radiusKm} km).`, { distance: dist.toFixed(1) }),
+                        "success"
+                    );
                 }
                 currentLocationButton.disabled = false;
                 if (origLabel) origLabel.textContent = t("location.useCurrentLocation", "Use My Current Location");
             },
             error => {
-                const reason = error.code === error.PERMISSION_DENIED
-                    ? t("location.errorPermissionDenied", "Location permission was denied. Allow location access or search for your village.")
-                    : error.code === error.POSITION_UNAVAILABLE
-                        ? t("location.errorPositionUnavailable", "Your current location is unavailable. Search for your village or place a pin on the map.")
-                        : t("location.errorTimeout", "Location request timed out. Try again or search for your village.");
-                showMessage(reason);
+                const reason = error?.code === 1
+                    ? t("location.errorPermissionDenied", "Location permission was denied. No problem — you can still search for your village above or click/drag on the map.")
+                    : error?.code === 2
+                        ? t("location.errorPositionUnavailable", "Your GPS position is unavailable right now. Search for your village above or click/drag on the map.")
+                        : t("location.errorTimeout", "Location request timed out. Search for your village above or place your pin on the map.");
+                showMessage(reason, "warning");
                 currentLocationButton.disabled = false;
                 if (origLabel) origLabel.textContent = t("location.useCurrentLocation", "Use My Current Location");
             },
@@ -854,38 +1222,57 @@
     // Form Submit: Save & Continue
     form?.addEventListener("submit", async event => {
         event.preventDefault();
+        if (isSavingLocation) return;
+
+        if (inFlightReversePromise) {
+            await Promise.race([
+                inFlightReversePromise,
+                new Promise(resolve => setTimeout(resolve, 2000))
+            ]);
+        }
+
+        const latNum = Number(selectedCoordinates.latitude);
+        const lngNum = Number(selectedCoordinates.longitude);
+
         if (
             typeof selectedLocation !== "string" ||
             !selectedLocation.trim() ||
-            !validCoordinates(selectedCoordinates.latitude, selectedCoordinates.longitude)
+            !validCoordinates(latNum, lngNum)
         ) {
-            showMessage(t("location.errorInvalidLocation", "Select a valid village or address before continuing."));
+            showMessage(t("location.errorInvalidLocation", "Select a valid village or address before continuing."), "error");
             return;
         }
-        const dist = distanceKm(mapCenter, selectedCoordinates);
+        const dist = distanceKm(mapCenter, { latitude: latNum, longitude: lngNum });
         if (dist > radiusKm) {
-            showMessage(t("location.errorOutsideRadius", `Choose a location within ${radiusKm} km of Sullia, Karnataka.`));
+            showMessage(t("location.errorOutsideRadius", `Choose a location within ${radiusKm} km of Sullia, Karnataka.`), "warning");
+            return;
+        }
+
+        const token = localStorage.getItem("token");
+        if (!token) {
+            showMessage("Your session is missing or expired. Please log in again.", "error");
             return;
         }
 
         // Animated saving state
+        isSavingLocation = true;
         submitButton.disabled = true;
         if (btnSpinner) btnSpinner.hidden = false;
         if (btnTextContent) btnTextContent.textContent = t("location.savingLocation", "Saving Location...");
-        if (message) message.textContent = "";
+        clearMessage();
 
         try {
             const data = await AgriMachApi.request("/auth/confirm-location", {
                 method: "PATCH",
                 headers: {
                     "Content-Type": "application/json",
-                    "Authorization": `Bearer ${localStorage.getItem("token")}`
+                    "Authorization": `Bearer ${token}`
                 },
                 body: JSON.stringify({
                     role: selectedRole,
-                    location: selectedLocation,
-                    latitude: selectedCoordinates.latitude,
-                    longitude: selectedCoordinates.longitude
+                    location: selectedLocation.trim(),
+                    latitude: latNum,
+                    longitude: lngNum
                 })
             });
 
@@ -896,7 +1283,7 @@
             // Populate and display Success Confirmation Modal
             if (modalSummaryVillage) modalSummaryVillage.textContent = locationParts.village || selectedLocation.split(",")[0].trim();
             if (modalSummaryDistance) modalSummaryDistance.textContent = `${dist.toFixed(1)} km from Sullia`;
-            if (modalSummaryCoords) modalSummaryCoords.textContent = `${selectedCoordinates.latitude.toFixed(6)}, ${selectedCoordinates.longitude.toFixed(6)}`;
+            if (modalSummaryCoords) modalSummaryCoords.textContent = `${latNum.toFixed(6)}, ${lngNum.toFixed(6)}`;
 
             const getPostConfirmRedirect = () => {
                 const safeTarget = window.AgriMachApi?.getSafeRedirectTarget?.();
@@ -914,12 +1301,12 @@
             }
         } catch (error) {
             console.error("Farmer location confirmation failed:", error);
-            showMessage(error instanceof Error ? error.message : "Location could not be saved. Please try again.");
-            submitButton.disabled = false;
+            showMessage(error instanceof Error ? error.message : "Location could not be saved. Please try again.", "error");
         } finally {
+            isSavingLocation = false;
             if (btnSpinner) btnSpinner.hidden = true;
             if (btnTextContent) btnTextContent.textContent = t("location.saveAndContinue", "Save & Continue");
-            renderSelection();
+            renderSelection({ syncWarning: false });
         }
     });
 

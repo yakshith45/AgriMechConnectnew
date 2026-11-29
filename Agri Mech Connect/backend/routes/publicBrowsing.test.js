@@ -602,6 +602,36 @@ test("Farmer Dashboard 2.0 UI: hero CTA, collapsible filters, price range, brand
     assert.match(marketplaceCss, /#087F5B/);
     assert.match(marketplaceCss, /#F2C14E/);
     assert.match(marketplaceCss, /#F6F8F5/);
+
+    // 6. Filter Section Lucide Icons & Zero Oversized Black SVGs
+    const filterSectionMatch = farmerHtml.match(/<section class="farmer-marketplace-filter-card"[\s\S]*?<\/section>/);
+    assert.ok(filterSectionMatch, "farmer-dashboard.html must contain farmer-marketplace-filter-card");
+    const filterMarkup = filterSectionMatch[0];
+    for (const iconName of [
+        "calendar-check",
+        "gauge",
+        "package",
+        "calendar-days",
+        "clock",
+        "clock-arrow-right",
+        "map-pin",
+        "indian-rupee",
+        "tractor",
+        "sliders-horizontal"
+    ]) {
+        assert.ok(filterMarkup.includes(`data-lucide="${iconName}"`), `Filter section missing Lucide icon: ${iconName}`);
+    }
+    const filterSvgs = filterMarkup.match(/<svg\b[^>]*>/g) || [];
+    assert.ok(filterSvgs.length >= 10, "Expected explicit Lucide SVG icons in filter card");
+    for (const svgTag of filterSvgs) {
+        assert.match(svgTag, /\bwidth="\d+"/, `Filter SVG must declare explicit width: ${svgTag}`);
+        assert.match(svgTag, /\bheight="\d+"/, `Filter SVG must declare explicit height: ${svgTag}`);
+        assert.match(svgTag, /\bfill="none"/, `Filter SVG must set fill="none" to prevent black blobs: ${svgTag}`);
+        assert.match(svgTag, /\bstroke="[^"]+"/, `Filter SVG must declare stroke color: ${svgTag}`);
+    }
+    assert.doesNotMatch(filterMarkup, /📍|🚜|🌾|⚙️|🌴|🛸|🚛|🛠️|✨/, "Filter section must use Lucide SVGs instead of emojis");
+    assert.match(marketplaceCss, /\.filter-label-icon-box\s*\{/);
+    assert.match(marketplaceCss, /\.farmer-marketplace-filter-card\s+\.filter-field-icon\s*\{[\s\S]*stroke:\s*#087F5B;/);
 });
 
 test("Farmer Dashboard 2.0 runtime behavior: booking status tabs, >10 booking history, expandable details, and strict accepted-only owner phone/chat gating", async () => {

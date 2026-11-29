@@ -34,6 +34,11 @@ export default function AuthModal({ isOpen, initialMode = "login", onClose, onAu
     try {
       if (mode === "login") {
         const res = await loginAccount({ email: email.trim(), password });
+        if (res?.user?.role === "admin") {
+          onClose();
+          window.location.assign(classicPortalUrl("admin-dashboard.html"));
+          return;
+        }
         onAuthenticated(res.user);
         onClose();
       } else {

@@ -10,6 +10,7 @@
     "migrate:role-location": "node migrate-role-location.js",
     "account:roles": "node manage-account-roles.js",
     "migrate:admin": "node migrate-admin.js",
+    "migrate:admin:enterprise": "node migrate-admin-enterprise.js",
     "admin:provision": "node provision-admin.js",
     "admin:provision:env": "node provision-admin-env.js",
     "migrate:marketplace": "node migrate-marketplace.js",

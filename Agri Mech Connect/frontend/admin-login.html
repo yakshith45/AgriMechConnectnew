@@ -3,48 +3,26 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Private AgriMachConnect administrator sign in.">
-    <title>Admin sign in | AgriMachConnect</title>
+    <meta http-equiv="refresh" content="0; url=login.html">
+    <title>Redirecting to Login | AgriMachConnect</title>
     <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
-    <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
-    <link rel="apple-touch-icon" href="images/agrimach-icon.png">
-        <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Kannada:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/style.css">
-    <link rel="stylesheet" href="css/admin.css">
     <link rel="stylesheet" href="css/theme-system.css">
+    <link rel="stylesheet" href="css/admin.css">
 </head>
 <body class="admin-login-page">
     <main class="admin-login-shell">
-        <a class="admin-brand site-brand" href="index.html" aria-label="AgriMachConnect home" style="margin-bottom: 20px; align-items: center; text-decoration: none;">
-            <img src="images/agrimachconnect-full-logo.png" alt="AgriMachConnect" class="auth-full-logo" style="width: min(240px, 85%); height: auto; object-fit: contain; display: block; filter: drop-shadow(0 4px 14px rgba(0,0,0,0.35));">
-        </a>
-        <section class="admin-login-card" aria-labelledby="adminLoginTitle">
+        <section class="admin-login-card" aria-labelledby="redirectTitle">
             <div class="admin-login-mark" aria-hidden="true">✦</div>
-            <p class="admin-eyebrow" data-i18n="admin.console">SECURE ADMIN PORTAL</p>
-            <h1 id="adminLoginTitle" data-i18n="admin.signIn">Administrator sign in</h1>
-            <p class="admin-login-intro" data-i18n="admin.privateSubtitle">This private page is for authorized administrators.</p>
-            <form id="adminLoginForm">
-                <label class="admin-field">
-                    <span data-i18n="auth.email">Email address</span>
-                    <input id="adminEmail" name="email" type="email" autocomplete="username" required>
-                </label>
-                <label class="admin-field">
-                    <span data-i18n="auth.password">Password</span>
-                    <input id="adminPassword" name="password" type="password" autocomplete="current-password" required>
-                </label>
-                <p id="adminLoginMessage" class="admin-message" role="status" aria-live="polite"></p>
-                <button id="adminLoginSubmit" class="admin-button admin-button-primary admin-button-wide" type="submit"><span data-i18n="auth.loginBtn">Sign in securely</span></button>
-            </form>
-            <a class="admin-back-link" href="index.html" data-i18n="admin.backHome">← Back to AgriMachConnect</a>
+            <p class="admin-eyebrow">UNIFIED SIGN IN</p>
+            <h1 id="redirectTitle">Redirecting to AgriMachConnect Login</h1>
+            <p class="admin-login-intro">Administrators, Farmers, and Machinery Owners now sign in on the common AgriMachConnect login page.</p>
+            <a class="admin-button admin-button-primary admin-button-wide" href="login.html">Continue to Login</a>
         </section>
-        <p class="admin-login-footnote" data-i18n="admin.auditedNotice">Administrator actions are authenticated and audited.</p>
     </main>
-    <script src="translations.js"></script>
-    <script src="i18n.js"></script>
     <script src="network-ui.js"></script>
-    <script src="api.js"></script>
-    <script src="admin-login.js"></script>
+    <script>
+        window.location.replace("login.html" + window.location.search);
+    </script>
 </body>
 </html>

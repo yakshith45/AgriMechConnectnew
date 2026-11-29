@@ -15,11 +15,17 @@
     // Cache to prevent repetitive requests for the same coordinates & language
     const geocodeCache = new Map();
 
+    function cleanAdminLabel(value) {
+        return typeof value === "string"
+            ? value.replace(/\s+(taluk|taluka|tahsil|tehsil|district)$/i, "").trim()
+            : "";
+    }
+
     /**
-     * Multilingual reverse geocoding with Nominatim & graceful fallback
+     * Multilingual reverse geocoding with backend OpenStreetMap proxy, Nominatim, & Photon fallback
      */
     async function reverseGeocodeLocalized(lat, lng, lang = "en") {
-        if (!lat || !lng) return null;
+        if (!Number.isFinite(Number(lat)) || !Number.isFinite(Number(lng))) return null;
         const cacheKey = `rev_${Number(lat).toFixed(4)}_${Number(lng).toFixed(4)}_${lang}`;
         if (geocodeCache.has(cacheKey)) {
             return geocodeCache.get(cacheKey);
@@ -27,41 +33,63 @@
 
         let result = null;
 
-        // 1. Query OpenStreetMap Nominatim with accept-language parameter
-        try {
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 4000);
-            const res = await fetch(`${NOMINATIM_REVERSE_URL}?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=${lang}&zoom=18&addressdetails=1`, {
-                headers: { "Accept": "application/json" },
-                signal: controller.signal
-            });
-            clearTimeout(timer);
-            if (res.ok) {
-                const data = await res.json();
-                if (data && data.address) {
-                    const addr = data.address;
-                    const village = addr.village || addr.suburb || addr.neighbourhood || addr.hamlet || addr.town || addr.city || addr.county || "";
-                    const taluk = addr.county || addr.taluk || addr.subdistrict || "";
-                    const district = addr.state_district || addr.district || "";
-                    const state = addr.state || "";
-                    const country = addr.country || "";
-
+        // 0. Prefer AgriMachConnect backend geocoding endpoint (avoids browser CORS / missing User-Agent issues)
+        if (window.AgriMachApi?.request) {
+            try {
+                const backendRes = await window.AgriMachApi.request(
+                    `/auth/location-reverse?lat=${encodeURIComponent(lat)}&lng=${encodeURIComponent(lng)}&lang=${encodeURIComponent(lang)}`,
+                    { noRetry: true, timeoutMs: 5500, quietNetworkUi: true }
+                );
+                if (backendRes?.location?.displayName) {
                     result = {
-                        displayName: data.display_name,
-                        village: village,
-                        taluk: taluk,
-                        district: district,
-                        state: state,
-                        country: country,
-                        lat: Number(lat),
-                        lng: Number(lng),
-                        source: "nominatim",
+                        ...backendRes.location,
+                        lat: Number(backendRes.location.latitude ?? lat),
+                        lng: Number(backendRes.location.longitude ?? lng),
                         language: lang
                     };
                 }
+            } catch (err) {
+                console.warn("[MapConfig] Backend reverse lookup fallback:", err?.message || err);
             }
-        } catch (e) {
-            console.warn("[MapConfig] Nominatim reverse geocode attempt:", e.message);
+        }
+
+        // 1. Query OpenStreetMap Nominatim with accept-language parameter
+        if (!result) {
+            try {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 4000);
+                const res = await fetch(`${NOMINATIM_REVERSE_URL}?format=jsonv2&lat=${lat}&lon=${lng}&accept-language=${lang}&zoom=18&addressdetails=1`, {
+                    headers: { "Accept": "application/json" },
+                    signal: controller.signal
+                });
+                clearTimeout(timer);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (data && data.address) {
+                        const addr = data.address;
+                        const village = addr.village || addr.hamlet || addr.suburb || addr.neighbourhood || addr.quarter || addr.town || addr.city || addr.county || "";
+                        const taluk = cleanAdminLabel(addr.county || addr.taluk || addr.subdistrict || addr.municipality || "");
+                        const district = cleanAdminLabel(addr.state_district || addr.district || "");
+                        const state = addr.state || "";
+                        const country = addr.country || "";
+
+                        result = {
+                            displayName: data.display_name,
+                            village: village,
+                            taluk: taluk,
+                            district: district,
+                            state: state,
+                            country: country,
+                            lat: Number(lat),
+                            lng: Number(lng),
+                            source: "nominatim",
+                            language: lang
+                        };
+                    }
+                }
+            } catch (e) {
+                console.warn("[MapConfig] Nominatim reverse geocode attempt:", e.message);
+            }
         }
 
         // 2. Fallback to Photon if Nominatim failed or returned empty
@@ -74,16 +102,17 @@
                     if (feature && feature.properties) {
                         const p = feature.properties;
                         const village = p.village || p.name || p.city || p.town || p.district || "";
-                        const taluk = p.district || p.county || "";
+                        const taluk = cleanAdminLabel(p.county || "");
+                        const district = cleanAdminLabel(p.district || "");
                         const state = p.state || "";
                         const country = p.country || "";
-                        const labelParts = [village, taluk, state, country].filter(Boolean);
+                        const labelParts = [village, taluk, district, state, country].filter((part, idx, arr) => part && arr.indexOf(part) === idx);
 
                         result = {
                             displayName: labelParts.join(", "),
                             village: village,
                             taluk: taluk,
-                            district: p.district || "",
+                            district: district,
                             state: state,
                             country: country,
                             lat: Number(lat),
@@ -105,54 +134,92 @@
     }
 
     /**
-     * Multilingual location search with Nominatim & graceful fallback
+     * Multilingual location search with backend OpenStreetMap proxy, Nominatim, & Photon fallback
      */
     async function searchLocalized(query, lang = "en") {
         if (!query || query.trim().length < 2) return [];
-        const cacheKey = `search_${query.trim().toLowerCase()}_${lang}`;
+        const cleanQuery = query.trim();
+        const cacheKey = `search_${cleanQuery.toLowerCase()}_${lang}`;
         if (geocodeCache.has(cacheKey)) {
             return geocodeCache.get(cacheKey);
         }
 
         let items = [];
 
-        // 1. Try Nominatim with accept-language and bounded regional search
-        try {
-            const controller = new AbortController();
-            const timer = setTimeout(() => controller.abort(), 4000);
-            const res = await fetch(`${NOMINATIM_SEARCH_URL}?format=jsonv2&q=${encodeURIComponent(query)}&accept-language=${lang}&countrycodes=in&viewbox=74.8,12.8,75.8,12.3&bounded=0&limit=6&addressdetails=1`, {
-                headers: { "Accept": "application/json" },
-                signal: controller.signal
-            });
-            clearTimeout(timer);
-            if (res.ok) {
-                const data = await res.json();
-                if (Array.isArray(data) && data.length > 0) {
-                    items = data.map(d => ({
-                        displayName: d.display_name,
-                        name: d.name || d.display_name.split(",")[0],
-                        lat: parseFloat(d.lat),
-                        lng: parseFloat(d.lon),
-                        address: d.address || {},
-                        source: "nominatim"
+        // 0. Prefer AgriMachConnect backend search proxy (real Nominatim + Photon with server User-Agent)
+        if (window.AgriMachApi?.request) {
+            try {
+                const backendRes = await window.AgriMachApi.request(
+                    `/auth/location-search?q=${encodeURIComponent(cleanQuery)}&lang=${encodeURIComponent(lang)}`,
+                    { noRetry: true, timeoutMs: 7000, quietNetworkUi: true }
+                );
+                if (Array.isArray(backendRes?.results)) {
+                    items = backendRes.results.map(item => ({
+                        displayName: item.displayName,
+                        name: item.village || item.name,
+                        village: item.village || item.name,
+                        taluk: item.taluk || "",
+                        district: item.district || "",
+                        state: item.state || "",
+                        country: item.country || "",
+                        lat: Number(item.latitude),
+                        lng: Number(item.longitude),
+                        distanceKm: item.distanceKm,
+                        withinServiceArea: item.withinServiceArea,
+                        address: {
+                            village: item.village || item.name,
+                            taluk: item.taluk || "",
+                            district: item.district || "",
+                            state: item.state || "",
+                            country: item.country || ""
+                        },
+                        source: item.source || "backend"
                     }));
                 }
+            } catch (err) {
+                console.warn("[MapConfig] Backend search fallback:", err?.message || err);
             }
-        } catch (e) {
-            console.warn("[MapConfig] Nominatim search attempt:", e.message);
+        }
+
+        // 1. Direct Nominatim search fallback
+        if (items.length === 0) {
+            try {
+                const controller = new AbortController();
+                const timer = setTimeout(() => controller.abort(), 4000);
+                const res = await fetch(`${NOMINATIM_SEARCH_URL}?format=jsonv2&q=${encodeURIComponent(cleanQuery)}&accept-language=${lang}&countrycodes=in&viewbox=74.5,13.2,76.2,11.9&bounded=0&limit=8&addressdetails=1`, {
+                    headers: { "Accept": "application/json" },
+                    signal: controller.signal
+                });
+                clearTimeout(timer);
+                if (res.ok) {
+                    const data = await res.json();
+                    if (Array.isArray(data) && data.length > 0) {
+                        items = data.map(d => ({
+                            displayName: d.display_name,
+                            name: d.name || d.display_name.split(",")[0],
+                            lat: parseFloat(d.lat),
+                            lng: parseFloat(d.lon),
+                            address: d.address || {},
+                            source: "nominatim"
+                        }));
+                    }
+                }
+            } catch (e) {
+                console.warn("[MapConfig] Nominatim search attempt:", e.message);
+            }
         }
 
         // 2. Fallback to Photon if Nominatim returned 0 items
         if (items.length === 0) {
             try {
-                const pRes = await fetch(`${PHOTON_SEARCH_URL}?q=${encodeURIComponent(query)}&lat=12.5645&lon=75.3888&limit=6`);
+                const pRes = await fetch(`${PHOTON_SEARCH_URL}?q=${encodeURIComponent(cleanQuery)}&lat=12.561&lon=75.387&limit=10`);
                 if (pRes.ok) {
                     const pData = await pRes.json();
                     if (pData.features) {
                         items = pData.features.map(f => {
                             const p = f.properties;
                             const name = p.name || p.village || p.city || "";
-                            const parts = [name, p.district || p.county, p.state, p.country].filter(Boolean);
+                            const parts = [name, p.county, p.district, p.state, p.country].filter((part, idx, arr) => part && arr.indexOf(part) === idx);
                             return {
                                 displayName: parts.join(", "),
                                 name: name,

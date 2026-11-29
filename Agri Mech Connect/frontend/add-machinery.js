@@ -1059,23 +1059,140 @@
             });
         }
 
-        if (form) {
-            const observer = new MutationObserver(() => {
-                const msg = document.getElementById("machineMessage");
-                if (msg && msg.classList.contains("success") && msg.textContent.includes("saved")) {
+        if (form && successModal) {
+            const circleEl = successModal.querySelector(".success-check-circle");
+            const titleEl = document.getElementById("successModalTitle");
+            const bodyParaEl = successModal.querySelector(".success-modal-content > p");
+            const bulletsBox = successModal.querySelector(".success-modal-content > div[style*='f0fdf4']");
+
+            const setBulletTexts = items => {
+                if (!bulletsBox) return;
+                const spans = [...bulletsBox.querySelectorAll("div > span:last-child")];
+                items.forEach((txt, idx) => {
+                    if (spans[idx]) spans[idx].textContent = txt;
+                });
+            };
+
+            window.addEventListener("owner-verification-update", event => {
+                const detail = event?.detail || {};
+                const st = String(detail.verification_status || "processing").toLowerCase();
+                const machineName = detail.name || nameInput?.value || "Your machinery";
+                const elapsedMs = Number(detail.verification_elapsed_ms ?? detail.verification_duration_ms ?? 0);
+                const secText = elapsedMs >= 1000 ? `${Math.round(elapsedMs / 1000)}s` : `${(elapsedMs / 1000).toFixed(1)}s`;
+                const over60s = Boolean(detail.verification_over_60s || (st === "processing" && elapsedMs >= 60000));
+
+                try {
                     localStorage.removeItem(DRAFT_KEY);
-                    const successTitle = document.getElementById("successModalMachineryName");
-                    if (successTitle && nameInput) {
-                        successTitle.textContent = nameInput.value || "Your machinery";
+                } catch {
+                    // ignore storage errors
+                }
+
+                if (st === "processing") {
+                    if (circleEl) {
+                        circleEl.textContent = "⏳";
+                        circleEl.style.background = over60s ? "#fef3c7" : "#dbeafe";
+                        circleEl.style.color = over60s ? "#b45309" : "#1d4ed8";
                     }
-                    successModal?.classList.add("is-open");
+                    if (titleEl) {
+                        titleEl.textContent = over60s
+                            ? "Still Processing (>60s Elapsed)"
+                            : "Verifying Machinery with Local AI…";
+                    }
+                    if (bodyParaEl) {
+                        bodyParaEl.replaceChildren();
+                        const strong = document.createElement("strong");
+                        strong.id = "successModalMachineryName";
+                        strong.textContent = machineName;
+                        bodyParaEl.append(
+                            strong,
+                            over60s
+                                ? ` is still processing (${secText} elapsed). Background verification continues automatically and will not publish until verified.`
+                                : ` was submitted (${secText} / 60s target). AI vision & metadata verification is running in the background.`
+                        );
+                    }
+                    setBulletTexts([
+                        "Verification checks title, description, category, and uploaded photos automatically.",
+                        "Your listing stays private until AI or Admin verification approves it.",
+                        "Status updates live here and on your Owner Dashboard without refreshing."
+                    ]);
+                    successModal.classList.add("is-open");
+                } else if (st === "approved") {
+                    if (circleEl) {
+                        circleEl.textContent = "✓";
+                        circleEl.style.background = "";
+                        circleEl.style.color = "";
+                    }
+                    if (titleEl) titleEl.textContent = "Machinery Verified & Published!";
+                    if (bodyParaEl) {
+                        bodyParaEl.replaceChildren();
+                        const strong = document.createElement("strong");
+                        strong.id = "successModalMachineryName";
+                        strong.textContent = machineName;
+                        bodyParaEl.append(
+                            strong,
+                            ` passed AI verification in ${secText} and is now active on AgriMachConnect across Sullia taluk.`
+                        );
+                    }
+                    setBulletTexts([
+                        "Farmers in your area can now discover and book this machinery.",
+                        "You will receive in-app messages and notifications when farmers enquire.",
+                        "You can update rates and availability at any time from your dashboard."
+                    ]);
+                    successModal.classList.add("is-open");
+                } else if (st === "pending_review" || st === "manual_review") {
+                    if (circleEl) {
+                        circleEl.textContent = "!";
+                        circleEl.style.background = "#fef3c7";
+                        circleEl.style.color = "#b45309";
+                    }
+                    if (titleEl) titleEl.textContent = "Pending Admin Review";
+                    if (bodyParaEl) {
+                        bodyParaEl.replaceChildren();
+                        const strong = document.createElement("strong");
+                        strong.id = "successModalMachineryName";
+                        strong.textContent = machineName;
+                        bodyParaEl.append(
+                            strong,
+                            ` finished AI check (${secText}) and was routed for Admin manual verification: ${detail.verification_reason || "uncertain visual/text match"}.`
+                        );
+                    }
+                    setBulletTexts([
+                        "Your listing and uploaded images are safely preserved in PostgreSQL.",
+                        "An administrator has been notified in real time to review and publish it.",
+                        "You can monitor review status live from Your Published Machinery below."
+                    ]);
+                    successModal.classList.add("is-open");
+                } else if (st === "rejected" || st === "failed") {
+                    if (circleEl) {
+                        circleEl.textContent = st === "rejected" ? "✕" : "⚠";
+                        circleEl.style.background = "#fee2e2";
+                        circleEl.style.color = "#b91c1c";
+                    }
+                    if (titleEl) {
+                        titleEl.textContent = st === "rejected"
+                            ? "Listing Rejected — Correction Needed"
+                            : "AI Verification Job Failed";
+                    }
+                    if (bodyParaEl) {
+                        bodyParaEl.replaceChildren();
+                        const strong = document.createElement("strong");
+                        strong.id = "successModalMachineryName";
+                        strong.textContent = machineName;
+                        bodyParaEl.append(
+                            strong,
+                            st === "rejected"
+                                ? ` was not published (${secText}): ${detail.verification_reason || "Product does not appear to be valid agricultural machinery."}`
+                                : ` could not complete automatic AI verification (${detail.verification_last_error || "service error"}). It is held safely for Admin review or retry.`
+                        );
+                    }
+                    setBulletTexts([
+                        "Nothing was deleted — your uploaded images and form details remain saved.",
+                        "Edit the photo, category, or description below to re-run verification automatically.",
+                        "Admins can also review preserved verification history in the Admin Console."
+                    ]);
+                    successModal.classList.add("is-open");
                 }
             });
-
-            const msgEl = document.getElementById("machineMessage");
-            if (msgEl) {
-                observer.observe(msgEl, { attributes: true, childList: true, characterData: true });
-            }
         }
     }
 

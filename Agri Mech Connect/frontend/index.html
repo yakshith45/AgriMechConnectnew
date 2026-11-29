@@ -368,6 +368,7 @@
             flex-shrink: 0;
             gap: 4px;
             padding: 4px 0;
+            cursor: default;
         }
 
         body.home-page .home-logo .brand-picture {
@@ -386,10 +387,6 @@
             transition: transform 220ms ease, filter 220ms ease;
         }
 
-        body.home-page .home-logo:hover img {
-            transform: translateY(-1px) scale(1.015);
-            filter: drop-shadow(0 0 10px rgba(52, 211, 153, 0.65)) drop-shadow(0 0 16px rgba(255, 201, 40, 0.38));
-        }
 
         body.home-page .home-brand-tagline {
             display: block !important;
@@ -1616,6 +1613,7 @@
             align-items: flex-start;
             text-decoration: none;
             gap: 2px;
+            cursor: default;
         }
 
         .home-footer-brand img {
@@ -1627,10 +1625,6 @@
             transition: transform 200ms ease, filter 200ms ease;
         }
 
-        .home-footer-brand:hover img {
-            transform: translateY(-1px) scale(1.02);
-            filter: drop-shadow(0 0 10px rgba(52, 211, 153, 0.6));
-        }
 
         .home-footer-brand .home-brand-tagline {
             margin: 0;
@@ -1952,13 +1946,13 @@
     <header class="home-header" role="banner">
         <div class="home-header-inner">
             <div class="home-header-left">
-                <a class="home-logo site-brand site-brand--dark" href="index.html" aria-label="AgriMachConnect home">
+                <div class="home-logo site-brand site-brand--dark">
                     <picture class="brand-picture">
                         <source media="(max-width: 500px)" srcset="images/agrimach-icon.png">
                         <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect Leaf Gear Logo">
                     </picture>
                     <span class="home-brand-tagline" data-i18n="brandTagline">Rent | Farm | Grow Together.</span>
-                </a>
+                </div>
             </div>
 
             <!-- Center Navigation Links -->
@@ -2323,10 +2317,10 @@
             <div class="home-footer-main">
                 <!-- Column 1: Brand & Regional Network -->
                 <div class="home-footer-brand-wrap">
-                    <a class="home-footer-brand" href="index.html" aria-label="AgriMachConnect home">
+                    <div class="home-footer-brand">
                         <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect Leaf Gear Logo">
                         <span class="home-brand-tagline" data-i18n="brandTagline">Rent | Farm | Grow Together.</span>
-                    </a>
+                    </div>
                     <p class="home-footer-mission" data-i18n="footer.mission">Connecting farms with the machinery that
                         helps them grow. Shared equipment, stronger harvests across Karnataka.</p>
                 </div>

@@ -529,7 +529,11 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
             const distance = Number(listing.distance_km);
             if (listing.availability !== true) reasons.push("unavailable");
             if (listing.admin_active === false) reasons.push("admin_inactive");
-            if (listing.verification_status && listing.verification_status !== "approved") reasons.push("unverified");
+            if (listing.verification_status && listing.verification_status !== "approved") {
+                if (listing.verification_status === "processing") reasons.push("ai_processing");
+                else if (listing.verification_status === "failed") reasons.push("ai_failed");
+                else reasons.push("unverified");
+            }
             if (!hasCoordinates) reasons.push("missing_coordinates");
             if (hasCoordinates && (!Number.isFinite(distance) || distance > radius)) reasons.push("outside_radius");
             if (!APPROVED_CATEGORY_TYPES.includes(normalizedType) && !normalizedType) reasons.push("unsupported_category");

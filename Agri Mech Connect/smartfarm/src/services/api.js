@@ -116,11 +116,15 @@ async function singleFetch(path, options, timeoutMs) {
     }
     if (typeof navigator !== "undefined" && navigator.onLine === false) {
       const offErr = new Error("You're currently offline. Please check your internet connection and try again.");
+      offErr.code = "INTERNET_OFFLINE";
       offErr.isOffline = true;
       offErr.status = 0;
       throw offErr;
     }
-    const netErr = new Error(err?.message || "Could not connect to server.");
+    const netErr = new Error(
+      `Could not connect to ${API_BASE}${path}. Start the backend from the backend folder with "npm start" and check CORS / health at ${API_BASE}/health.`
+    );
+    netErr.code = "BACKEND_UNAVAILABLE";
     netErr.isNetworkError = true;
     netErr.status = 0;
     throw netErr;
@@ -141,7 +145,15 @@ async function singleFetch(path, options, timeoutMs) {
   if (!res.ok) {
     const err = new Error(data?.message || `Request failed (${res.status})`);
     err.status = res.status;
-    err.code = data?.code;
+    err.code = data?.code || (
+      res.status === 404
+        ? "API_ROUTE_NOT_FOUND"
+        : res.status === 401
+          ? "INVALID_CREDENTIALS"
+          : res.status === 503 && (data?.database?.status === "unavailable" || /postgresql|database/i.test(String(data?.message || "")))
+            ? "DATABASE_UNAVAILABLE"
+            : undefined
+    );
     err.data = data;
     throw err;
   }
@@ -249,6 +261,14 @@ export async function loginAccount({ email, password }) {
     method: "POST",
     body: JSON.stringify({ email, password }),
   });
+  if (loginRes?.user?.role === "admin") {
+    if (typeof localStorage !== "undefined") {
+      clearSession();
+      localStorage.setItem("adminToken", loginRes.token);
+      localStorage.setItem("adminUser", JSON.stringify(loginRes.admin || loginRes.user));
+    }
+    return loginRes;
+  }
   try {
     const selectRes = await apiRequest("/auth/select-role", {
       method: "POST",

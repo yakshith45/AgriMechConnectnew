@@ -269,31 +269,32 @@ document.addEventListener("DOMContentLoaded", () => {
                 window._ctStopSlow = window.AgriMachNetwork?.trackSlowStart?.() || null;
             }, 2500);
 
-            // Call backend API /api/contact with explicit timeout & honest failure handling
+            // Call centralized backend API /contact with explicit timeout & honest failure handling
             try {
-                const controller = new AbortController();
-                const timeoutId = setTimeout(() => controller.abort(), 10000);
+                const apiClient = window.AgriMachApi || (typeof AgriMachApi !== "undefined" ? AgriMachApi : null);
+                if (!apiClient || typeof apiClient.request !== "function") {
+                    throw new Error("API client failed to load. Please refresh the page and try again.");
+                }
 
-                const response = await fetch("/api/contact", {
+                const resData = await apiClient.request("/contact", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify(payload),
-                    signal: controller.signal
+                    timeoutMs: 10000
                 });
 
-                clearTimeout(timeoutId);
-
-                const resData = await response.json().catch(() => null);
-                if (!response.ok) {
-                    deliveryFailedError = resData?.message || `Server returned an error (HTTP ${response.status}). Please retry.`;
-                } else if (resData && resData.inquiryId) {
+                if (resData && resData.inquiryId) {
                     inquiryId = resData.inquiryId;
                 }
             } catch (err) {
                 console.warn("[Contact] Backend submission error:", err.message);
-                deliveryFailedError = err.name === "AbortError"
-                    ? "The request timed out. Please check your connection and try again — your message has been kept intact."
-                    : "Unable to reach AgriMachConnect servers right now. Your details are preserved so you can retry.";
+                if (err.name === "AbortError" || err.isTimeout) {
+                    deliveryFailedError = "The request timed out. Please check your connection and try again — your message has been kept intact.";
+                } else if (err.status >= 400 && err.message) {
+                    deliveryFailedError = err.message;
+                } else {
+                    deliveryFailedError = err.message || "Unable to reach AgriMachConnect servers right now. Your details are preserved so you can retry.";
+                }
             } finally {
                 window.clearTimeout(slowTimer);
                 if (typeof window._ctStopSlow === "function") {

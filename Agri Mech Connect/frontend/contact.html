@@ -76,6 +76,7 @@
             flex-direction: column;
             align-items: flex-start;
             text-decoration: none;
+            cursor: default;
         }
 
         .ct-logo img {
@@ -86,10 +87,6 @@
             transition: transform 200ms ease, filter 200ms ease;
         }
 
-        .ct-logo:hover img {
-            transform: translateY(-1px);
-            filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.55));
-        }
 
         .ct-brand-tagline {
             margin-top: 2px;
@@ -824,6 +821,7 @@
             flex-direction: column;
             text-decoration: none;
             margin-bottom: 14px;
+            cursor: default;
         }
 
         .home-footer-brand img {
@@ -1175,10 +1173,10 @@
     <!-- Top Sticky Header -->
     <header class="ct-nav-header" role="banner">
         <div class="ct-nav-inner">
-            <a class="ct-logo" href="index.html" aria-label="AgriMachConnect Home">
+            <div class="ct-logo">
                 <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect Leaf Gear Logo">
                 <span class="ct-brand-tagline" data-i18n="brandTagline">Rent | Farm | Grow Together.</span>
-            </a>
+            </div>
             <button type="button" class="amc-mobile-menu-toggle" id="ctMobileToggle" aria-label="Toggle navigation menu" aria-controls="ctNavLinks" aria-expanded="false">☰</button>
             <nav class="ct-nav-links" id="ctNavLinks" aria-label="Main Navigation">
                 <a href="index.html" class="ct-nav-link" data-i18n="nav.home"><svg class="amc-nav-icon" data-lucide="house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Home</span></a>
@@ -1547,10 +1545,10 @@
         <div class="home-footer-inner">
             <div class="home-footer-main">
                 <div class="home-footer-brand-wrap">
-                    <a class="home-footer-brand" href="index.html" aria-label="AgriMachConnect home">
+                    <div class="home-footer-brand" style="cursor: default;">
                         <img src="images/agrimachconnect-logo-dark.png" alt="AgriMachConnect Leaf Gear Logo">
                         <span class="home-brand-tagline" data-i18n="brandTagline">Rent | Farm | Grow Together.</span>
-                    </a>
+                    </div>
                     <p class="home-footer-mission" data-i18n="footer.mission">Connecting farms with the machinery that helps them grow. Shared equipment, stronger harvests across Karnataka.</p>
                 </div>
                 <div class="home-footer-nav-col">
@@ -1579,6 +1577,7 @@
     <!-- Multilingual Engine & Logic Scripts -->
     <script src="translations.js"></script>
     <script src="i18n.js"></script>
+    <script src="api.js"></script>
     <script src="network-ui.js"></script>
     <script src="contact.js"></script>
 

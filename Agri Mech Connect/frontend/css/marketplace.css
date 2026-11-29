@@ -77,6 +77,7 @@
     flex-direction: column;
     text-decoration: none;
     gap: 2px;
+    cursor: default;
 }
 
 .marketplace-navbar .logo-svg {
@@ -432,12 +433,29 @@
     flex-shrink: 0;
 }
 
+.step-icon-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #ECFDF5;
+    border: 1px solid rgba(8, 127, 91, 0.18);
+    color: #087F5B;
+    flex-shrink: 0;
+}
+
 .step-icon-svg {
-    width: 18px;
-    height: 18px;
-    stroke: var(--color-green-primary);
+    width: 20px;
+    height: 20px;
+    min-width: 20px;
+    min-height: 20px;
+    stroke: #087F5B;
     fill: none;
     stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
     flex-shrink: 0;
 }
 
@@ -824,17 +842,48 @@
     position: relative;
     display: flex;
     align-items: center;
+    min-width: 0;
 }
 
 .filter-search-field-wrap .filter-field-icon {
     position: absolute;
     left: 14px;
-    width: 17px;
-    height: 17px;
-    stroke: var(--color-text-muted);
+    width: 19px;
+    height: 19px;
+    min-width: 19px;
+    min-height: 19px;
+    stroke: #087F5B;
     fill: none;
     stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
     pointer-events: none;
+}
+
+.filter-pill-icon {
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    min-height: 18px;
+    stroke: #087F5B;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+}
+
+.market-button-icon {
+    width: 19px;
+    height: 19px;
+    min-width: 19px;
+    min-height: 19px;
+    stroke: #087F5B;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
 }
 
 .filter-search-field-wrap input {
@@ -942,14 +991,17 @@
 }
 
 .price-icon-badge {
-    width: 36px;
-    height: 36px;
+    width: 38px;
+    height: 38px;
     border-radius: 10px;
-    background: linear-gradient(135deg, #059669 0%, #064E3B 100%);
-    display: flex;
+    background: #ECFDF5;
+    border: 1px solid rgba(8, 127, 91, 0.22);
+    color: #087F5B;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 3px 8px rgba(5, 150, 105, 0.28);
+    flex-shrink: 0;
+    box-shadow: 0 2px 8px rgba(8, 127, 91, 0.10);
 }
 
 .currency-glyph {
@@ -1114,16 +1166,78 @@
 .filter-field-item {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 7px;
+    min-width: 0;
 }
 
 .filter-field-label {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
-    font-size: 0.84rem;
-    font-weight: 600;
-    color: var(--color-forest);
+    gap: 8px;
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: #103D30;
+    line-height: 1.3;
+}
+
+.filter-label-icon-box {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: #ECFDF5;
+    border: 1px solid rgba(8, 127, 91, 0.18);
+    color: #087F5B;
+    flex-shrink: 0;
+}
+
+.farmer-marketplace-filter-card .filter-field-icon {
+    width: 18px;
+    height: 18px;
+    min-width: 18px;
+    min-height: 18px;
+    max-width: 22px;
+    max-height: 22px;
+    stroke: #087F5B;
+    fill: none;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    flex-shrink: 0;
+}
+
+.farmer-marketplace-filter-card .filter-search-field-wrap .filter-field-icon {
+    width: 19px;
+    height: 19px;
+}
+
+.farmer-marketplace-filter-card .filter-chevron-icon {
+    width: 18px;
+    height: 18px;
+    stroke: currentColor;
+    fill: none;
+    stroke-width: 2;
+    flex-shrink: 0;
+}
+
+.step-icon-chip {
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
+    background: #ECFDF5;
+    border: 1px solid rgba(8, 127, 91, 0.22);
+    color: #087F5B;
+    box-shadow: none;
+}
+
+.step-icon-chip svg {
+    width: 19px;
+    height: 19px;
+    stroke: #087F5B;
+    fill: none;
+    stroke-width: 2;
 }
 
 .filter-field-item input,
@@ -1978,8 +2092,27 @@
         grid-template-columns: 1fr;
     }
 
+    .price-numeric-range-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+    }
+
+    .price-range-dash {
+        display: none;
+    }
+
     .advanced-filters-grid {
         grid-template-columns: 1fr;
+    }
+
+    .advanced-filters-actions {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .advanced-filters-actions .btn {
+        width: 100%;
+        justify-content: center;
     }
 
     .farmer-marketplace-filter-card,
@@ -3859,11 +3992,12 @@ body.nearby-marketplace-page {
 
 .advanced-filters-actions .btn-accent,
 .category-modal-actions .btn-accent {
-    background: linear-gradient(135deg, #FFE082 0%, #FACC15 48%, #EAB308 100%);
-    border: 1px solid rgba(202, 138, 4, 0.45);
-    color: #052E16;
+    background: linear-gradient(135deg, #F7CE6B 0%, #F2C14E 60%, #E0AD37 100%);
+    border: 1px solid rgba(202, 138, 4, 0.55);
+    color: #103D30;
     font-weight: 800;
-    box-shadow: 0 5px 16px rgba(234, 179, 8, 0.32);
+    padding: 11px 22px;
+    box-shadow: 0 6px 18px rgba(242, 193, 78, 0.34);
 }
 
 .advanced-filters-actions .btn-accent:hover,

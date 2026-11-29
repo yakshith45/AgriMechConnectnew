@@ -132,12 +132,7 @@ body.owner-dashboard-page .owner-header .site-brand {
     gap: 2px;
     flex-shrink: 0;
     text-decoration: none;
-    transition: transform 0.2s ease, filter 0.2s ease;
-}
-
-body.owner-dashboard-page .owner-header .site-brand:hover {
-    transform: translateY(-1px);
-    filter: drop-shadow(0 0 8px rgba(52, 211, 153, 0.38));
+    cursor: default;
 }
 
 body.owner-dashboard-page .owner-header .site-brand img {
@@ -352,15 +347,17 @@ body.owner-dashboard-page .owner-dashboard-main {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 28px;
-    min-height: 416px;
-    padding: clamp(32px, 4.2vw, 48px) clamp(26px, 4vw, 46px);
+    gap: 24px;
+    min-height: 460px;
+    max-width: 100%;
+    padding: clamp(30px, 4vw, 44px) clamp(24px, 3.8vw, 44px);
     border-radius: 24px;
-    border: 1.5px solid rgba(242, 193, 78, 0.30);
+    border: 1.5px solid rgba(242, 193, 78, 0.36);
     background: #103D30;
     box-shadow: 0 24px 54px rgba(16, 61, 48, 0.24), 0 0 34px rgba(8, 127, 91, 0.16);
     color: #FFFFFF;
     overflow: hidden;
+    box-sizing: border-box;
     animation: ownerCardReveal 0.48s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -370,6 +367,13 @@ body.owner-dashboard-page .owner-dashboard-main {
     z-index: 0;
     overflow: hidden;
     pointer-events: none;
+    background-color: #103D30;
+    background-image: url("../images/owner-hero-tractor-drone.jpg");
+    background-repeat: no-repeat;
+    background-size: cover;
+    background-position: center 38%;
+    filter: none;
+    transform: none;
 }
 
 .owner-hero-bg-img {
@@ -377,28 +381,23 @@ body.owner-dashboard-page .owner-dashboard-main {
     height: 100%;
     display: block;
     object-fit: cover;
-    object-position: 56% 42%;
-    transform-origin: 64% 46%;
-    animation: ownerHeroBgZoom 16s ease-in-out infinite alternate;
-    will-change: transform;
+    object-position: center 38%;
+    filter: none;
+    transform: none;
 }
 
 .owner-hero-overlay {
     position: absolute;
     inset: 0;
-    background:
-        linear-gradient(96deg, rgba(10, 40, 31, 0.94) 0%, rgba(16, 61, 48, 0.86) 33%, rgba(8, 127, 91, 0.44) 51%, rgba(16, 61, 48, 0.12) 69%, rgba(16, 61, 48, 0.04) 100%),
-        radial-gradient(circle at 12% 84%, rgba(8, 127, 91, 0.24), transparent 46%);
+    background: linear-gradient(
+        90deg,
+        rgba(10, 40, 31, 0.90) 0%,
+        rgba(16, 61, 48, 0.76) 26%,
+        rgba(16, 61, 48, 0.32) 40%,
+        rgba(16, 61, 48, 0) 52%,
+        transparent 100%
+    );
     pointer-events: none;
-}
-
-@keyframes ownerHeroBgZoom {
-    0% {
-        transform: scale(1);
-    }
-    100% {
-        transform: scale(1.06);
-    }
 }
 
 @keyframes ownerHeroGradientShift {
@@ -464,14 +463,18 @@ body.owner-dashboard-page .owner-dashboard-main {
 .owner-dashboard-hero-copy {
     position: relative;
     z-index: 2;
-    max-width: 580px;
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: min(540px, 54%);
     animation: ownerHeroFadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .owner-dashboard-hero .dashboard-hero-tag {
     display: inline-flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 8px;
+    max-width: 100%;
     padding: 6px 14px;
     margin-bottom: 14px;
     border-radius: 999px;
@@ -496,11 +499,12 @@ body.owner-dashboard-page .owner-dashboard-main {
 .owner-dashboard-hero h1 {
     margin: 0 0 12px;
     font-family: var(--font-heading, 'Outfit', 'Inter', sans-serif);
-    font-size: clamp(1.95rem, 3.6vw, 2.85rem);
+    font-size: clamp(1.9rem, 3.4vw, 2.75rem);
     font-weight: 800;
     line-height: 1.14;
     letter-spacing: -0.02em;
     color: #FFFFFF;
+    overflow-wrap: anywhere;
     text-shadow: 0 3px 16px rgba(6, 24, 18, 0.45);
     animation: ownerHeroSlideUp 0.52s cubic-bezier(0.16, 1, 0.3, 1) 0.1s both;
 }
@@ -509,6 +513,7 @@ body.owner-dashboard-page .owner-dashboard-main {
     color: #F2C14E;
     -webkit-text-fill-color: #F2C14E;
     background: none;
+    overflow-wrap: anywhere;
     text-shadow: 0 2px 14px rgba(10, 32, 24, 0.42);
 }
 
@@ -605,22 +610,23 @@ body.owner-dashboard-page .owner-dashboard-main {
     flex-shrink: 0;
 }
 
-/* Translucent Glass Location Card on Right */
+/* Translucent Glass Location Card on Top Right (keeps right-side machinery clear) */
 .owner-hero-status-card {
     position: relative;
     z-index: 2;
     flex: 0 0 auto;
-    min-width: 265px;
-    max-width: 315px;
-    padding: 18px 20px;
-    border-radius: 18px;
-    background: rgba(16, 61, 48, 0.74);
+    align-self: flex-start;
+    min-width: 240px;
+    max-width: 274px;
+    padding: 13px 16px;
+    border-radius: 16px;
+    background: rgba(16, 61, 48, 0.70);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
-    border: 1px solid rgba(242, 193, 78, 0.36);
-    box-shadow: 0 16px 36px rgba(6, 28, 20, 0.32), 0 0 22px rgba(8, 127, 91, 0.2);
+    border: 1px solid rgba(242, 193, 78, 0.38);
+    box-shadow: 0 14px 30px rgba(6, 28, 20, 0.26);
     display: grid;
-    gap: 11px;
+    gap: 8px;
     animation: ownerHeroSlideUp 0.56s cubic-bezier(0.16, 1, 0.3, 1) 0.14s both;
 }
 
@@ -693,6 +699,7 @@ body.owner-dashboard-page .owner-dashboard-main {
 .owner-hero-loc-copy {
     display: grid;
     gap: 2px;
+    min-width: 0;
 }
 
 .owner-hero-loc-copy small {
@@ -708,6 +715,7 @@ body.owner-dashboard-page .owner-dashboard-main {
     font-weight: 700;
     color: #FFFFFF;
     line-height: 1.35;
+    overflow-wrap: anywhere;
 }
 
 /* ==========================================================================
@@ -1784,19 +1792,36 @@ body.owner-dashboard-page .renew-dialog-card .dialog-close:hover {
     .owner-dashboard-hero {
         flex-direction: column;
         align-items: stretch;
+        gap: 18px;
         min-height: 0;
-        padding: 32px 26px;
+        padding: 26px 24px;
+    }
+
+    .owner-dashboard-hero-copy {
+        max-width: 100%;
     }
 
     .owner-hero-overlay {
-        background: linear-gradient(180deg, rgba(10, 40, 31, 0.90) 0%, rgba(16, 61, 48, 0.78) 54%, rgba(16, 61, 48, 0.56) 100%);
+        background: linear-gradient(
+            90deg,
+            rgba(10, 40, 31, 0.90) 0%,
+            rgba(16, 61, 48, 0.72) 45%,
+            rgba(16, 61, 48, 0.24) 78%,
+            rgba(16, 61, 48, 0.08) 100%
+        );
+    }
+
+    .owner-hero-media {
+        background-position: center 40%;
     }
 
     .owner-hero-bg-img {
-        object-position: 62% 40%;
+        object-position: center 40%;
     }
 
     .owner-hero-status-card {
+        align-self: stretch;
+        min-width: 0;
         max-width: none;
     }
 
@@ -1827,18 +1852,20 @@ body.owner-dashboard-page .renew-dialog-card .dialog-close:hover {
     .owner-hero-media {
         position: relative;
         width: 100%;
-        height: 225px;
+        height: 215px;
+        background-position: center 38%;
     }
 
     .owner-hero-bg-img {
-        object-position: 62% 38%;
+        object-position: center 38%;
     }
 
     .owner-hero-overlay {
-        background: linear-gradient(180deg, rgba(16, 61, 48, 0.08) 0%, rgba(16, 61, 48, 0.24) 60%, #103D30 100%);
+        background: linear-gradient(180deg, transparent 0%, rgba(16, 61, 48, 0.05) 70%, #103D30 100%);
     }
 
     .owner-dashboard-hero-copy {
+        max-width: 100%;
         padding: 18px 18px 16px;
     }
 
@@ -1899,11 +1926,7 @@ body.owner-dashboard-page .renew-dialog-card .dialog-close:hover {
     }
 }
 
-@media (max-width: 520px) {
-    .owner-summary-grid {
-        grid-template-columns: 1fr;
-    }
-
+@media (max-width: 640px) {
     .owner-hero-actions {
         flex-direction: column;
         align-items: stretch;
@@ -1911,7 +1934,15 @@ body.owner-dashboard-page .renew-dialog-card .dialog-close:hover {
 
     .owner-hero-primary-btn,
     .owner-hero-secondary-btn {
+        width: 100%;
         justify-content: center;
+        box-sizing: border-box;
+    }
+}
+
+@media (max-width: 520px) {
+    .owner-summary-grid {
+        grid-template-columns: 1fr;
     }
 }
 
@@ -1919,6 +1950,7 @@ body.owner-dashboard-page .renew-dialog-card .dialog-close:hover {
     body.owner-dashboard-page .owner-header::after,
     body.owner-dashboard-page .lang-selector-wrap.is-open .lang-dropdown-menu,
     .owner-dashboard-hero,
+    .owner-hero-media,
     .owner-hero-bg-img,
     .owner-dashboard-hero-copy,
     .owner-dashboard-hero .dashboard-hero-tag,

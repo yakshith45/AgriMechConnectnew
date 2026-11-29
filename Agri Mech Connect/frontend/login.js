@@ -23,6 +23,7 @@ if (new URLSearchParams(window.location.search).get("permissionsRefresh") === "r
 
 function normalizeLoginRole(role) {
     const rawRole = typeof role === "string" ? role.trim().toLowerCase() : "";
+    if (rawRole === "admin") return "admin";
     if (rawRole === "owner" || rawRole === "machinery_owner") return "owner";
     if (rawRole === "farmer") return "farmer";
     return null;
@@ -30,6 +31,9 @@ function normalizeLoginRole(role) {
 
 function formatRoleLabel(role) {
     const i18n = window.AgriMachI18n;
+    if (role === "admin") {
+        return i18n ? i18n.t("roles.admin", "Administrator") : "Administrator";
+    }
     if (role === "owner") {
         return i18n ? i18n.t("roles.owner", "Machinery Owner") : "Machinery Owner";
     }
@@ -44,6 +48,15 @@ function normalizeUserSession(user) {
     const rawRole = normalizeLoginRole(user.role);
     if (!rawRole) {
         return null;
+    }
+
+    if (rawRole === "admin") {
+        return {
+            id: user.id,
+            name: user.name,
+            email: user.email,
+            role: "admin"
+        };
     }
 
     return {
@@ -83,51 +96,24 @@ function setLoginButtonLoading(submitButton, isLoading, fallbackLabel = "Log in"
     if (!submitButton) return;
     submitButton.disabled = Boolean(isLoading);
     submitButton.setAttribute?.("aria-busy", isLoading ? "true" : "false");
-    submitButton.classList?.toggle?.("is-loading", Boolean(isLoading));
-
-    if (isLoading) {
-        if (typeof document.createElement === "function" && typeof submitButton.replaceChildren === "function") {
-            const spinner = document.createElement("span");
-            spinner.className = "amc-btn-spinner";
-            spinner.setAttribute("aria-hidden", "true");
-            const label = document.createElement("span");
-            label.textContent = "Logging in...";
-            submitButton.replaceChildren(spinner, label);
-        } else {
-            submitButton.textContent = "Logging in...";
-        }
-        return;
-    }
-
-    submitButton.textContent = fallbackLabel;
+    submitButton.textContent = isLoading ? "Logging in..." : fallbackLabel;
 }
 
 function formatLoginErrorMessage(error) {
-    if (typeof navigator !== "undefined" && navigator.onLine === false) {
-        return "You are currently offline. Check your internet connection and try again.";
-    }
-    if (error?.isOffline) {
-        return error.message || "You are currently offline. Check your internet connection and try again.";
-    }
-    if (error?.isTimeout) {
-        return "Login request timed out. Make sure the backend server and database are running, then try again.";
-    }
-    if (error?.isNetworkError) {
-        return error.message || "Unable to connect to the AgriMachConnect server. Ensure the backend server is running and try again.";
-    }
-    if (typeof error?.data?.message === "string" && error.data.message.trim()) {
-        return error.data.message.trim();
-    }
-    if (typeof error?.status === "number" && error.status >= 500) {
-        return "Server error while logging in. Please verify the backend and database connection and try again.";
-    }
     if (error instanceof Error && error.message) {
         return error.message;
     }
-    return "Login could not be completed. Please try again.";
+    return "Login could not be completed.";
 }
 
 function resolvePostLoginRedirect(role) {
+    if (role === "admin") {
+        if (pendingRedirect && pendingRedirect.startsWith("admin-dashboard.html")) {
+            return pendingRedirect;
+        }
+        return "admin-dashboard.html";
+    }
+
     if (role === "owner") {
         const ownerTarget = (pendingRedirect && (
             pendingRedirect.startsWith("add-machinery.html") ||
@@ -273,7 +259,8 @@ if (loginForm) {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({ email, password, role: selectedRole }),
-                noRetry: true
+                bypassOnlineCheck: true,
+                quietNetworkUi: true
             });
 
             const sessionUser = normalizeUserSession(data?.user);
@@ -283,7 +270,7 @@ if (loginForm) {
                 return;
             }
 
-            if (sessionUser.role !== selectedRole) {
+            if (sessionUser.role !== "admin" && sessionUser.role !== selectedRole) {
                 const actualLabel = formatRoleLabel(sessionUser.role);
                 const selectedLabel = formatRoleLabel(selectedRole);
                 setLoginFeedback(
@@ -296,16 +283,29 @@ if (loginForm) {
             }
 
             apiClient.clearUserCache?.();
-            localStorage.setItem("token", data.token);
-            localStorage.setItem("user", JSON.stringify(sessionUser));
-            localStorage.setItem("preferred_role", selectedRole);
-            localStorage.removeItem("rolePermissionsToken");
+            const authenticatedRole = sessionUser.role;
+            const isAdmin = authenticatedRole === "admin";
+            if (isAdmin) {
+                localStorage.removeItem("token");
+                localStorage.removeItem("user");
+                localStorage.removeItem("rolePermissionsToken");
+                localStorage.setItem("adminToken", data.token);
+                localStorage.setItem("adminUser", JSON.stringify(data.admin || sessionUser));
+            } else {
+                localStorage.removeItem("adminToken");
+                localStorage.removeItem("adminUser");
+                localStorage.setItem("token", data.token);
+                localStorage.setItem("user", JSON.stringify(sessionUser));
+                localStorage.setItem("preferred_role", selectedRole);
+                localStorage.removeItem("rolePermissionsToken");
+            }
 
             loginRedirectStarted = true;
 
-            // Highlight the exact authenticated role card!
-            const authenticatedRole = sessionUser.role; // "owner" or "farmer"
-            highlightLoginRole(authenticatedRole, true);
+            if (!isAdmin) {
+                // Highlight the exact authenticated role card!
+                highlightLoginRole(authenticatedRole, true);
+            }
 
             const i18n = window.AgriMachI18n;
             const isOwner = authenticatedRole === "owner";
@@ -320,16 +320,18 @@ if (loginForm) {
             const subtitle = document.getElementById("loginSuccessSubtitle");
 
             if (roleBadge && roleIcon && roleText) {
-                roleBadge.className = `login-success-role-badge ${isOwner ? "role-owner" : "role-farmer"}`;
-                roleIcon.textContent = isOwner ? "🚜" : "🌾";
-                roleText.textContent = `${roleLabel} Account`;
+                roleBadge.className = `login-success-role-badge ${isAdmin ? "role-admin" : isOwner ? "role-owner" : "role-farmer"}`;
+                roleIcon.textContent = isAdmin ? "✦" : isOwner ? "🚜" : "🌾";
+                roleText.textContent = isAdmin ? `${roleLabel} Console` : `${roleLabel} Account`;
             }
 
             if (subtitle) {
                 const nameDisplay = sessionUser.name ? `, ${sessionUser.name}` : "";
-                const targetDashboard = isOwner
-                    ? (i18n ? i18n.t("nav.ownerDashboard", "Machinery Owner Dashboard") : "Machinery Owner Dashboard")
-                    : (i18n ? i18n.t("nav.marketplace", "Farmer Marketplace") : "Farmer Marketplace");
+                const targetDashboard = isAdmin
+                    ? "Admin Console"
+                    : isOwner
+                        ? (i18n ? i18n.t("nav.ownerDashboard", "Machinery Owner Dashboard") : "Machinery Owner Dashboard")
+                        : (i18n ? i18n.t("nav.marketplace", "Farmer Marketplace") : "Farmer Marketplace");
                 subtitle.textContent = `Welcome back${nameDisplay}! Redirecting to ${targetDashboard}...`;
             }
 

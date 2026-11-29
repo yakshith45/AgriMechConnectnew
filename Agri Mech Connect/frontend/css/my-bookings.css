@@ -59,15 +59,7 @@ header.bookings-header-nav {
     gap: 2px;
     text-decoration: none;
     flex-shrink: 0;
-    transition: transform 180ms ease, filter 180ms ease;
-}
-
-.site-brand:hover {
-    transform: translateY(-1px);
-}
-
-.site-brand:hover img.logo-svg {
-    filter: drop-shadow(0 0 7px rgba(52, 211, 153, 0.45));
+    cursor: default;
 }
 
 .site-brand img.logo-svg {

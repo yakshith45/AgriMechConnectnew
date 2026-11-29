@@ -991,14 +991,30 @@ function renderFilteredListings() {
 
     const filtered = allOwnerListings.filter(l => getListingStatus(l) === currentListingTab);
 
+    const hasQueueItems = () => {
+        const procCount = allOwnerListings.filter(l => String(l.verification_status || "").toLowerCase() === "processing").length;
+        const failCount = allOwnerListings.filter(l => String(l.verification_status || "").toLowerCase() === "failed").length;
+        const revCount = allOwnerListings.filter(l => ["pending_review", "manual_review"].includes(String(l.verification_status || "").toLowerCase())).length;
+        return { procCount, failCount, revCount };
+    };
+
     if (!filtered.length) {
         const messages = {
             active: "No active listings found. Once you publish or renew a listing with upcoming available dates, it will appear here.",
             fully_booked: "No fully booked listings. Machinery where all available dates have been confirmed by farmers will appear here.",
             expired: "No expired listings. Machinery whose availability end date has passed will appear here ready for renewal.",
-            draft: "No draft listings. Listings marked unavailable or draft will appear here."
+            draft: "No draft listings. Listings marked unavailable or awaiting verification will appear here."
         };
-        listingStatus.textContent = "";
+        const { procCount, failCount, revCount } = hasQueueItems();
+        if (listingStatus && currentListingTab !== "draft" && (procCount > 0 || failCount > 0 || revCount > 0)) {
+            const parts = [];
+            if (procCount > 0) parts.push(`${procCount} verifying`);
+            if (revCount > 0) parts.push(`${revCount} pending admin review`);
+            if (failCount > 0) parts.push(`${failCount} failed`);
+            listingStatus.textContent = `Verification Queue (${parts.join(" · ")}) — Open "Draft Listings" tab to view live status.`;
+        } else if (listingStatus) {
+            listingStatus.textContent = "";
+        }
         const emptyCard = document.createElement("div");
         emptyCard.className = "owner-empty-state";
         const iconWrap = document.createElement("div");
@@ -1017,7 +1033,19 @@ function renderFilteredListings() {
         listingsContainer.append(emptyCard);
         return;
     }
-    listingStatus.textContent = "";
+
+    if (listingStatus) {
+        const { procCount, failCount, revCount } = hasQueueItems();
+        if (currentListingTab !== "draft" && (procCount > 0 || failCount > 0 || revCount > 0)) {
+            const parts = [];
+            if (procCount > 0) parts.push(`${procCount} verifying`);
+            if (revCount > 0) parts.push(`${revCount} pending admin review`);
+            if (failCount > 0) parts.push(`${failCount} failed`);
+            listingStatus.textContent = `Verification Queue (${parts.join(" · ")}) — Open "Draft Listings" tab to inspect items awaiting verification.`;
+        } else {
+            listingStatus.textContent = "";
+        }
+    }
 
     for (const listing of filtered) {
         const card = document.createElement("article");
@@ -1035,13 +1063,33 @@ function renderFilteredListings() {
         typePill.textContent = `${categoryInfo.icon} ${categoryLabel}`;
 
         const verStatus = String(listing.verification_status || "approved").toLowerCase();
+        const elapsedMs = listing.verification_elapsed_ms != null
+            ? Number(listing.verification_elapsed_ms)
+            : (listing.verification_duration_ms != null ? Number(listing.verification_duration_ms) : null);
+        const over60s = Boolean(listing.verification_over_60s || (verStatus === "processing" && elapsedMs != null && elapsedMs >= 60000));
+        const formatDur = ms => {
+            if (ms == null || !Number.isFinite(Number(ms))) return "";
+            const totalSec = Math.max(0, Number(ms) / 1000);
+            if (totalSec < 10) return `${totalSec.toFixed(1)}s`;
+            const rounded = Math.round(totalSec);
+            if (rounded < 60) return `${rounded}s`;
+            return `${Math.floor(rounded / 60)}m ${rounded % 60}s`;
+        };
         const statusBadge = document.createElement("span");
-        if (verStatus === "rejected") {
+        if (verStatus === "processing") {
+            statusBadge.className = over60s
+                ? "owner-availability-badge is-processing is-processing-slow"
+                : "owner-availability-badge is-processing";
+            statusBadge.textContent = over60s ? "Processing (>60s)…" : "AI Verifying…";
+        } else if (verStatus === "failed") {
+            statusBadge.className = "owner-availability-badge is-failed";
+            statusBadge.textContent = "Verification Failed";
+        } else if (verStatus === "rejected") {
             statusBadge.className = "owner-availability-badge is-rejected";
             statusBadge.textContent = "Rejected (Non-Agricultural)";
         } else if (verStatus === "manual_review" || verStatus === "pending_review") {
             statusBadge.className = "owner-availability-badge is-pending-review";
-            statusBadge.textContent = "Pending Admin Verification";
+            statusBadge.textContent = "Pending Admin Review";
         } else if (statusKey === "active") {
             statusBadge.className = "owner-availability-badge is-available is-active";
             statusBadge.textContent = "Active Listing";
@@ -1092,8 +1140,22 @@ function renderFilteredListings() {
             const aiBadge = document.createElement("span");
             aiBadge.className = "owner-ai-verified-pill";
             const pct = Math.round(Number(listing.verification_confidence) * 100);
-            aiBadge.textContent = `✓ AI Verified (${pct}%)`;
+            const durText = elapsedMs != null ? ` · ${formatDur(elapsedMs)}` : "";
+            aiBadge.textContent = `✓ AI Verified (${pct}%${durText})`;
             badgesContainer.append(aiBadge);
+        } else if (verStatus === "processing") {
+            const procBadge = document.createElement("span");
+            procBadge.className = `owner-ai-processing-pill${over60s ? " is-over-60s" : ""}`;
+            const secStr = formatDur(elapsedMs ?? 0) || "0s";
+            procBadge.textContent = over60s
+                ? `⏱ Still Processing (${secStr} elapsed > 60s)`
+                : `⏳ Automatic AI Check (${secStr} / 60s target)`;
+            badgesContainer.append(procBadge);
+        } else if ((verStatus === "pending_review" || verStatus === "manual_review") && elapsedMs != null) {
+            const revBadge = document.createElement("span");
+            revBadge.className = "owner-ai-processing-pill is-over-60s";
+            revBadge.textContent = `Pending Admin Review · AI ran in ${formatDur(elapsedMs)}`;
+            badgesContainer.append(revBadge);
         }
 
         if (statusKey === "active" && Array.isArray(listing.remaining_available_ranges) && listing.remaining_available_ranges.length > 0) {
@@ -1144,10 +1206,17 @@ function renderFilteredListings() {
         }
 
         let aiNoteEl = null;
-        if (verStatus !== "approved" && (listing.verification_reason || listing.admin_verification_note)) {
+        if (verStatus !== "approved" && (listing.admin_verification_note || listing.correction_note || listing.verification_reason || listing.verification_last_error)) {
             aiNoteEl = document.createElement("p");
-            aiNoteEl.className = `owner-ai-note ${verStatus === "rejected" ? "is-rejected" : "is-pending-review"}`;
-            aiNoteEl.textContent = listing.admin_verification_note || listing.verification_reason;
+            const noteVariant = verStatus === "rejected"
+                ? "is-rejected"
+                : verStatus === "failed"
+                    ? "is-failed"
+                    : verStatus === "processing"
+                        ? "is-processing"
+                        : "is-pending-review";
+            aiNoteEl.className = `owner-ai-note ${noteVariant}`;
+            aiNoteEl.textContent = listing.admin_verification_note || listing.correction_note || listing.verification_reason || listing.verification_last_error;
         }
 
         const actions = document.createElement("div");
@@ -1160,6 +1229,33 @@ function renderFilteredListings() {
             renewBtn.innerHTML = `🔄 <strong>Renew Listing</strong>`;
             renewBtn.addEventListener("click", () => openRenewModal(listing));
             actions.append(renewBtn);
+        }
+
+        if (verStatus === "failed") {
+            const retryAiBtn = document.createElement("button");
+            retryAiBtn.type = "button";
+            retryAiBtn.className = "btn btn-sm btn-accent";
+            retryAiBtn.textContent = "↻ Retry AI Check";
+            retryAiBtn.addEventListener("click", async () => {
+                retryAiBtn.disabled = true;
+                try {
+                    await AgriMachApi.request(`/machinery-owner/${encodeURIComponent(listing.id)}/reverify`, {
+                        method: "POST",
+                        headers: authHeaders(true)
+                    });
+                    if (typeof showOwnerFormToast === "function") {
+                        showOwnerFormToast("Re-verification started in background.");
+                    }
+                    await loadListings();
+                } catch (err) {
+                    if (typeof showOwnerFormToast === "function") {
+                        showOwnerFormToast(err.message || "Could not restart verification.", true);
+                    }
+                } finally {
+                    retryAiBtn.disabled = false;
+                }
+            });
+            actions.append(retryAiBtn);
         }
 
         const editButton = document.createElement("button");
@@ -1563,6 +1659,108 @@ if (machineryForm) {
     });
     document.getElementById("latitude")?.addEventListener("change", handlePickupCoordinateChange);
     document.getElementById("longitude")?.addEventListener("change", handlePickupCoordinateChange);
+let activeVerificationPollTimer = null;
+
+function renderOwnerLiveVerificationBanner(statusData) {
+    let box = document.getElementById("ownerVerificationLiveCard");
+    if (!box && messageElement?.parentElement) {
+        box = document.createElement("div");
+        box.id = "ownerVerificationLiveCard";
+        messageElement.insertAdjacentElement("afterend", box);
+    }
+    if (!box) return;
+
+    const verStatus = String(statusData?.verification_status || "processing").toLowerCase();
+    const elapsedMs = Number(statusData?.verification_elapsed_ms ?? statusData?.verification_duration_ms ?? 0);
+    const secStr = elapsedMs >= 1000 ? `${Math.round(elapsedMs / 1000)}s` : `${(elapsedMs / 1000).toFixed(1)}s`;
+    const over60s = Boolean(statusData?.verification_over_60s || (verStatus === "processing" && elapsedMs >= 60000));
+    const listingTitle = statusData?.name || "Machinery listing";
+
+    box.hidden = false;
+    if (verStatus === "processing") {
+        box.className = `owner-verification-live-card${over60s ? " is-over-60s" : ""}`;
+        box.textContent = over60s
+            ? `⏳ ${listingTitle}: Still processing (${secStr} elapsed > 60s target). Background AI verification continues automatically without blocking your work.`
+            : `🤖 ${listingTitle}: Automatic AI verification in progress (${secStr} / 60s target)…`;
+    } else if (verStatus === "approved") {
+        const pct = statusData?.verification_confidence != null ? ` (${Math.round(Number(statusData.verification_confidence) * 100)}% score)` : "";
+        box.className = "owner-verification-live-card is-approved";
+        box.textContent = `✓ ${listingTitle}: Verified and published in ${secStr}${pct}.`;
+    } else if (verStatus === "pending_review" || verStatus === "manual_review") {
+        box.className = "owner-verification-live-card is-pending-review";
+        box.textContent = `⚠ ${listingTitle}: Sent for Admin review (${secStr}). ${statusData?.verification_reason || ""}`.trim();
+    } else if (verStatus === "rejected") {
+        box.className = "owner-verification-live-card is-rejected";
+        box.textContent = `✕ ${listingTitle}: Verification rejected (${secStr}). ${statusData?.verification_reason || ""} You can edit and resubmit — your photos remain saved.`.trim();
+    } else if (verStatus === "failed") {
+        box.className = "owner-verification-live-card is-failed";
+        box.textContent = `⚠ ${listingTitle}: Automatic verification failed after retries (${secStr}). Preserved for Admin review or Retry AI Check.`;
+    }
+}
+
+function startLiveVerificationTracker(machineryId, listingName) {
+    if (!machineryId) return;
+    if (activeVerificationPollTimer) {
+        window.clearInterval(activeVerificationPollTimer);
+        activeVerificationPollTimer = null;
+    }
+
+    const startedMs = Date.now();
+    const initialState = {
+        machinery_id: machineryId,
+        name: listingName,
+        verification_status: "processing",
+        verification_elapsed_ms: 0,
+        verification_over_60s: false
+    };
+    renderOwnerLiveVerificationBanner(initialState);
+    window.dispatchEvent(new CustomEvent("owner-verification-update", { detail: initialState }));
+
+    const pollOnce = async () => {
+        try {
+            const statusData = await AgriMachApi.request(
+                `/machinery-owner/${encodeURIComponent(machineryId)}/verification-status`,
+                { headers: authHeaders() }
+            );
+            renderOwnerLiveVerificationBanner(statusData);
+            window.dispatchEvent(new CustomEvent("owner-verification-update", { detail: statusData }));
+
+            const st = String(statusData?.verification_status || "").toLowerCase();
+            if (st !== "processing") {
+                window.clearInterval(activeVerificationPollTimer);
+                activeVerificationPollTimer = null;
+                if (st === "approved") {
+                    const msg = statusData?.verification_reason || "Your agricultural machinery listing has been verified and published.";
+                    setMessage(messageElement, msg);
+                    if (typeof showOwnerFormToast === "function") showOwnerFormToast(msg);
+                } else if (st === "pending_review" || st === "manual_review") {
+                    const msg = `Your listing requires Admin review before publication. (${statusData?.verification_reason || "Pending review"})`;
+                    setMessage(messageElement, msg, false);
+                    if (typeof showOwnerFormToast === "function") showOwnerFormToast("Sent for Admin review.");
+                } else {
+                    const msg = statusData?.verification_reason || statusData?.verification_last_error || "Verification did not approve listing.";
+                    setMessage(messageElement, msg, true);
+                    if (typeof showOwnerFormToast === "function") showOwnerFormToast(msg, true);
+                }
+                await loadListings();
+            } else {
+                const elapsed = Date.now() - startedMs;
+                if (elapsed >= 60000) {
+                    setMessage(messageElement, "AI verification is still processing (>60s elapsed). Background verification continues automatically.", false);
+                }
+            }
+        } catch (err) {
+            console.warn("Live verification poll error:", err?.message || err);
+        }
+    };
+
+    activeVerificationPollTimer = window.setInterval(() => {
+        if (document.visibilityState === "visible") {
+            void pollOnce();
+        }
+    }, 1500);
+}
+
     machineryForm.addEventListener("submit", async event => {
         event.preventDefault();
         if (!ownerToken || !signedInOwner) {
@@ -1573,7 +1771,7 @@ if (machineryForm) {
             return;
         }
         submitButton.disabled = true;
-        setSubmitButtonLabel(editingListingId ? "Verifying & Saving…" : "Verifying with AI…", true);
+        setSubmitButtonLabel(editingListingId ? "Saving Changes…" : "Submitting Listing…", true);
         messageElement.textContent = "";
         let serverRequestStarted = false;
 
@@ -1644,22 +1842,32 @@ if (machineryForm) {
                     method: editingListingId ? "PUT" : "POST",
                     headers: authHeaders(true),
                     body: JSON.stringify(payload),
-                    timeoutMs: 45000
+                    timeoutMs: 20000
                 }
             );
-            const verStatus = result?.verification_status || "approved";
-            const reasonDetail = result?.verification?.reason ? ` (${result.verification.reason})` : "";
-            if (verStatus === "manual_review") {
-                const pendingMsg = `${result.message || "Your listing requires admin verification before publication."}${reasonDetail}`;
-                setMessage(messageElement, pendingMsg, false);
-                showOwnerFormToast(result.message || "Your listing requires admin verification before publication.");
+            const verStatus = String(result?.verification_status || "approved").toLowerCase();
+            const savedName = result?.machinery?.name || payload.name;
+            if (verStatus === "processing" && result?.machinery?.id) {
+                const procMsg = result.message || "Listing submitted. Automatic AI verification is running (under 60s target)…";
+                setMessage(messageElement, procMsg, false);
+                showOwnerFormToast(procMsg);
+                resetListingForm();
+                await loadListings();
+                startLiveVerificationTracker(result.machinery.id, savedName);
             } else {
-                const okMsg = result.message || "Your agricultural machinery listing has been verified successfully.";
-                setMessage(messageElement, okMsg);
-                showOwnerFormToast(okMsg);
+                const reasonDetail = result?.verification?.reason ? ` (${result.verification.reason})` : "";
+                if (verStatus === "manual_review" || verStatus === "pending_review") {
+                    const pendingMsg = `${result.message || "Your listing requires admin verification before publication."}${reasonDetail}`;
+                    setMessage(messageElement, pendingMsg, false);
+                    showOwnerFormToast(result.message || "Your listing requires admin verification before publication.");
+                } else {
+                    const okMsg = result.message || "Your agricultural machinery listing has been verified successfully.";
+                    setMessage(messageElement, okMsg);
+                    showOwnerFormToast(okMsg);
+                }
+                resetListingForm();
+                await loadListings();
             }
-            resetListingForm();
-            await loadListings();
         } catch (error) {
             console.error("Machinery listing save failed:", error);
             const reasonDetail = error?.data?.verification?.reason
@@ -1794,12 +2002,24 @@ document.addEventListener("visibilitychange", () => {
         if (typeof loadOwnerBookings === "function") loadOwnerBookings();
     }
 });
+let ownerListingsPollCounter = 0;
 const ownerListingsRefreshTimer = window.setInterval(() => {
-    if (document.visibilityState === "visible") {
+    if (document.visibilityState !== "visible") return;
+    const hasProcessing = Array.isArray(allOwnerListings) &&
+        allOwnerListings.some(l => String(l.verification_status || "").toLowerCase() === "processing");
+    ownerListingsPollCounter = (ownerListingsPollCounter + 1) % 3;
+    // Poll every ~2s while any listing is processing, else every ~6s
+    if (hasProcessing || ownerListingsPollCounter === 0) {
         loadListings();
     }
-}, 5000);
-window.addEventListener("beforeunload", () => window.clearInterval(ownerListingsRefreshTimer));
+}, 2000);
+window.addEventListener("beforeunload", () => {
+    window.clearInterval(ownerListingsRefreshTimer);
+    if (activeVerificationPollTimer) {
+        window.clearInterval(activeVerificationPollTimer);
+        activeVerificationPollTimer = null;
+    }
+});
 
 
 window.addEventListener("languageChanged", () => {

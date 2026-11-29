@@ -129,7 +129,7 @@ test('contact.js contains resilient validation, clipboard copying, and API integ
 
     assert.match(js, /copyToClipboard/, 'Must contain robust multi-tier clipboard helper');
     assert.match(js, /showToast/, 'Must contain toast feedback display helper');
-    assert.match(js, /fetch\(['"]\/api\/contact['"]/, 'Must integrate with backend /api/contact endpoint');
+    assert.match(js, /apiClient\.request\(['"]\/contact['"]/, 'Must integrate with centralized backend /contact endpoint');
     assert.match(js, /is-invalid/, 'Must dynamically toggle is-invalid class on fields');
     assert.match(js, /contactSuccessCard/, 'Must manage success state card visibility');
     assert.match(js, /sulliayakshith@gmail.com/, 'Must use official support email');

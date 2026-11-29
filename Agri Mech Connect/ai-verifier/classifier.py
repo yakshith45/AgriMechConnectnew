@@ -322,21 +322,27 @@ def are_categories_compatible(cat_a: str, cat_b: str) -> bool:
 
 
 def compute_image_hashes(image: Image.Image) -> Dict[str, Any]:
-    """Computes perceptual 64-bit difference hash (dHash) and pixel statistics."""
+    """Computes perceptual 64-bit difference hash (dHash) and fast pixel statistics."""
     w, h = image.size
-    arr = np.asarray(image, dtype=np.float32)
+    sample = image
+    if max(w, h) > 512:
+        sample = image.copy()
+        sample.thumbnail((512, 512), Image.Resampling.BILINEAR)
+    arr = np.asarray(sample, dtype=np.float32)
     pixel_std = float(np.std(arr))
 
     # Standard 9x8 grayscale dHash for robust duplicate/recompression matching
-    gray = ImageOps.grayscale(image).resize((9, 8), Image.Resampling.BILINEAR)
+    gray = ImageOps.grayscale(sample).resize((9, 8), Image.Resampling.BILINEAR)
     g_arr = np.asarray(gray, dtype=np.int16)
     diff = g_arr[:, 1:] > g_arr[:, :-1]
     bits = "".join("1" if bit else "0" for bit in diff.flatten())
     dhash = f"{int(bits, 2):016x}"
 
-    buf = io.BytesIO()
-    image.save(buf, format="PNG")
-    normalized_sha = hashlib.sha256(buf.getvalue()).hexdigest()
+    # Hash normalized downsampled RGB signature + dimensions cleanly in <2ms
+    sig_rgb = sample.convert("RGB")
+    if max(sig_rgb.size) > 256:
+        sig_rgb = sig_rgb.resize((256, 256), Image.Resampling.BILINEAR)
+    normalized_sha = hashlib.sha256(f"{w}x{h}:".encode("ascii") + sig_rgb.tobytes()).hexdigest()
 
     return {
         "width": w,
@@ -514,6 +520,13 @@ class ClipMachineryVerifier:
     def __init__(self, model_name: str = MODEL_NAME):
         self.model_name = model_name
         self.device = "cuda" if torch.cuda.is_available() else "cpu"
+        if self.device == "cpu":
+            raw_threads = os.environ.get("AI_TORCH_THREADS", "").strip()
+            target_threads = int(raw_threads) if raw_threads.isdigit() else min(8, max(2, os.cpu_count() or 4))
+            try:
+                torch.set_num_threads(target_threads)
+            except Exception:
+                pass
         self.model: Optional[CLIPModel] = None
         self.processor: Optional[CLIPProcessor] = None
         self.proto_keys: List[str] = []
@@ -522,6 +535,7 @@ class ClipMachineryVerifier:
         self.proto_descriptions: Dict[str, str] = {}
         self.text_features: Optional[torch.Tensor] = None
         self.domain_text_features: Optional[torch.Tensor] = None
+        self.generic_unrelated_feature: Optional[torch.Tensor] = None
         self.logit_scale: float = 100.0
         self.loaded: bool = False
         self.load_error: Optional[str] = None
@@ -626,14 +640,31 @@ class ClipMachineryVerifier:
         non_agri_domain_emb = non_agri_domain_emb / non_agri_domain_emb.norm()
 
         self.domain_text_features = torch.stack([agri_domain_emb, non_agri_domain_emb], dim=0)
+        self.generic_unrelated_feature = self._encode_texts([
+            "a photograph of a consumer product, phone, motorcycle, car, furniture, indoor room, toy, or person unrelated to farming"
+        ])[0]
 
-    def _encode_image(self, image: Image.Image) -> torch.Tensor:
-        inputs = self.processor(images=image, return_tensors="pt")
+    def _encode_images_batch(self, images: List[Image.Image]) -> torch.Tensor:
+        if not images:
+            return torch.empty((0, 0), device=self.device)
+        resized = []
+        for image in images:
+            w, h = image.size
+            if max(w, h) > 640:
+                copy_img = image.copy()
+                copy_img.thumbnail((640, 640), Image.Resampling.BILINEAR)
+                resized.append(copy_img)
+            else:
+                resized.append(image)
+        inputs = self.processor(images=resized, return_tensors="pt")
         inputs = {k: v.to(self.device) for k, v in inputs.items()}
         with torch.no_grad():
             features = self.model.get_image_features(**inputs)
             features = features / features.norm(dim=-1, keepdim=True)
-        return features[0]
+        return features
+
+    def _encode_image(self, image: Image.Image) -> torch.Tensor:
+        return self._encode_images_batch([image])[0]
 
     def _detect_claimed_text_categories(self, title: str, description: str) -> List[str]:
         haystack = f"{title} {description}".lower()
@@ -642,6 +673,21 @@ class ClipMachineryVerifier:
             if any(re.search(rf"\b{re.escape(kw)}\b", haystack) for kw in keywords):
                 found.append(cat_name)
         return found
+
+    def _encode_listing_text_bundle(
+        self, title: str, description: str, canonical_selected: str
+    ) -> Tuple[float, float, torch.Tensor]:
+        """Encodes domain check prompt & listing alignment prompt together in one CLIP text pass."""
+        snippet = f"{title.strip()}. {(description or '').strip()[:220]}".strip(". ")
+        domain_prompt = f"product listing description: {snippet}"
+        listing_prompt = f"a photograph of {canonical_selected} agricultural equipment: {title.strip()}"
+        if description and description.strip():
+            listing_prompt += f". {description.strip()[:180]}"
+
+        text_feats = self._encode_texts([domain_prompt, listing_prompt])
+        cos_pair = (text_feats[0] @ self.domain_text_features.T).cpu()
+        probs = (cos_pair * 22.0).softmax(dim=0).tolist()
+        return float(probs[0]), float(cos_pair[0].item()), text_feats[1]
 
     def _check_text_domain_clip(self, title: str, description: str) -> Tuple[float, float]:
         """Uses CLIP text embeddings to judge whether listing text describes agriculture vs consumer goods."""
@@ -661,6 +707,8 @@ class ClipMachineryVerifier:
         thresholds: Dict[str, float],
         claimed_from_text: List[str],
         text_agri_prob: float,
+        precomputed_image_feat: Optional[torch.Tensor] = None,
+        listing_prompt_feat: Optional[torch.Tensor] = None,
     ) -> VerificationResult:
         started = time.perf_counter()
 
@@ -674,7 +722,10 @@ class ClipMachineryVerifier:
                     f"Image rejected: uploaded photo resolution ({img_stats['width']}x{img_stats['height']}) "
                     "is too small to verify agricultural machinery."
                 ),
-                scores={"image_stats": img_stats},
+                scores={
+                    "image_stats": img_stats,
+                    "score_explanation": "Rejected by minimum resolution check before CLIP similarity scoring.",
+                },
                 inference_ms=int((time.perf_counter() - started) * 1000),
             )
 
@@ -684,12 +735,15 @@ class ClipMachineryVerifier:
                 confidence=0.96,
                 detected_category="blank or solid-color image",
                 reason="Image rejected: uploaded file appears to be blank, solid color, or lacks visible equipment.",
-                scores={"image_stats": img_stats},
+                scores={
+                    "image_stats": img_stats,
+                    "score_explanation": "Rejected because image pixel variance is too low (blank/solid frame).",
+                },
                 inference_ms=int((time.perf_counter() - started) * 1000),
             )
 
-        # Encode image via CLIP ViT-L/14
-        image_feat = self._encode_image(image)
+        # Encode image via CLIP ViT-L/14 (or reuse batched embedding)
+        image_feat = precomputed_image_feat if precomputed_image_feat is not None else self._encode_image(image)
         cos_sims = (image_feat @ self.text_features.T).cpu().tolist()
 
         # Max-pool cosine similarity per canonical category before softmax
@@ -728,14 +782,20 @@ class ClipMachineryVerifier:
         max_agri_cos = max(canon_cos[c] for c in agri_scores)
         top_unrel_cos = max(canon_cos[c] for c in unrelated_scores)
 
-        # Listing metadata vs image semantic alignment
-        listing_prompt = f"a photograph of {canonical_selected} agricultural equipment: {title.strip()}"
-        if description and description.strip():
-            listing_prompt += f". {description.strip()[:180]}"
-        generic_unrelated_prompt = (
-            "a photograph of a consumer product, phone, motorcycle, car, furniture, indoor room, toy, or person unrelated to farming"
-        )
-        meta_features = self._encode_texts([listing_prompt, generic_unrelated_prompt])
+        # Listing metadata vs image semantic alignment (reuse listing prompt + precomputed generic unrelated embedding)
+        if listing_prompt_feat is None:
+            listing_prompt = f"a photograph of {canonical_selected} agricultural equipment: {title.strip()}"
+            if description and description.strip():
+                listing_prompt += f". {description.strip()[:180]}"
+            listing_prompt_feat = self._encode_texts([listing_prompt])[0]
+
+        generic_feat = self.generic_unrelated_feature
+        if generic_feat is None:
+            generic_feat = self._encode_texts([
+                "a photograph of a consumer product, phone, motorcycle, car, furniture, indoor room, toy, or person unrelated to farming"
+            ])[0]
+
+        meta_features = torch.stack([listing_prompt_feat, generic_feat], dim=0)
         meta_cos = (image_feat @ meta_features.T).cpu()
         listing_cos = float(meta_cos[0].item())
         meta_pair_probs = (meta_cos * self.logit_scale).softmax(dim=0).tolist()
@@ -768,6 +828,13 @@ class ClipMachineryVerifier:
             "top_unrelated_class": top_unrel_key,
             "top_unrelated_probability": round(top_unrel_prob, 4),
             "text_agri_probability": round(text_agri_prob, 4),
+            "score_explanation": (
+                f"CLIP heuristic similarity indicator (not a guaranteed probability): "
+                f"agri max cosine {max_agri_cos:.3f} (threshold {thresholds['agri_approve_min_cos']:.3f}) "
+                f"vs unrelated max cosine {top_unrel_cos:.3f}; listing alignment cosine {listing_cos:.3f}; "
+                f"normalized agri share {round(total_agri_prob * 100, 1)}%."
+            ),
+            "thresholds": thresholds,
             "agri_breakdown": {k: round(v, 4) for k, v in sorted(agri_scores.items(), key=lambda x: -x[1])},
         }
 
@@ -941,12 +1008,26 @@ class ClipMachineryVerifier:
             seen_shas.add(stats["sha256"])
             image_hashes.append(stats)
 
-        # 1. Text validation (gibberish, stub names, prohibited product keywords)
+        # 1. Text validation + batched domain & listing alignment text encoding (single text pass)
         text_check = analyze_listing_text(title, description)
-        text_agri_prob, text_agri_cos = self._check_text_domain_clip(enriched_title, description)
+        text_agri_prob, text_agri_cos, listing_prompt_feat = self._encode_listing_text_bundle(
+            enriched_title or title, description, canonical_selected
+        )
         claimed_from_text = self._detect_claimed_text_categories(enriched_title, description)
 
-        # Also inspect the first image so we have image diagnostics even when rejecting text/mismatch
+        # Batch-encode all non-blank/valid-dimension images in a single CLIP vision forward pass
+        valid_indices = [
+            idx for idx, stats in enumerate(image_hashes)
+            if min(stats["width"], stats["height"]) >= thresholds["min_image_dim"]
+            and stats["pixel_std"] >= thresholds["min_image_std"]
+        ]
+        batched_image_feats: Dict[int, torch.Tensor] = {}
+        if valid_indices:
+            batch_tensors = self._encode_images_batch([image_list[idx] for idx in valid_indices])
+            for pos, orig_idx in enumerate(valid_indices):
+                batched_image_feats[orig_idx] = batch_tensors[pos]
+
+        # Inspect first image so we have image diagnostics even when rejecting text/mismatch
         primary_res = self._verify_single_image(
             image_list[0],
             image_hashes[0],
@@ -956,6 +1037,8 @@ class ClipMachineryVerifier:
             thresholds,
             claimed_from_text,
             text_agri_prob,
+            precomputed_image_feat=batched_image_feats.get(0),
+            listing_prompt_feat=listing_prompt_feat,
         )
 
         if not text_check["valid"]:
@@ -968,6 +1051,8 @@ class ClipMachineryVerifier:
                     **primary_res.scores,
                     "text_validation": text_check,
                     "text_agri_cosine": round(text_agri_cos, 4),
+                    "score_explanation": primary_res.scores.get("score_explanation")
+                        or "Rejected due to text metadata validation policy.",
                 },
                 inference_ms=int((time.perf_counter() - started) * 1000),
                 image_hashes=image_hashes,
@@ -993,19 +1078,21 @@ class ClipMachineryVerifier:
                 duplicate_within_upload=duplicate_within_upload,
             )
 
-        # Verify remaining uploaded images (multi-photo anti-smuggling protection)
+        # Verify remaining uploaded images (reusing batched CLIP embeddings)
         all_results: List[VerificationResult] = [primary_res]
-        for extra_img, extra_stats in zip(image_list[1:], image_hashes[1:]):
+        for idx in range(1, len(image_list)):
             all_results.append(
                 self._verify_single_image(
-                    extra_img,
-                    extra_stats,
+                    image_list[idx],
+                    image_hashes[idx],
                     enriched_title or title,
                     description,
                     canonical_selected,
                     thresholds,
                     claimed_from_text,
                     text_agri_prob,
+                    precomputed_image_feat=batched_image_feats.get(idx),
+                    listing_prompt_feat=listing_prompt_feat,
                 )
             )
 

@@ -96,11 +96,14 @@ export default function ListMachineryModal({
           availability: true,
         });
 
-        const verStatus = res?.verification_status || "approved";
+        const verStatus = String(res?.verification_status || "approved").toLowerCase();
         if (verStatus !== "approved" || res?.machinery?.admin_active === false) {
           setPendingNotice({
             name: name.trim(),
-            message: res?.message || "Your listing requires admin verification before publication.",
+            message:
+              verStatus === "processing"
+                ? "Submitted! Automatic local AI verification is processing in the background (target < 60s). Check your Owner Dashboard for live status."
+                : res?.message || "Your listing requires admin verification before publication.",
             reason: res?.verification?.reason || "",
           });
           return;
