@@ -3087,7 +3087,7 @@
         profileCard.append(node("p", "All sensitive administrative operations (role changes, suspensions, AI overrides, report resolutions, cancellations) are recorded automatically in admin_audit_logs.", "admin-panel-sub"));
 
         const pwCard = node("section", undefined, "admin-settings-card");
-        pwCard.append(node("h2", "Change Password"), node("p", "Minimum 12 characters required. Password is hashed with bcrypt (12 salt rounds)."));
+        pwCard.append(node("h2", "Change Password"), node("p", "Minimum 12 characters with uppercase, lowercase, number, and special character. Password is hashed with bcrypt (12 salt rounds)."));
         const form = document.createElement("form");
         [
             ["Current password", "currentPassword", "current-password"],
@@ -3115,6 +3115,12 @@
             const currentPassword = fd.get("currentPassword");
             const newPassword = fd.get("newPassword");
             const confirmPassword = fd.get("confirmPassword");
+            const pwPolicy = window.AgriMachPasswordPolicy?.validatePasswordStrength(newPassword, { minLength: 12 });
+            if (pwPolicy && !pwPolicy.valid) {
+                feedback.className = "admin-message is-error";
+                feedback.textContent = pwPolicy.message;
+                return;
+            }
             if (newPassword !== confirmPassword) {
                 feedback.className = "admin-message is-error";
                 feedback.textContent = "The new passwords do not match.";

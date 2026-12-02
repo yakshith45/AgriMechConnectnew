@@ -127,7 +127,11 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
         booking_end_date: bookingEndDateRaw,
         start_time: startTime,
         end_time: endTime,
-        operator_selected: operatorSelectedRaw
+        operator_selected: operatorSelectedRaw,
+        delivery_method: deliveryMethodRaw,
+        delivery_address: deliveryAddressRaw,
+        delivery_latitude: deliveryLatitudeRaw,
+        delivery_longitude: deliveryLongitudeRaw
     } = req.body;
 
     const bookingEndDate = (bookingEndDateRaw && String(bookingEndDateRaw).trim())
@@ -153,6 +157,10 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
 
         const listingResult = await client.query(
             `SELECT id, availability, admin_active, owner_id, verification_status, price, price_unit,
+                    location, latitude, longitude,
+                    COALESCE(pickup_location, location) AS pickup_location,
+                    COALESCE(delivery_available, FALSE) AS delivery_available,
+                    delivery_price, delivery_service_area, delivery_max_distance_km, delivery_instructions,
                     COALESCE(operator_available, FALSE) AS operator_available,
                     operator_price, operator_price_unit, operator_description, operator_experience,
                     availability_start_date::TEXT, availability_end_date::TEXT,
@@ -202,13 +210,36 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
             return res.status(409).json({ message: msg });
         }
 
+        let resolvedDeliveryLat = deliveryLatitudeRaw;
+        let resolvedDeliveryLng = deliveryLongitudeRaw;
+        if (
+            String(deliveryMethodRaw || "").trim().toLowerCase() === "delivery" &&
+            (resolvedDeliveryLat === undefined || resolvedDeliveryLat === null || resolvedDeliveryLat === "" ||
+             resolvedDeliveryLng === undefined || resolvedDeliveryLng === null || resolvedDeliveryLng === "") &&
+            listing.delivery_max_distance_km != null
+        ) {
+            const farmerLocRes = await client.query(
+                `SELECT selected_latitude, selected_longitude FROM users WHERE id = $1`,
+                [req.user.id]
+            );
+            const savedLoc = farmerLocRes.rows[0];
+            if (savedLoc?.selected_latitude != null && savedLoc?.selected_longitude != null) {
+                resolvedDeliveryLat = savedLoc.selected_latitude;
+                resolvedDeliveryLng = savedLoc.selected_longitude;
+            }
+        }
+
         const pricing = calculateBookingPricing({
             listing,
             bookingDate,
             bookingEndDate,
             startTime,
             endTime,
-            operatorSelected: operatorSelectedRaw === undefined ? false : operatorSelectedRaw
+            operatorSelected: operatorSelectedRaw === undefined ? false : operatorSelectedRaw,
+            deliveryMethod: deliveryMethodRaw === undefined ? "self_pickup" : deliveryMethodRaw,
+            deliveryAddress: deliveryAddressRaw ?? null,
+            deliveryLatitude: resolvedDeliveryLat ?? null,
+            deliveryLongitude: resolvedDeliveryLng ?? null
         });
         if (pricing.error) {
             await client.query("ROLLBACK");
@@ -280,8 +311,11 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                 (farmer_id, machinery_id, booking_date, booking_end_date, start_time, end_time,
                  rental_rate, rental_unit, estimated_total,
                  operator_selected, operator_price_snapshot, operator_price_unit_snapshot,
-                 operator_amount, machinery_amount, total_amount, operator_schedule_snapshot, status)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::JSONB, 'pending')
+                 operator_amount, machinery_amount, total_amount, operator_schedule_snapshot,
+                 delivery_method, delivery_address, delivery_latitude, delivery_longitude,
+                 delivery_charge_snapshot, delivery_status, status)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::JSONB,
+                     $17, $18, $19, $20, $21, $22, 'pending')
              RETURNING id, farmer_id, machinery_id,
                  booking_date::TEXT AS booking_date,
                  COALESCE(booking_end_date, booking_date)::TEXT AS booking_end_date,
@@ -294,6 +328,10 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                  COALESCE(machinery_amount, estimated_total) AS machinery_amount,
                  COALESCE(total_amount, estimated_total) AS total_amount,
                  operator_schedule_snapshot,
+                 COALESCE(delivery_method, 'self_pickup') AS delivery_method,
+                 delivery_address, delivery_latitude, delivery_longitude,
+                 COALESCE(delivery_charge_snapshot, 0) AS delivery_charge_snapshot,
+                 COALESCE(delivery_status, 'self_pickup') AS delivery_status,
                  status, created_at`,
             [
                 req.user.id,
@@ -311,7 +349,13 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                 pricing.operatorAmount,
                 pricing.machineryAmount,
                 pricing.totalAmount,
-                operatorScheduleSnapshot ? JSON.stringify(operatorScheduleSnapshot) : null
+                operatorScheduleSnapshot ? JSON.stringify(operatorScheduleSnapshot) : null,
+                pricing.deliveryMethod,
+                pricing.deliveryAddress,
+                pricing.deliveryLatitude,
+                pricing.deliveryLongitude,
+                pricing.deliveryChargeSnapshot,
+                pricing.deliveryStatus
             ]
         );
         await client.query("COMMIT");
@@ -354,11 +398,19 @@ router.get("/farmer", authenticateToken, requireRole("farmer"), async (req, res)
                     COALESCE(b.machinery_amount, b.estimated_total, m.price)::NUMERIC AS machinery_amount,
                     COALESCE(b.total_amount, b.estimated_total, m.price)::NUMERIC AS total_amount,
                     b.operator_schedule_snapshot,
+                    COALESCE(b.delivery_method, 'self_pickup') AS delivery_method,
+                    b.delivery_address,
+                    b.delivery_latitude,
+                    b.delivery_longitude,
+                    COALESCE(b.delivery_charge_snapshot, 0)::NUMERIC AS delivery_charge_snapshot,
+                    COALESCE(b.delivery_status, CASE WHEN COALESCE(b.delivery_method, 'self_pickup') = 'delivery' THEN 'pending' ELSE 'self_pickup' END) AS delivery_status,
                     b.status, b.created_at,
                     (b.created_at + INTERVAL '2 hours') AS cancellation_deadline,
                     (b.created_at > NOW() - INTERVAL '2 hours') AS cancellation_allowed,
                     m.name AS machinery_name, m.type AS machinery_type,
-                    m.location, m.location AS pickup_location,
+                    m.location, COALESCE(m.pickup_location, m.location) AS pickup_location,
+                    COALESCE(m.delivery_available, FALSE) AS delivery_available,
+                    m.delivery_price, m.delivery_service_area, m.delivery_max_distance_km, m.delivery_instructions,
                     m.latitude AS pickup_latitude, m.longitude AS pickup_longitude,
                     m.latitude, m.longitude,
                     m.price, m.price_unit,
@@ -401,9 +453,17 @@ router.get("/owner", authenticateToken, requireRole("owner"), async (req, res) =
                     COALESCE(b.machinery_amount, b.estimated_total, m.price)::NUMERIC AS machinery_amount,
                     COALESCE(b.total_amount, b.estimated_total, m.price)::NUMERIC AS total_amount,
                     b.operator_schedule_snapshot,
+                    COALESCE(b.delivery_method, 'self_pickup') AS delivery_method,
+                    b.delivery_address,
+                    b.delivery_latitude,
+                    b.delivery_longitude,
+                    COALESCE(b.delivery_charge_snapshot, 0)::NUMERIC AS delivery_charge_snapshot,
+                    COALESCE(b.delivery_status, CASE WHEN COALESCE(b.delivery_method, 'self_pickup') = 'delivery' THEN 'pending' ELSE 'self_pickup' END) AS delivery_status,
                     b.status, b.created_at,
                     m.name AS machinery_name, m.type AS machinery_type,
-                    m.location, m.location AS pickup_location,
+                    m.location, COALESCE(m.pickup_location, m.location) AS pickup_location,
+                    COALESCE(m.delivery_available, FALSE) AS delivery_available,
+                    m.delivery_price, m.delivery_service_area, m.delivery_max_distance_km, m.delivery_instructions,
                     m.latitude AS pickup_latitude, m.longitude AS pickup_longitude,
                     m.latitude, m.longitude,
                     m.price, m.price_unit,
@@ -483,6 +543,8 @@ const handleBookingStatusUpdate = async (req, res) => {
                     b.start_time::TEXT AS start_time,
                     b.end_time::TEXT AS end_time,
                     b.status, b.created_at,
+                    COALESCE(b.delivery_method, 'self_pickup') AS delivery_method,
+                    COALESCE(b.delivery_status, 'self_pickup') AS delivery_status,
                     m.owner_id, m.availability,
                     (b.created_at > NOW() - INTERVAL '2 hours') AS cancellation_allowed,
                     (b.created_at + INTERVAL '2 hours') AS cancellation_deadline,
@@ -577,9 +639,25 @@ const handleBookingStatusUpdate = async (req, res) => {
                  COALESCE(machinery_amount, estimated_total) AS machinery_amount,
                  COALESCE(total_amount, estimated_total) AS total_amount,
                  operator_schedule_snapshot,
+                 COALESCE(delivery_method, 'self_pickup') AS delivery_method,
+                 delivery_address, delivery_latitude, delivery_longitude,
+                 COALESCE(delivery_charge_snapshot, 0) AS delivery_charge_snapshot,
+                 COALESCE(delivery_status, 'self_pickup') AS delivery_status,
                  status, created_at`,
             [status, booking.id]
         );
+        if (booking.delivery_method === "delivery") {
+            const nextDeliveryStatus = status === "accepted"
+                ? "scheduled"
+                : (status === "completed" ? "delivered" : (["rejected", "cancelled"].includes(status) ? "cancelled" : (booking.delivery_status || "pending")));
+            const delivStatusRes = await client.query(
+                `UPDATE bookings SET delivery_status = $1 WHERE id = $2 RETURNING delivery_status`,
+                [nextDeliveryStatus, booking.id]
+            );
+            if (updated.rows[0] && delivStatusRes.rows[0]) {
+                updated.rows[0].delivery_status = delivStatusRes.rows[0].delivery_status;
+            }
+        }
         await client.query("COMMIT");
         transactionOpen = false;
         res.json({

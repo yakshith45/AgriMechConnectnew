@@ -782,11 +782,14 @@
         const rateUnit = booking.rental_unit || booking.price_unit || "day";
         const opSelected = booking.operator_selected === true;
         const opAmountNum = Number(booking.operator_amount ?? 0);
+        const deliveryMethod = booking.delivery_method === "delivery" ? "delivery" : "self_pickup";
+        const deliveryMethodLabel = deliveryMethod === "delivery" ? "Owner Delivery" : "Self-Pickup";
+        const deliveryChargeNum = Number(booking.delivery_charge_snapshot ?? 0);
         const totalAmountNum = Number(booking.total_amount ?? booking.estimated_total ?? 0);
         const machineryAmountNum = Number(
             booking.machinery_amount != null
                 ? booking.machinery_amount
-                : Math.max(0, totalAmountNum - opAmountNum)
+                : Math.max(0, totalAmountNum - opAmountNum - deliveryChargeNum)
         );
         const opRateSnapText = opSelected && booking.operator_price_snapshot != null
             ? `${formatRupees(booking.operator_price_snapshot)}/${booking.operator_price_unit_snapshot || booking.operator_price_unit || "day"}`
@@ -794,6 +797,7 @@
         const rentalEstimate = formatRupees(totalAmountNum);
         const machineryAmountStr = formatRupees(machineryAmountNum);
         const operatorChargeStr = formatRupees(opAmountNum);
+        const deliveryChargeStr = formatRupees(deliveryChargeNum);
 
         // Internationalized labels and notices
         const i18n = window.AgriMachI18n;
@@ -1104,6 +1108,14 @@
 
                 <div class="card-detail-item">
                     <div class="detail-label">
+                        <svg class="detail-icon" viewBox="0 0 24 24"><rect x="1" y="3" width="15" height="13" rx="2"></rect><polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon><circle cx="5.5" cy="18.5" r="2.5"></circle><circle cx="18.5" cy="18.5" r="2.5"></circle></svg>
+                        <span>Delivery &amp; Pickup</span>
+                    </div>
+                    <div class="detail-value">${deliveryMethodLabel} (${deliveryChargeStr})</div>
+                </div>
+
+                <div class="card-detail-item">
+                    <div class="detail-label">
                         <span class="detail-rupee-icon" aria-hidden="true">&#8377;</span>
                         <span>${booking.status === "completed" ? "Total Paid" : "Total Payable"} (${rentalEstimateLabel})</span>
                     </div>
@@ -1218,11 +1230,13 @@
         const rentalEstimate = formatRupees(booking.total_amount ?? booking.estimated_total);
         const modalOpSelected = booking.operator_selected === true;
         const modalOpAmountNum = Number(booking.operator_amount ?? 0);
+        const modalDeliveryMethod = booking.delivery_method === "delivery" ? "delivery" : "self_pickup";
+        const modalDeliveryChargeNum = Number(booking.delivery_charge_snapshot ?? 0);
         const modalTotalNum = Number(booking.total_amount ?? booking.estimated_total ?? 0);
         const modalMachineryAmountNum = Number(
             booking.machinery_amount != null
                 ? booking.machinery_amount
-                : Math.max(0, modalTotalNum - modalOpAmountNum)
+                : Math.max(0, modalTotalNum - modalOpAmountNum - modalDeliveryChargeNum)
         );
         const modalOpRateLabel = modalOpSelected && booking.operator_price_snapshot != null
             ? ` (${formatRupees(booking.operator_price_snapshot)}/${booking.operator_price_unit_snapshot || booking.operator_price_unit || "day"})`
@@ -1365,6 +1379,18 @@
                 <div class="details-spec-item">
                     <strong>Operator Charge</strong>
                     <span>${formatRupees(modalOpAmountNum)}</span>
+                </div>
+                <div class="details-spec-item">
+                    <strong>Delivery Method</strong>
+                    <span>${modalDeliveryMethod === "delivery" ? "Owner Delivery" : "Self-Pickup"}</span>
+                </div>
+                <div class="details-spec-item">
+                    <strong>Delivery Charge</strong>
+                    <span>${formatRupees(modalDeliveryChargeNum)}</span>
+                </div>
+                <div class="details-spec-item">
+                    <strong>${modalDeliveryMethod === "delivery" ? "Delivery Address" : "Owner Pickup Location"}</strong>
+                    <span>${modalDeliveryMethod === "delivery" ? (booking.delivery_address || "Recorded on request") : (booking.pickup_location || booking.location || "Recorded with owner")}</span>
                 </div>
                 <div class="details-spec-item">
                     <strong>${booking.status === "completed" ? "Total Paid Amount" : "Total Payable Amount"} (${rentalLabel})</strong>

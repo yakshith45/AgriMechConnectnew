@@ -22,7 +22,8 @@
     "migrate:google-auth": "node migrate-google-auth.js",
     "migrate:ai-verification": "node migrate-ai-verification.js",
     "migrate:operator-service": "node migrate-operator-service.js",
-    "migrate:operator-scheduling": "node migrate-operator-scheduling.js"
+    "migrate:operator-scheduling": "node migrate-operator-scheduling.js",
+    "migrate:delivery-pickup": "node migrate-delivery-pickup.js"
   },
   "keywords": [],
   "author": "",

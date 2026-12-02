@@ -886,6 +886,44 @@ function syncOperatorServiceFieldsUI() {
     }
 }
 
+function syncDeliveryServiceFieldsUI() {
+    const checkbox = document.getElementById("deliveryAvailable");
+    const fieldsWrap = document.getElementById("deliveryServiceFields");
+    const priceInput = document.getElementById("deliveryPrice");
+    const distInput = document.getElementById("deliveryMaxDistanceKm");
+    const areaInput = document.getElementById("deliveryServiceArea");
+    const hintEl = document.getElementById("deliveryAvailabilityHint");
+    const badgeEl = document.getElementById("deliveryModeBadge");
+    if (!checkbox || !fieldsWrap) return;
+
+    const enabled = checkbox.checked === true;
+    fieldsWrap.hidden = !enabled;
+    if (priceInput) priceInput.required = enabled;
+
+    if (badgeEl) {
+        badgeEl.className = `booking-operator-badge ${enabled ? "is-available" : "is-unavailable"}`;
+        badgeEl.textContent = enabled ? "Delivery Available" : "Self-Pickup Only";
+    }
+    if (hintEl) {
+        if (enabled) {
+            const pVal = priceInput?.value;
+            const dVal = distInput?.value;
+            const hasPrice = pVal !== "" && pVal != null && Number.isFinite(Number(pVal)) && Number(pVal) >= 0;
+            const distText = dVal ? ` within ${dVal} km` : "";
+            hintEl.textContent = hasPrice
+                ? `Delivery Available (+₹${Number(pVal).toLocaleString("en-IN")}${distText}) & Self-Pickup.`
+                : "Delivery enabled — set delivery charge in ₹ and service distance.";
+        } else {
+            hintEl.textContent = "Self-Pickup Only. Farmers must collect machinery from your pickup location.";
+        }
+    }
+    if (!enabled) {
+        document.getElementById("deliveryPriceError")?.classList.remove("is-visible");
+        if (distInput) distInput.setCustomValidity?.("");
+        if (areaInput) areaInput.setCustomValidity?.("");
+    }
+}
+
 function resetListingForm() {
     editingListingId = null;
     editingLegacyCategory = false;
@@ -906,6 +944,13 @@ function resetListingForm() {
     }
     syncOperatorServiceFieldsUI();
     window.dispatchEvent(new Event("owner-operator-sync"));
+    if (document.getElementById("deliveryAvailable")) document.getElementById("deliveryAvailable").checked = false;
+    if (document.getElementById("deliveryPrice")) document.getElementById("deliveryPrice").value = "";
+    if (document.getElementById("deliveryMaxDistanceKm")) document.getElementById("deliveryMaxDistanceKm").value = "";
+    if (document.getElementById("deliveryServiceArea")) document.getElementById("deliveryServiceArea").value = "";
+    if (document.getElementById("pickupLocation")) document.getElementById("pickupLocation").value = "";
+    if (document.getElementById("deliveryInstructions")) document.getElementById("deliveryInstructions").value = "";
+    syncDeliveryServiceFieldsUI();
     document.getElementById("formTitle").textContent = "Add Machinery";
     setSubmitButtonLabel("Publish Machinery Listing");
     cancelEditButton.hidden = true;
@@ -973,6 +1018,25 @@ function editListing(listing) {
     }
     syncOperatorServiceFieldsUI();
     window.dispatchEvent(new Event("owner-operator-sync"));
+
+    const delivCheckbox = document.getElementById("deliveryAvailable");
+    if (delivCheckbox) delivCheckbox.checked = listing.delivery_available === true;
+    if (document.getElementById("deliveryPrice")) {
+        document.getElementById("deliveryPrice").value = listing.delivery_available && listing.delivery_price != null ? String(listing.delivery_price) : "";
+    }
+    if (document.getElementById("deliveryMaxDistanceKm")) {
+        document.getElementById("deliveryMaxDistanceKm").value = listing.delivery_available && listing.delivery_max_distance_km != null ? String(listing.delivery_max_distance_km) : "";
+    }
+    if (document.getElementById("deliveryServiceArea")) {
+        document.getElementById("deliveryServiceArea").value = listing.delivery_service_area || "";
+    }
+    if (document.getElementById("pickupLocation")) {
+        document.getElementById("pickupLocation").value = listing.pickup_location || listing.location || "";
+    }
+    if (document.getElementById("deliveryInstructions")) {
+        document.getElementById("deliveryInstructions").value = listing.delivery_instructions || "";
+    }
+    syncDeliveryServiceFieldsUI();
 
     const specifications = listing.specifications || {};
     renderSpecificationFields(listing.type, specifications);
@@ -1246,6 +1310,17 @@ function renderFilteredListings() {
             operatorPill.textContent = "No Operator Service";
         }
         badgesContainer.append(operatorPill);
+
+        const deliveryPill = document.createElement("span");
+        if (listing.delivery_available && listing.delivery_price != null) {
+            deliveryPill.className = "owner-operator-pill";
+            const distSuffix = listing.delivery_max_distance_km != null ? ` (≤${listing.delivery_max_distance_km} km)` : "";
+            deliveryPill.textContent = `Delivery: ₹${Number(listing.delivery_price).toLocaleString("en-IN")}${distSuffix}`;
+        } else {
+            deliveryPill.className = "owner-operator-pill is-none";
+            deliveryPill.textContent = "Self-Pickup Only";
+        }
+        badgesContainer.append(deliveryPill);
 
         if (verStatus === "approved" && listing.verification_confidence != null) {
             const aiBadge = document.createElement("span");
@@ -1787,6 +1862,10 @@ if (machineryForm) {
     document.getElementById("operatorPrice")?.addEventListener("input", syncOperatorServiceFieldsUI);
     document.getElementById("operatorPriceUnit")?.addEventListener("change", syncOperatorServiceFieldsUI);
     syncOperatorServiceFieldsUI();
+    document.getElementById("deliveryAvailable")?.addEventListener("change", syncDeliveryServiceFieldsUI);
+    document.getElementById("deliveryPrice")?.addEventListener("input", syncDeliveryServiceFieldsUI);
+    document.getElementById("deliveryMaxDistanceKm")?.addEventListener("input", syncDeliveryServiceFieldsUI);
+    syncDeliveryServiceFieldsUI();
 let activeVerificationPollTimer = null;
 
 function renderOwnerLiveVerificationBanner(statusData) {
@@ -1953,6 +2032,26 @@ function startLiveVerificationTracker(machineryId, listingName) {
                 }
             }
 
+            const deliveryAvailable = document.getElementById("deliveryAvailable")?.checked === true;
+            const deliveryPriceRaw = document.getElementById("deliveryPrice")?.value;
+            const deliveryMaxDistRaw = document.getElementById("deliveryMaxDistanceKm")?.value;
+            const deliveryServiceArea = document.getElementById("deliveryServiceArea")?.value.trim() || null;
+            const pickupLocationVal = document.getElementById("pickupLocation")?.value.trim() || null;
+            const deliveryInstructionsVal = document.getElementById("deliveryInstructions")?.value.trim() || null;
+
+            if (deliveryAvailable) {
+                const dNum = Number(deliveryPriceRaw);
+                if (deliveryPriceRaw === "" || deliveryPriceRaw == null || !Number.isFinite(dNum) || dNum < 0) {
+                    throw new Error("Enter a valid non-negative delivery charge when Delivery Available is checked.");
+                }
+                if (deliveryMaxDistRaw !== "" && deliveryMaxDistRaw != null) {
+                    const distNum = Number(deliveryMaxDistRaw);
+                    if (!Number.isFinite(distNum) || distNum <= 0 || distNum > 25) {
+                        throw new Error("Delivery service distance must be between 1 and 25 km.");
+                    }
+                }
+            }
+
             const payload = {
                 name: document.getElementById("name").value.trim(),
                 ...(categoryInput.value ? { type: categoryInput.value } : {}),
@@ -1967,6 +2066,12 @@ function startLiveVerificationTracker(machineryId, listingName) {
                 operator_experience: operatorAvailable ? operatorExperience : null,
                 operator_description: operatorAvailable ? operatorDescription : null,
                 operator_schedules: operatorAvailable ? operatorSchedules : [],
+                delivery_available: deliveryAvailable,
+                delivery_price: deliveryAvailable ? Number(deliveryPriceRaw) : null,
+                delivery_max_distance_km: deliveryAvailable && deliveryMaxDistRaw !== "" && deliveryMaxDistRaw != null ? Number(deliveryMaxDistRaw) : null,
+                delivery_service_area: deliveryAvailable ? deliveryServiceArea : null,
+                pickup_location: pickupLocationVal || document.getElementById("location").value.trim(),
+                delivery_instructions: deliveryInstructionsVal,
                 location: document.getElementById("location").value.trim(),
                 latitude: Number(document.getElementById("latitude").value),
                 longitude: Number(document.getElementById("longitude").value),

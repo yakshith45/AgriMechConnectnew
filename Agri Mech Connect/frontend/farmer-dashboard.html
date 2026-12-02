@@ -876,6 +876,47 @@
                     Operator Not Available for this machinery. You can book this equipment without an operator.
                 </p>
             </div>
+            <div id="bookingDeliverySection" class="booking-operator-section booking-delivery-section">
+                <div class="booking-operator-header">
+                    <strong>How would you like to receive the machinery?</strong>
+                    <span id="bookingDeliveryBadge" class="booking-operator-badge is-unavailable">Self-Pickup Only</span>
+                </div>
+                <div id="bookingDeliveryOptions" class="booking-operator-options" role="radiogroup" aria-label="Choose delivery or self-pickup option">
+                    <label id="bookingDeliverySelfPickupCard" class="booking-operator-option">
+                        <input type="radio" id="bookingDelivSelfPickup" name="bookingDeliveryMethod" value="self_pickup" checked>
+                        <div class="booking-operator-option-copy">
+                            <strong>Self-Pickup</strong>
+                            <span id="bookingDelivPickupSub">Collect from owner's pickup location</span>
+                        </div>
+                        <span class="booking-operator-option-price">₹0</span>
+                    </label>
+                    <label id="bookingDeliveryOwnerCard" class="booking-operator-option" hidden>
+                        <input type="radio" id="bookingDelivOwner" name="bookingDeliveryMethod" value="delivery" disabled>
+                        <div class="booking-operator-option-copy">
+                            <strong>Owner Delivery</strong>
+                            <span id="bookingDelivOwnerSub">Delivered to your farm address</span>
+                        </div>
+                        <span id="bookingDelivPrice" class="booking-operator-option-price">—</span>
+                    </label>
+                </div>
+                <div id="bookingDeliveryAddressFields" class="booking-delivery-address-wrap" hidden>
+                    <label class="booking-delivery-addr-label" for="bookingDeliveryAddress">
+                        <span>Delivery Address (Required for Owner Delivery)</span>
+                        <input type="text" id="bookingDeliveryAddress" maxlength="300" placeholder="Enter village, landmark, or full farm delivery address">
+                    </label>
+                    <div class="booking-delivery-meta-row">
+                        <button type="button" id="bookingUseSavedDeliveryLoc" class="btn btn-sm btn-outline">Use My Saved Location</button>
+                        <span id="bookingDeliveryDistanceHint" class="booking-delivery-dist-hint"></span>
+                    </div>
+                </div>
+                <div id="bookingPickupInfoBox" class="booking-pickup-info-box">
+                    <div class="booking-pickup-row">
+                        <strong>Owner Pickup Location:</strong>
+                        <span id="bookingPickupLocationVal">—</span>
+                    </div>
+                    <p id="bookingPickupInstructionsVal" class="booking-pickup-instructions" hidden></p>
+                </div>
+            </div>
             <section class="booking-review" aria-labelledby="bookingReviewTitle">
                 <h3 id="bookingReviewTitle" data-i18n="farmerDashboard.reviewSummary">Review booking summary</h3>
                 <p id="bookingSummary" data-i18n="farmerDashboard.chooseDateTimePrompt">Choose a booking date and time
@@ -914,6 +955,18 @@
                     <div class="booking-estimate-row">
                         <span>Operator subtotal</span>
                         <strong id="bookingOperatorSubtotalVal">₹0</strong>
+                    </div>
+                    <div class="booking-estimate-row">
+                        <span>Delivery / Pickup method</span>
+                        <strong id="bookingDeliveryMethodConfirmVal">Self-Pickup</strong>
+                    </div>
+                    <div class="booking-estimate-row">
+                        <span id="bookingDeliveryLocationConfirmLabel">Pickup location</span>
+                        <strong id="bookingDeliveryLocationConfirmVal">—</strong>
+                    </div>
+                    <div class="booking-estimate-row">
+                        <span>Delivery charge</span>
+                        <strong id="bookingDeliverySubtotalVal">₹0</strong>
                     </div>
                 </div>
                 <div class="booking-estimate-total-row">

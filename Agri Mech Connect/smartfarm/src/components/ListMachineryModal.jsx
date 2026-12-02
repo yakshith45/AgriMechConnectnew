@@ -34,6 +34,11 @@ export default function ListMachineryModal({
   const [operatorPriceUnit, setOperatorPriceUnit] = useState("day");
   const [operatorExperience, setOperatorExperience] = useState("");
   const [operatorDescription, setOperatorDescription] = useState("");
+  const [deliveryAvailable, setDeliveryAvailable] = useState(false);
+  const [deliveryPrice, setDeliveryPrice] = useState("300");
+  const [deliveryMaxDistanceKm, setDeliveryMaxDistanceKm] = useState("15");
+  const [deliveryServiceArea, setDeliveryServiceArea] = useState("");
+  const [deliveryInstructions, setDeliveryInstructions] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -80,6 +85,11 @@ export default function ListMachineryModal({
       setErrorMsg("Enter a valid positive operator charge when Operator Available is checked.");
       return;
     }
+    const numDeliveryPrice = Number(deliveryPrice);
+    if (deliveryAvailable && (deliveryPrice === "" || !Number.isFinite(numDeliveryPrice) || numDeliveryPrice < 0)) {
+      setErrorMsg("Enter a valid non-negative delivery charge when Delivery Available is checked.");
+      return;
+    }
     const specs = horsepower ? { horsepower_hp: Number(horsepower) || 45, condition: "Verified" } : {};
 
     // Persist directly to PostgreSQL backend if authenticated as owner/farmer with valid session
@@ -103,6 +113,12 @@ export default function ListMachineryModal({
           operator_price_unit: operatorAvailable ? operatorPriceUnit : null,
           operator_experience: operatorAvailable ? operatorExperience.trim() || null : null,
           operator_description: operatorAvailable ? operatorDescription.trim() || null : null,
+          delivery_available: deliveryAvailable,
+          delivery_price: deliveryAvailable ? numDeliveryPrice : null,
+          delivery_max_distance_km: deliveryAvailable && deliveryMaxDistanceKm ? Number(deliveryMaxDistanceKm) : null,
+          delivery_service_area: deliveryAvailable ? deliveryServiceArea.trim() || null : null,
+          pickup_location: selectedHub.name,
+          delivery_instructions: deliveryInstructions.trim() || null,
           specifications: specs,
           location: selectedHub.name,
           latitude: selectedHub.lat,
@@ -186,6 +202,12 @@ export default function ListMachineryModal({
       operatorPrice: operatorAvailable ? numOperatorPrice : null,
       operatorPriceUnit: operatorAvailable ? operatorPriceUnit : null,
       operatorDescription: operatorAvailable ? operatorDescription.trim() || null : null,
+      deliveryAvailable,
+      deliveryPrice: deliveryAvailable ? numDeliveryPrice : null,
+      deliveryMaxDistanceKm: deliveryAvailable && deliveryMaxDistanceKm ? Number(deliveryMaxDistanceKm) : null,
+      deliveryServiceArea: deliveryAvailable ? deliveryServiceArea.trim() || null : null,
+      pickupLocation: selectedHub.name,
+      deliveryInstructions: deliveryInstructions.trim() || null,
       hourlyRate: Math.max(90, Math.round(numPrice / 5)),
       specBadge: type === "Tractor" ? `${horsepower} HP` : type,
       powerLabel: `${type} · Listed via SmartFarm`,
@@ -219,6 +241,11 @@ export default function ListMachineryModal({
     setOperatorPriceUnit("day");
     setOperatorExperience("");
     setOperatorDescription("");
+    setDeliveryAvailable(false);
+    setDeliveryPrice("300");
+    setDeliveryMaxDistanceKm("15");
+    setDeliveryServiceArea("");
+    setDeliveryInstructions("");
     setErrorMsg("");
     onClose();
   };
@@ -520,6 +547,77 @@ export default function ListMachineryModal({
                   </div>
                 </div>
               )}
+            </div>
+
+            {/* Delivery and Pickup Options */}
+            <div className="rounded-2xl border border-emerald-900/15 bg-[#F6F8F5] p-3.5 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <span className="block text-xs font-extrabold uppercase tracking-wider text-[#103D30]">
+                    Delivery and Pickup Options
+                  </span>
+                  <span className="text-[11px] text-[#4A6857]">
+                    {deliveryAvailable ? "Owner Delivery + Self-Pickup available" : "Self-Pickup Only"}
+                  </span>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-[#103D30] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={deliveryAvailable}
+                    onChange={(e) => setDeliveryAvailable(e.target.checked)}
+                    className="h-4 w-4 accent-[#087F5B]"
+                  />
+                  <span>Delivery Available</span>
+                </label>
+              </div>
+              {deliveryAvailable && (
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#2B4A39] uppercase">
+                      Delivery Charge (₹) *
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={deliveryPrice}
+                      onChange={(e) => setDeliveryPrice(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-white px-3 py-2 text-xs font-bold text-[#072617]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#2B4A39] uppercase">
+                      Max Distance (km)
+                    </label>
+                    <input
+                      type="number"
+                      min="1"
+                      max="25"
+                      value={deliveryMaxDistanceKm}
+                      onChange={(e) => setDeliveryMaxDistanceKm(e.target.value)}
+                      className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-white px-3 py-2 text-xs font-bold text-[#072617]"
+                    />
+                  </div>
+                  <div className="col-span-2">
+                    <input
+                      type="text"
+                      maxLength={200}
+                      value={deliveryServiceArea}
+                      onChange={(e) => setDeliveryServiceArea(e.target.value)}
+                      placeholder="Service area e.g. Within 15 km of Sullia"
+                      className="w-full rounded-xl border border-emerald-900/15 bg-white px-3 py-2 text-xs text-[#072617]"
+                    />
+                  </div>
+                </div>
+              )}
+              <input
+                type="text"
+                maxLength={300}
+                value={deliveryInstructions}
+                onChange={(e) => setDeliveryInstructions(e.target.value)}
+                placeholder="Optional delivery or self-pickup instructions"
+                className="w-full rounded-xl border border-emerald-900/15 bg-white px-3 py-2 text-xs text-[#072617]"
+              />
             </div>
 
             <div>

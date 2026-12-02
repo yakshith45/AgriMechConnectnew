@@ -710,7 +710,7 @@ mockedDatabaseModule.exports = {
                 name: "Registration Test",
                 email: "registration-test@example.invalid",
                 phone: "9876543212",
-                password: "registration-password",
+                password: "Registration@2026",
                 role: "farmer"
             };
             const invalidRoleRegistration = await fetch(`${baseUrl}/api/auth/register`, {

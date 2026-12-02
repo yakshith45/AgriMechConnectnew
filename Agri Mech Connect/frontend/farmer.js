@@ -105,6 +105,7 @@ let selectedMachine = null;
 let selectedOperatorChoice = false;
 let detailsOperatorUserToggled = false;
 let bookingOperatorUserToggled = false;
+let bookingDeliveryCoords = null;
 let lastBookingOperatorEval = null;
 let operatorAvailabilityCheckSeq = 0;
 let activeDetailsRequestId = 0;
@@ -1082,6 +1083,13 @@ function createMachineCard(machine) {
         machine.operator_available && machine.operator_price != null
             ? `Available (${money(machine.operator_price)}/${machine.operator_price_unit || "day"})`
             : "Not available"
+    );
+    addFact(
+        facts,
+        "Delivery & Pickup",
+        machine.delivery_available && machine.delivery_price != null
+            ? `Delivery (+${money(machine.delivery_price)}) & Self-Pickup`
+            : "Self-Pickup Only"
     );
 
     if (Array.isArray(machine.remaining_available_ranges) && machine.remaining_available_ranges.length > 0) {
@@ -2133,6 +2141,15 @@ function renderDetailsModalContent(machine) {
             : "Operator Not Available",
         { iconSvg: DETAILS_ICONS.user }
     ));
+    const hasDeliveryService = Boolean(safeMachine.delivery_available && safeMachine.delivery_price != null && Number(safeMachine.delivery_price) >= 0);
+    const delivMaxKm = safeMachine.delivery_max_distance_km != null ? ` · Up to ${safeMachine.delivery_max_distance_km} km` : "";
+    rentalRows.append(createInfoRow(
+        "Delivery & Pickup",
+        hasDeliveryService
+            ? `Owner Delivery (+${money(safeMachine.delivery_price)}${delivMaxKm}) & Self-Pickup`
+            : "Self-Pickup Only (Collect from owner's location)",
+        { iconSvg: DETAILS_ICONS.location }
+    ));
     rentalRows.append(createInfoRow("Listed Dates", listedDatesText, { iconSvg: DETAILS_ICONS.calendar }));
     if (specs.condition) {
         rentalRows.append(createInfoRow("Condition", formatSpecCondition(specs.condition), { iconSvg: DETAILS_ICONS.specs }));
@@ -3061,6 +3078,126 @@ function openBookingDialog(machine, preselectedOperator = null) {
         };
     }
 
+    // Delivery & Self-Pickup Setup
+    const delivBadgeEl = document.getElementById("bookingDeliveryBadge");
+    const delivSelfRadio = document.getElementById("bookingDelivSelfPickup");
+    const delivOwnerRadio = document.getElementById("bookingDelivOwner");
+    const delivOwnerCard = document.getElementById("bookingDeliveryOwnerCard");
+    const delivOwnerSub = document.getElementById("bookingDelivOwnerSub");
+    const delivPriceEl = document.getElementById("bookingDelivPrice");
+    const delivAddressFields = document.getElementById("bookingDeliveryAddressFields");
+    const delivAddressInput = document.getElementById("bookingDeliveryAddress");
+    const delivDistHint = document.getElementById("bookingDeliveryDistanceHint");
+    const delivUseSavedBtn = document.getElementById("bookingUseSavedDeliveryLoc");
+    const pickupInfoBox = document.getElementById("bookingPickupInfoBox");
+    const pickupLocValEl = document.getElementById("bookingPickupLocationVal");
+    const pickupInstValEl = document.getElementById("bookingPickupInstructionsVal");
+
+    const machineOffersDelivery = Boolean(
+        machine.delivery_available &&
+        machine.delivery_price != null &&
+        Number.isFinite(Number(machine.delivery_price)) &&
+        Number(machine.delivery_price) >= 0
+    );
+    let savedUserObj = typeof signedInUser === "object" && signedInUser ? signedInUser : null;
+    if (!savedUserObj && typeof localStorage !== "undefined") {
+        try {
+            savedUserObj = JSON.parse(localStorage.getItem("user") || "null");
+        } catch {
+            savedUserObj = null;
+        }
+    }
+    const savedLocLabel = savedUserObj?.selected_location || savedUserObj?.farm_location || "";
+    bookingDeliveryCoords = farmerCoordinates && Number.isFinite(farmerCoordinates.latitude) && Number.isFinite(farmerCoordinates.longitude)
+        ? { latitude: Number(farmerCoordinates.latitude), longitude: Number(farmerCoordinates.longitude) }
+        : null;
+
+    if (pickupLocValEl) {
+        pickupLocValEl.textContent = machine.pickup_location || machine.location || "Owner's registered pickup location";
+    }
+    if (pickupInstValEl) {
+        if (machine.delivery_instructions && String(machine.delivery_instructions).trim()) {
+            pickupInstValEl.textContent = `Instructions: ${String(machine.delivery_instructions).trim()}`;
+            pickupInstValEl.hidden = false;
+        } else {
+            pickupInstValEl.textContent = "";
+            pickupInstValEl.hidden = true;
+        }
+    }
+    if (delivAddressInput) {
+        delivAddressInput.value = savedLocLabel;
+        delivAddressInput.oninput = () => updateBookingEstimate();
+    }
+    if (delivUseSavedBtn) {
+        delivUseSavedBtn.onclick = () => {
+            if (delivAddressInput && savedLocLabel) {
+                delivAddressInput.value = savedLocLabel;
+            }
+            if (farmerCoordinates && Number.isFinite(farmerCoordinates.latitude) && Number.isFinite(farmerCoordinates.longitude)) {
+                bookingDeliveryCoords = { latitude: Number(farmerCoordinates.latitude), longitude: Number(farmerCoordinates.longitude) };
+            }
+            updateBookingEstimate();
+        };
+    }
+
+    const syncBookingDeliveryChoiceUI = () => {
+        const useDelivery = machineOffersDelivery && Boolean(delivOwnerRadio?.checked && !delivOwnerRadio?.disabled);
+        if (delivAddressFields) delivAddressFields.hidden = !useDelivery;
+        if (pickupInfoBox) pickupInfoBox.hidden = useDelivery;
+        if (delivDistHint) {
+            if (useDelivery && bookingDeliveryCoords && machine.latitude != null && machine.longitude != null) {
+                const distKm = calculateDistanceKm(bookingDeliveryCoords, {
+                    latitude: Number(machine.latitude),
+                    longitude: Number(machine.longitude)
+                });
+                const maxKm = machine.delivery_max_distance_km != null ? Number(machine.delivery_max_distance_km) : null;
+                if (maxKm && distKm > maxKm) {
+                    delivDistHint.textContent = `~${distKm.toFixed(1)} km away (Exceeds owner's ${maxKm} km delivery area)`;
+                    delivDistHint.className = "booking-delivery-dist-hint is-warning";
+                } else {
+                    delivDistHint.textContent = maxKm
+                        ? `~${distKm.toFixed(1)} km from pickup (Within ${maxKm} km area)`
+                        : `~${distKm.toFixed(1)} km from pickup location`;
+                    delivDistHint.className = "booking-delivery-dist-hint";
+                }
+            } else {
+                delivDistHint.textContent = machine.delivery_service_area
+                    ? `Service Area: ${machine.delivery_service_area}`
+                    : "";
+                delivDistHint.className = "booking-delivery-dist-hint";
+            }
+        }
+        updateBookingEstimate();
+    };
+
+    if (delivBadgeEl) {
+        delivBadgeEl.className = `booking-operator-badge ${machineOffersDelivery ? "is-available" : "is-unavailable"}`;
+        delivBadgeEl.textContent = machineOffersDelivery ? "Delivery Available" : "Self-Pickup Only";
+    }
+    if (delivOwnerCard && delivOwnerRadio && delivSelfRadio) {
+        delivSelfRadio.checked = true;
+        if (machineOffersDelivery) {
+            delivOwnerCard.hidden = false;
+            delivOwnerRadio.disabled = false;
+            delivOwnerRadio.checked = false;
+            if (delivPriceEl) delivPriceEl.textContent = `+${money(machine.delivery_price)}`;
+            if (delivOwnerSub) {
+                const parts = [];
+                if (machine.delivery_service_area) parts.push(machine.delivery_service_area);
+                else if (machine.delivery_max_distance_km != null) parts.push(`Up to ${machine.delivery_max_distance_km} km`);
+                else parts.push("Delivered to your farm address");
+                delivOwnerSub.textContent = parts.join(" · ");
+            }
+        } else {
+            delivOwnerCard.hidden = true;
+            delivOwnerRadio.disabled = true;
+            delivOwnerRadio.checked = false;
+        }
+        delivSelfRadio.onchange = syncBookingDeliveryChoiceUI;
+        delivOwnerRadio.onchange = syncBookingDeliveryChoiceUI;
+    }
+    syncBookingDeliveryChoiceUI();
+
     // Render the interactive calendar
     renderBookingCalendar(machine);
 
@@ -3232,12 +3369,37 @@ function updateBookingEstimate() {
     const durEl = document.getElementById("bookingDurationVal");
     const machSubEl = document.getElementById("bookingMachinerySubtotalVal");
     const opSubEl = document.getElementById("bookingOperatorSubtotalVal");
+    const delivMethodConfirmEl = document.getElementById("bookingDeliveryMethodConfirmVal");
+    const delivLocLabelEl = document.getElementById("bookingDeliveryLocationConfirmLabel");
+    const delivLocValEl = document.getElementById("bookingDeliveryLocationConfirmVal");
+    const delivSubEl = document.getElementById("bookingDeliverySubtotalVal");
     const billingNoteEl = document.getElementById("bookingBillingNote");
 
     const machUnit = selectedMachine.price_unit || "day";
     const machineOffersOp = Boolean(selectedMachine.operator_available && Number(selectedMachine.operator_price) > 0);
     const opWithRadio = document.getElementById("bookingOpWith");
     const includeOperator = machineOffersOp && Boolean(opWithRadio?.checked && !opWithRadio?.disabled);
+
+    const machineOffersDelivery = Boolean(
+        selectedMachine.delivery_available &&
+        selectedMachine.delivery_price != null &&
+        Number.isFinite(Number(selectedMachine.delivery_price)) &&
+        Number(selectedMachine.delivery_price) >= 0
+    );
+    const delivOwnerRadio = document.getElementById("bookingDelivOwner");
+    const includeDelivery = machineOffersDelivery && Boolean(delivOwnerRadio?.checked && !delivOwnerRadio?.disabled);
+    const enteredDelivAddr = document.getElementById("bookingDeliveryAddress")?.value.trim() || "";
+    const pickupAddrText = selectedMachine.pickup_location || selectedMachine.location || "Owner's location";
+
+    if (delivMethodConfirmEl) {
+        delivMethodConfirmEl.textContent = includeDelivery ? "Owner Delivery" : "Self-Pickup";
+    }
+    if (delivLocLabelEl) {
+        delivLocLabelEl.textContent = includeDelivery ? "Delivery address" : "Owner pickup location";
+    }
+    if (delivLocValEl) {
+        delivLocValEl.textContent = includeDelivery ? (enteredDelivAddr || "Enter delivery address above") : pickupAddrText;
+    }
 
     if (ownerConfirmEl) {
         ownerConfirmEl.textContent = `${selectedMachine.owner_name || "Equipment Owner"} (Contact unlocked on acceptance)`;
@@ -3297,7 +3459,8 @@ function updateBookingEstimate() {
     const operatorSubtotal = includeOperator
         ? calculateUnitSubtotalClient(selectedMachine.operator_price, opUnit, days, totalHours)
         : 0;
-    const finalTotal = roundCurrencyClient(machinerySubtotal + operatorSubtotal);
+    const deliverySubtotal = includeDelivery ? roundCurrencyClient(selectedMachine.delivery_price) : 0;
+    const finalTotal = roundCurrencyClient(machinerySubtotal + operatorSubtotal + deliverySubtotal);
 
     const hrsFmt = Number.isInteger(totalHours) ? totalHours : Number(totalHours.toFixed(2));
     const durationDisplay = `${days} ${days === 1 ? "day" : "days"} · ${start}–${end} (${hrsFmt} hrs total)`;
@@ -3307,6 +3470,9 @@ function updateBookingEstimate() {
         opSubEl.textContent = includeOperator
             ? `${money(operatorSubtotal)} (${formatDurationFormulaText(opUnit, days, durationHoursPerDay, totalHours)})`
             : "₹0";
+    }
+    if (delivSubEl) {
+        delivSubEl.textContent = includeDelivery ? money(deliverySubtotal) : "₹0";
     }
     if (billingNoteEl) {
         const usesWeekly = machUnit === "week" || (includeOperator && opUnit === "week");
@@ -3322,7 +3488,10 @@ function updateBookingEstimate() {
     const opSummaryPart = includeOperator
         ? `With Operator (+${money(selectedMachine.operator_price)}/${opUnit})`
         : (machineOffersOp ? "Without Operator" : "Operator Not Available");
-    bookingSummary.textContent = `${selectedMachine.name} · ${rangeText} · ${start}–${end} · Machinery ${money(selectedMachine.price)}/${machUnit} · ${opSummaryPart}`;
+    const delivSummaryPart = includeDelivery
+        ? `Owner Delivery (+${money(deliverySubtotal)})`
+        : "Self-Pickup (₹0)";
+    bookingSummary.textContent = `${selectedMachine.name} · ${rangeText} · ${start}–${end} · Machinery ${money(selectedMachine.price)}/${machUnit} · ${opSummaryPart} · ${delivSummaryPart}`;
 }
 
 function specificationLabel(key) {
@@ -3688,11 +3857,13 @@ function renderFarmerBookingsList() {
         const rentalUnit = booking.rental_unit || booking.price_unit || "day";
         const operatorSelected = booking.operator_selected === true;
         const operatorAmount = Number(booking.operator_amount ?? 0);
+        const deliveryMethod = booking.delivery_method === "delivery" ? "delivery" : "self_pickup";
+        const deliveryCharge = Number(booking.delivery_charge_snapshot ?? 0);
         const totalAmount = Number(booking.total_amount ?? booking.estimated_total ?? 0);
         const machineryAmount = Number(
             booking.machinery_amount != null
                 ? booking.machinery_amount
-                : Math.max(0, totalAmount - operatorAmount)
+                : Math.max(0, totalAmount - operatorAmount - deliveryCharge)
         );
         const opSnapRate = booking.operator_price_snapshot != null ? money(booking.operator_price_snapshot) : null;
         const opSnapUnit = booking.operator_price_unit_snapshot || booking.operator_price_unit || "day";
@@ -3726,15 +3897,25 @@ function renderFarmerBookingsList() {
             : "No (₹0)";
         opMetric.append(opLbl, opVal);
 
+        const delivMetric = document.createElement("div");
+        delivMetric.className = "farmer-booking-metric";
+        const delivLbl = document.createElement("small");
+        delivLbl.textContent = "Delivery & Pickup";
+        const delivVal = document.createElement("strong");
+        delivVal.textContent = deliveryMethod === "delivery"
+            ? `Owner Delivery (${money(deliveryCharge)})`
+            : "Self-Pickup (₹0)";
+        delivMetric.append(delivLbl, delivVal);
+
         const priceMetric = document.createElement("div");
         priceMetric.className = "farmer-booking-metric";
         const priceLbl = document.createElement("small");
         priceLbl.textContent = booking.status === "completed" ? "Total Paid Amount" : "Total Payable Amount";
         const priceVal = document.createElement("strong");
-        priceVal.textContent = `${money(totalAmount)} (Machinery ${money(machineryAmount)} + Op ${money(operatorAmount)})`;
+        priceVal.textContent = `${money(totalAmount)} (Machinery ${money(machineryAmount)} + Op ${money(operatorAmount)}${deliveryMethod === "delivery" ? ` + Deliv ${money(deliveryCharge)}` : ""})`;
         priceMetric.append(priceLbl, priceVal);
 
-        metrics.append(dateMetric, durMetric, opMetric, priceMetric);
+        metrics.append(dateMetric, durMetric, opMetric, delivMetric, priceMetric);
         item.append(metrics);
 
         // 3. Owner Contact & Chat — STRICTLY unlocked ONLY when this specific booking is accepted
@@ -3852,8 +4033,15 @@ function renderFarmerBookingsList() {
             createBookingDetailCell("Operator Schedule", operatorSelected ? summarizeBookingOperatorSchedule(booking) : "Not selected"),
             createBookingDetailCell("Machinery Rental Amount", money(machineryAmount)),
             createBookingDetailCell("Operator Charge", money(operatorAmount)),
-            createBookingDetailCell(booking.status === "completed" ? "Total Paid Amount" : "Total Payable Amount", money(totalAmount)),
-            createBookingDetailCell("Pickup Location", booking.pickup_location || booking.location || "Available in details")
+            createBookingDetailCell("Delivery Method", deliveryMethod === "delivery" ? "Owner Delivery" : "Self-Pickup"),
+            createBookingDetailCell("Delivery Charge", money(deliveryCharge)),
+            createBookingDetailCell(
+                deliveryMethod === "delivery" ? "Delivery Address" : "Owner Pickup Location",
+                deliveryMethod === "delivery"
+                    ? (booking.delivery_address || "Specified on request")
+                    : (booking.pickup_location || booking.location || "Available in details")
+            ),
+            createBookingDetailCell(booking.status === "completed" ? "Total Paid Amount" : "Total Payable Amount", money(totalAmount))
         );
 
         const lat = Number(booking.pickup_latitude ?? booking.latitude);
@@ -4011,12 +4199,37 @@ bookingForm.addEventListener("submit", async event => {
     const machineOffersOp = Boolean(selectedMachine.operator_available && Number(selectedMachine.operator_price) > 0);
     const opWithRadioEl = document.getElementById("bookingOpWith");
     const operatorSelectedPayload = machineOffersOp && Boolean(opWithRadioEl?.checked && !opWithRadioEl?.disabled);
+
+    const machineOffersDelivery = Boolean(
+        selectedMachine.delivery_available &&
+        selectedMachine.delivery_price != null &&
+        Number.isFinite(Number(selectedMachine.delivery_price)) &&
+        Number(selectedMachine.delivery_price) >= 0
+    );
+    const delivOwnerRadioEl = document.getElementById("bookingDelivOwner");
+    const wantsDelivery = machineOffersDelivery && Boolean(delivOwnerRadioEl?.checked && !delivOwnerRadioEl?.disabled);
+    const deliveryAddrVal = document.getElementById("bookingDeliveryAddress")?.value.trim() || "";
+    if (wantsDelivery && deliveryAddrVal.length < 3) {
+        bookingMessage.textContent = "Enter your delivery address when Owner Delivery is selected.";
+        bookingMessage.className = "form-feedback error";
+        document.getElementById("bookingDeliveryAddress")?.focus();
+        return;
+    }
+
     const schedule = {
         booking_date: bookingDate,
         booking_end_date: bookingEndDate,
         start_time: startTime,
         end_time: endTime,
-        operator_selected: operatorSelectedPayload
+        operator_selected: operatorSelectedPayload,
+        delivery_method: wantsDelivery ? "delivery" : "self_pickup",
+        ...(wantsDelivery ? {
+            delivery_address: deliveryAddrVal,
+            ...(bookingDeliveryCoords ? {
+                delivery_latitude: bookingDeliveryCoords.latitude,
+                delivery_longitude: bookingDeliveryCoords.longitude
+            } : {})
+        } : {})
     };
     if (!bookingDate || !bookingEndDate || bookingEndDate < bookingDate || !startTime || !endTime || endTime <= startTime) {
         bookingMessage.textContent = "Choose valid dates and an end time later than the start time.";
@@ -4041,8 +4254,9 @@ bookingForm.addEventListener("submit", async event => {
         const bk = result.booking || {};
         const machSub = bk.machinery_amount ?? bk.estimated_total;
         const opSub = bk.operator_amount ?? 0;
+        const delivSub = bk.delivery_charge_snapshot ?? 0;
         const totalAmt = bk.total_amount ?? bk.estimated_total;
-        bookingMessage.textContent = `${result.message} Total: ${money(totalAmt)} (Machinery ${money(machSub)}${bk.operator_selected ? ` + Operator ${money(opSub)}` : ""}).`;
+        bookingMessage.textContent = `${result.message} Total: ${money(totalAmt)} (Machinery ${money(machSub)}${bk.operator_selected ? ` + Operator ${money(opSub)}` : ""}${bk.delivery_method === "delivery" ? ` + Delivery ${money(delivSub)}` : ""}).`;
         bookingMessage.className = "form-feedback success";
         bookingSubmit.textContent = "Request Sent";
         await loadFarmerBookings();

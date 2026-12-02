@@ -469,6 +469,14 @@ footer,
     transform: translateY(-1.5px);
 }
 
+.register-page #registerButton:disabled {
+    opacity: 0.48 !important;
+    filter: grayscale(0.35) !important;
+    cursor: not-allowed !important;
+    box-shadow: none !important;
+    transform: none !important;
+}
+
 /* Selected Pills, Tabs & Highlights */
 .how-tab-btn.active,
 .ct-role-tab.active,

@@ -779,6 +779,12 @@
                 operatorExperience: document.getElementById("operatorExperience")?.value || "",
                 operatorDescription: document.getElementById("operatorDescription")?.value || "",
                 operatorSchedules: typeof window.getOperatorSchedulesPayload === "function" ? window.getOperatorSchedulesPayload() : [],
+                deliveryAvailable: document.getElementById("deliveryAvailable")?.checked === true,
+                deliveryPrice: document.getElementById("deliveryPrice")?.value || "",
+                deliveryMaxDistanceKm: document.getElementById("deliveryMaxDistanceKm")?.value || "",
+                deliveryServiceArea: document.getElementById("deliveryServiceArea")?.value || "",
+                pickupLocation: document.getElementById("pickupLocation")?.value || "",
+                deliveryInstructions: document.getElementById("deliveryInstructions")?.value || "",
                 location: document.getElementById("location")?.value || "",
                 latitude: document.getElementById("latitude")?.value || "",
                 longitude: document.getElementById("longitude")?.value || "",
@@ -823,6 +829,11 @@
                     operatorPriceUnit: draft.operatorPriceUnit || "day",
                     operatorExperience: draft.operatorExperience || "",
                     operatorDescription: draft.operatorDescription || "",
+                    deliveryPrice: draft.deliveryPrice || "",
+                    deliveryMaxDistanceKm: draft.deliveryMaxDistanceKm || "",
+                    deliveryServiceArea: draft.deliveryServiceArea || "",
+                    pickupLocation: draft.pickupLocation || "",
+                    deliveryInstructions: draft.deliveryInstructions || "",
                     location: draft.location,
                     latitude: draft.latitude,
                     longitude: draft.longitude,
@@ -845,6 +856,11 @@
                 if (opCheckbox && typeof draft.operatorAvailable === "boolean") {
                     opCheckbox.checked = draft.operatorAvailable;
                     opCheckbox.dispatchEvent(new Event("change"));
+                }
+                const delivCheckbox = document.getElementById("deliveryAvailable");
+                if (delivCheckbox && typeof draft.deliveryAvailable === "boolean") {
+                    delivCheckbox.checked = draft.deliveryAvailable;
+                    delivCheckbox.dispatchEvent(new Event("change"));
                 }
                 if (Array.isArray(draft.operatorSchedules) && typeof window.setOperatorSchedulesState === "function") {
                     window.setOperatorSchedulesState(draft.operatorSchedules, [], {
@@ -948,6 +964,20 @@
                     previewOpEl.textContent = "Operator Available";
                 } else {
                     previewOpEl.textContent = "Operator Not Available";
+                }
+            }
+            const previewDelivEl = document.getElementById("previewCardDeliveryInfo");
+            if (previewDelivEl) {
+                const delivAvail = document.getElementById("deliveryAvailable")?.checked === true;
+                const delivPrice = document.getElementById("deliveryPrice")?.value;
+                const delivDist = document.getElementById("deliveryMaxDistanceKm")?.value;
+                if (delivAvail && delivPrice !== "" && Number.isFinite(Number(delivPrice))) {
+                    const distTag = delivDist ? ` · Within ${delivDist} km` : "";
+                    previewDelivEl.textContent = `Delivery Available (+₹${Number(delivPrice).toLocaleString("en-IN")}${distTag}) & Self-Pickup`;
+                } else if (delivAvail) {
+                    previewDelivEl.textContent = "Delivery Available & Self-Pickup";
+                } else {
+                    previewDelivEl.textContent = "Self-Pickup Only";
                 }
             }
 

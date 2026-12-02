@@ -210,6 +210,75 @@ function validateListing(body, { partial = false } = {}) {
             fields.operator_experience = null;
         }
     }
+
+    if (body.delivery_available !== undefined) {
+        if (typeof body.delivery_available !== "boolean") {
+            return { error: "Delivery availability must be true or false." };
+        }
+        fields.delivery_available = body.delivery_available;
+    } else if (!partial) {
+        fields.delivery_available = false;
+    }
+
+    if (fields.delivery_available === false) {
+        fields.delivery_price = null;
+        fields.delivery_service_area = null;
+        fields.delivery_max_distance_km = null;
+    } else {
+        if (body.delivery_price !== undefined) {
+            if (
+                body.delivery_price === null ||
+                body.delivery_price === "" ||
+                !Number.isFinite(Number(body.delivery_price)) ||
+                Number(body.delivery_price) < 0
+            ) {
+                return { error: "Delivery charge must be a non-negative amount in Indian Rupees." };
+            }
+            fields.delivery_price = Math.round(Number(body.delivery_price) * 100) / 100;
+        } else if (fields.delivery_available === true && !partial) {
+            return { error: "Delivery charge in Indian Rupees is required when Delivery Available is checked." };
+        }
+
+        if (body.delivery_service_area !== undefined) {
+            const parsedArea = optionalText(body.delivery_service_area, "Delivery service area", 200);
+            if (parsedArea.error) return parsedArea;
+            fields.delivery_service_area = parsedArea.value;
+        } else if (!partial) {
+            fields.delivery_service_area = null;
+        }
+
+        if (body.delivery_max_distance_km !== undefined) {
+            if (body.delivery_max_distance_km === null || body.delivery_max_distance_km === "") {
+                fields.delivery_max_distance_km = null;
+            } else {
+                const distVal = Number(body.delivery_max_distance_km);
+                if (!Number.isFinite(distVal) || distVal <= 0 || distVal > LOCATION_RADIUS_KM) {
+                    return {
+                        error: `Maximum delivery distance must be between 1 and ${LOCATION_RADIUS_KM} km (within Sullia service radius).`
+                    };
+                }
+                fields.delivery_max_distance_km = Math.round(distVal * 100) / 100;
+            }
+        } else if (!partial) {
+            fields.delivery_max_distance_km = null;
+        }
+    }
+
+    if (body.pickup_location !== undefined) {
+        const parsedPickup = optionalText(body.pickup_location, "Pickup location", 200);
+        if (parsedPickup.error) return parsedPickup;
+        fields.pickup_location = parsedPickup.value;
+    } else if (!partial) {
+        fields.pickup_location = null;
+    }
+
+    if (body.delivery_instructions !== undefined) {
+        const parsedInst = optionalText(body.delivery_instructions, "Delivery instructions", 1000);
+        if (parsedInst.error) return parsedInst;
+        fields.delivery_instructions = parsedInst.value;
+    } else if (!partial) {
+        fields.delivery_instructions = null;
+    }
     for (const [key, label, maxLength] of [
         ["brand", "Brand", 100],
         ["model", "Model", 100],
@@ -369,6 +438,10 @@ router.get("/", async (req, res) => {
                     COALESCE(m.operator_available, FALSE) AS operator_available,
                     m.operator_price, m.operator_price_unit, m.operator_description,
                     m.operator_experience,
+                    COALESCE(m.delivery_available, FALSE) AS delivery_available,
+                    m.delivery_price, m.delivery_service_area, m.delivery_max_distance_km,
+                    COALESCE(m.pickup_location, m.location) AS pickup_location,
+                    m.delivery_instructions,
                     m.location, m.latitude, m.longitude, m.image_url,
                     m.submitted_images, m.availability, m.admin_active, m.created_at,
                     m.verification_status, m.verification_confidence, m.verification_reason,
@@ -421,7 +494,11 @@ router.get("/", async (req, res) => {
                             'machinery_amount', COALESCE(b.machinery_amount, b.estimated_total),
                             'total_amount', COALESCE(b.total_amount, b.estimated_total),
                             'estimated_total', b.estimated_total,
-                            'operator_schedule_snapshot', b.operator_schedule_snapshot
+                            'operator_schedule_snapshot', b.operator_schedule_snapshot,
+                            'delivery_method', COALESCE(b.delivery_method, 'self_pickup'),
+                            'delivery_address', b.delivery_address,
+                            'delivery_charge_snapshot', COALESCE(b.delivery_charge_snapshot, 0),
+                            'delivery_status', COALESCE(b.delivery_status, 'self_pickup')
                         ) ORDER BY b.booking_date, b.start_time) FILTER (WHERE b.status IN ('pending', 'accepted')), '[]'::json) AS active_bookings
                  FROM bookings b
                  JOIN users u ON u.id = b.farmer_id
@@ -978,9 +1055,11 @@ router.post("/", async (req, res) => {
                  admin_active, verification_status, verification_confidence,
                  verification_reason, ai_detected_category, ai_raw_scores,
                  verified_at, verification_started_at,
-                 operator_available, operator_price, operator_price_unit, operator_description, operator_experience)
+                 operator_available, operator_price, operator_price_unit, operator_description, operator_experience,
+                 delivery_available, delivery_price, delivery_service_area, delivery_max_distance_km, pickup_location, delivery_instructions)
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::JSONB,$10,$11,$12,$13,$14::JSONB,$15,$16,$17,$18,$19,
-                     $20,$21,$22,$23,$24,$25::JSONB,$26,NOW(),$27,$28,$29,$30,$31)
+                     $20,$21,$22,$23,$24,$25::JSONB,$26,NOW(),$27,$28,$29,$30,$31,
+                     $32,$33,$34,$35,$36,$37)
              RETURNING *,
                  availability_start_date::TEXT AS availability_start_date,
                  availability_end_date::TEXT AS availability_end_date,
@@ -1017,7 +1096,13 @@ router.post("/", async (req, res) => {
                 listing.operator_available ? listing.operator_price : null,
                 listing.operator_available ? (listing.operator_price_unit || "day") : null,
                 listing.operator_available ? (listing.operator_description ?? null) : null,
-                listing.operator_available ? (listing.operator_experience ?? null) : null
+                listing.operator_available ? (listing.operator_experience ?? null) : null,
+                Boolean(listing.delivery_available),
+                listing.delivery_available ? listing.delivery_price : null,
+                listing.delivery_available ? (listing.delivery_service_area ?? null) : null,
+                listing.delivery_available ? (listing.delivery_max_distance_km ?? null) : null,
+                listing.pickup_location || listing.location,
+                listing.delivery_instructions ?? null
             ]
         );
         const inserted = result.rows[0];
@@ -1092,7 +1177,11 @@ router.put("/:id", async (req, res) => {
                     availability_start_date::TEXT AS availability_start_date,
                     availability_end_date::TEXT AS availability_end_date,
                     COALESCE(operator_available, FALSE) AS operator_available,
-                    operator_price, operator_price_unit, operator_description, operator_experience
+                    operator_price, operator_price_unit, operator_description, operator_experience,
+                    COALESCE(delivery_available, FALSE) AS delivery_available,
+                    delivery_price, delivery_service_area, delivery_max_distance_km,
+                    COALESCE(pickup_location, location) AS pickup_location,
+                    delivery_instructions
              FROM machinery
              WHERE owner_id = $1`,
             [req.user.id]
@@ -1131,6 +1220,27 @@ router.put("/:id", async (req, res) => {
             )
         ) {
             return res.status(400).json({ message: "Enable Operator Available before setting operator pricing." });
+        }
+
+        const effectiveDeliveryAvailable = listing.delivery_available !== undefined
+            ? listing.delivery_available
+            : Boolean(existing.delivery_available);
+        if (effectiveDeliveryAvailable) {
+            const resultingDeliveryPrice = listing.delivery_price !== undefined
+                ? listing.delivery_price
+                : existing.delivery_price;
+            if (resultingDeliveryPrice == null || !Number.isFinite(Number(resultingDeliveryPrice)) || Number(resultingDeliveryPrice) < 0) {
+                return res.status(400).json({ message: "Delivery charge must be a non-negative amount when Delivery Available is enabled." });
+            }
+        } else if (
+            listing.delivery_available === undefined &&
+            (
+                listing.delivery_price !== undefined ||
+                listing.delivery_service_area !== undefined ||
+                listing.delivery_max_distance_km !== undefined
+            )
+        ) {
+            return res.status(400).json({ message: "Enable Delivery Available before setting delivery pricing or service area." });
         }
 
         const effectiveStartDate = listing.availability_start_date !== undefined
@@ -1218,7 +1328,13 @@ router.put("/:id", async (req, res) => {
                  operator_price = CASE WHEN $29::BOOLEAN THEN $30::NUMERIC ELSE operator_price END,
                  operator_price_unit = CASE WHEN $31::BOOLEAN THEN $32::VARCHAR ELSE operator_price_unit END,
                  operator_description = CASE WHEN $33::BOOLEAN THEN $34::TEXT ELSE operator_description END,
-                 operator_experience = CASE WHEN $35::BOOLEAN THEN $36::TEXT ELSE operator_experience END
+                 operator_experience = CASE WHEN $35::BOOLEAN THEN $36::TEXT ELSE operator_experience END,
+                 delivery_available = CASE WHEN $37::BOOLEAN THEN $38::BOOLEAN ELSE delivery_available END,
+                 delivery_price = CASE WHEN $39::BOOLEAN THEN $40::NUMERIC ELSE delivery_price END,
+                 delivery_service_area = CASE WHEN $41::BOOLEAN THEN $42::TEXT ELSE delivery_service_area END,
+                 delivery_max_distance_km = CASE WHEN $43::BOOLEAN THEN $44::NUMERIC ELSE delivery_max_distance_km END,
+                 pickup_location = CASE WHEN $45::BOOLEAN THEN $46::TEXT ELSE pickup_location END,
+                 delivery_instructions = CASE WHEN $47::BOOLEAN THEN $48::TEXT ELSE delivery_instructions END
              WHERE id = $22 AND owner_id = $23
              RETURNING *,
                  availability_start_date::TEXT AS availability_start_date,
@@ -1261,7 +1377,19 @@ router.put("/:id", async (req, res) => {
                 listing.operator_description !== undefined,
                 listing.operator_description ?? null,
                 listing.operator_experience !== undefined,
-                listing.operator_experience ?? null
+                listing.operator_experience ?? null,
+                listing.delivery_available !== undefined,
+                listing.delivery_available ?? null,
+                listing.delivery_price !== undefined,
+                listing.delivery_price ?? null,
+                listing.delivery_service_area !== undefined,
+                listing.delivery_service_area ?? null,
+                listing.delivery_max_distance_km !== undefined,
+                listing.delivery_max_distance_km ?? null,
+                listing.pickup_location !== undefined || listing.location !== undefined,
+                listing.pickup_location !== undefined ? listing.pickup_location : (listing.location ?? null),
+                listing.delivery_instructions !== undefined,
+                listing.delivery_instructions ?? null
             ]
         );
         if (!result.rows.length) {

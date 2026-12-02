@@ -16,6 +16,7 @@ const {
     getTargetSlaMs,
     refreshOverdueProcessingStatuses
 } = require("../utils/aiVerificationQueue");
+const { validatePasswordStrength } = require("../utils/passwordValidator");
 
 const router = express.Router();
 const VALID_ROLES = new Set(["farmer", "owner"]);
@@ -202,10 +203,24 @@ router.post("/logout", (req, res) => {
 });
 
 router.post("/change-password", async (req, res) => {
-    const { currentPassword, newPassword } = req.body || {};
-    if (typeof currentPassword !== "string" || !currentPassword ||
-        typeof newPassword !== "string" || newPassword.length < 12) {
-        return res.status(400).json({ message: "Enter your current password and a new password of at least 12 characters." });
+    const { currentPassword, newPassword, confirmPassword } = req.body || {};
+    if (typeof currentPassword !== "string" || !currentPassword) {
+        return res.status(400).json({ message: "Enter your current password and a strong new password of at least 12 characters." });
+    }
+    const passwordCheck = validatePasswordStrength(newPassword, { minLength: 12 });
+    if (!passwordCheck.valid) {
+        return res.status(400).json({
+            code: "WEAK_PASSWORD",
+            message: passwordCheck.message,
+            missingRequirements: passwordCheck.missingRequirements,
+            missingKeys: passwordCheck.missingKeys
+        });
+    }
+    if (confirmPassword !== undefined && confirmPassword !== newPassword) {
+        return res.status(400).json({
+            code: "PASSWORDS_DO_NOT_MATCH",
+            message: "The new passwords do not match."
+        });
     }
     try {
         const current = await pool.query("SELECT password FROM admin_accounts WHERE id = $1", [req.admin.id]);

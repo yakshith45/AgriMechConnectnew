@@ -23,17 +23,26 @@ if (
     throw new Error("Sullia location center and radius configuration are invalid");
 }
 
-function distanceFromSulliaKm(latitude, longitude) {
+function distanceBetweenCoordinatesKm(lat1, lng1, lat2, lng2) {
     const radians = value => value * Math.PI / 180;
-    const latitudeDelta = radians(latitude - SULLIA_CENTER.latitude);
-    const longitudeDelta = radians(longitude - SULLIA_CENTER.longitude);
+    const latitudeDelta = radians(lat2 - lat1);
+    const longitudeDelta = radians(lng2 - lng1);
     const centralAngle = 2 * Math.asin(Math.sqrt(
         Math.sin(latitudeDelta / 2) ** 2 +
-        Math.cos(radians(SULLIA_CENTER.latitude)) *
-        Math.cos(radians(latitude)) *
+        Math.cos(radians(lat1)) *
+        Math.cos(radians(lat2)) *
         Math.sin(longitudeDelta / 2) ** 2
     ));
     return 6371 * centralAngle;
+}
+
+function distanceFromSulliaKm(latitude, longitude) {
+    return distanceBetweenCoordinatesKm(
+        SULLIA_CENTER.latitude,
+        SULLIA_CENTER.longitude,
+        latitude,
+        longitude
+    );
 }
 
 function isWithinLocationRadius(latitude, longitude) {
@@ -43,6 +52,7 @@ function isWithinLocationRadius(latitude, longitude) {
 module.exports = {
     SULLIA_CENTER,
     LOCATION_RADIUS_KM,
+    distanceBetweenCoordinatesKm,
     distanceFromSulliaKm,
     isWithinLocationRadius
 };

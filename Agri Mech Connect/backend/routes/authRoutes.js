@@ -12,6 +12,7 @@ const {
 } = require("../config/location");
 
 const { verifyGoogleIdToken } = require("../utils/googleAuth");
+const { validatePasswordStrength } = require("../utils/passwordValidator");
 
 const router = express.Router();
 
@@ -306,6 +307,8 @@ router.post("/register", async (req, res) => {
             email,
             phone,
             password,
+            confirmPassword,
+            confirm_password,
             role: requestedRole,
             farmLocation,
             farmLatitude,
@@ -344,6 +347,24 @@ router.post("/register", async (req, res) => {
         const compactPhone = normalizedPhone.replace(/[\s()-]/g, "");
         if (!/^(?:\+?91)?[6-9]\d{9}$/.test(compactPhone)) {
             return res.status(400).json({ message: "Enter a valid 10-digit Indian mobile number" });
+        }
+
+        const passwordCheck = validatePasswordStrength(password, { minLength: 8 });
+        if (!passwordCheck.valid) {
+            return res.status(400).json({
+                code: "WEAK_PASSWORD",
+                message: passwordCheck.message,
+                missingRequirements: passwordCheck.missingRequirements,
+                missingKeys: passwordCheck.missingKeys
+            });
+        }
+
+        const providedConfirmPassword = confirmPassword !== undefined ? confirmPassword : confirm_password;
+        if (providedConfirmPassword !== undefined && providedConfirmPassword !== password) {
+            return res.status(400).json({
+                code: "PASSWORDS_DO_NOT_MATCH",
+                message: "Passwords do not match."
+            });
         }
 
         if (!process.env.JWT_SECRET) {

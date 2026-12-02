@@ -43,6 +43,8 @@ export default function MachineryDetailModal({
   const [operatorSelected, setOperatorSelected] = useState(false);
   const [operatorSlotAvailable, setOperatorSlotAvailable] = useState(true);
   const [operatorUnavailReason, setOperatorUnavailReason] = useState("");
+  const [deliveryMethod, setDeliveryMethod] = useState("self_pickup");
+  const [deliveryAddress, setDeliveryAddress] = useState("");
   const [policyAccepted, setPolicyAccepted] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -54,6 +56,8 @@ export default function MachineryDetailModal({
     setStartDate(today);
     setEndDate(today);
     setOperatorSelected(false);
+    setDeliveryMethod("self_pickup");
+    setDeliveryAddress(currentUser?.selected_location || currentUser?.farm_location || "");
     setPolicyAccepted(false);
     setErrorMsg("");
     setBookingConfirmed(null);
@@ -102,6 +106,7 @@ export default function MachineryDetailModal({
 
   const operatorAvailable = Boolean(machine?.operatorAvailable && Number(machine?.operatorPrice) > 0);
   const operatorUnit = machine?.operatorPriceUnit || "day";
+  const deliveryAvailable = Boolean(machine?.deliveryAvailable && machine?.deliveryPrice != null && Number(machine?.deliveryPrice) >= 0);
 
   useEffect(() => {
     if (!machine) return undefined;
@@ -157,12 +162,15 @@ export default function MachineryDetailModal({
     const machineryAmount = calcUnit(machine.price, machine.priceUnit || "day");
     const useOp = operatorAvailable && operatorSlotAvailable && operatorSelected;
     const operatorAmount = useOp ? calcUnit(machine.operatorPrice, operatorUnit) : 0;
+    const useDelivery = deliveryAvailable && deliveryMethod === "delivery";
+    const deliveryAmount = useDelivery ? Math.round(Number(machine.deliveryPrice) * 100) / 100 : 0;
     return {
       machineryAmount,
       operatorAmount,
-      totalAmount: Math.round((machineryAmount + operatorAmount) * 100) / 100,
+      deliveryAmount,
+      totalAmount: Math.round((machineryAmount + operatorAmount + deliveryAmount) * 100) / 100,
     };
-  }, [machine, daysCount, startTime, endTime, operatorAvailable, operatorSelected, operatorUnit]);
+  }, [machine, daysCount, startTime, endTime, operatorAvailable, operatorSelected, operatorUnit, deliveryAvailable, deliveryMethod]);
 
   const estimateTotal = pricingBreakdown.totalAmount;
 
@@ -196,6 +204,11 @@ export default function MachineryDetailModal({
     if (machine.dbId && token) {
       setSubmitting(true);
       try {
+        if (deliveryAvailable && deliveryMethod === "delivery" && deliveryAddress.trim().length < 3) {
+          setErrorMsg("Enter a valid delivery address when Owner Delivery is selected.");
+          setSubmitting(false);
+          return;
+        }
         const res = await createBookingRequest(token, {
           machinery_id: machine.dbId,
           booking_date: startDate,
@@ -203,6 +216,8 @@ export default function MachineryDetailModal({
           start_time: startTime,
           end_time: endTime,
           operator_selected: operatorAvailable && operatorSelected,
+          delivery_method: deliveryAvailable && deliveryMethod === "delivery" ? "delivery" : "self_pickup",
+          ...(deliveryAvailable && deliveryMethod === "delivery" ? { delivery_address: deliveryAddress.trim() } : {}),
         });
         setBookingConfirmed({
           id: res?.booking?.id || `BK-${Date.now().toString().slice(-4)}`,
@@ -499,6 +514,70 @@ export default function MachineryDetailModal({
                   )}
                 </div>
 
+                {/* Delivery & Self-Pickup Selection */}
+                <div className="rounded-2xl border border-emerald-900/15 bg-[#F6F8F5] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#103D30]">
+                      How would you like to receive the machinery?
+                    </span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        deliveryAvailable
+                          ? "bg-[#E8F5EE] text-[#103D30] border border-[#087F5B]/30"
+                          : "bg-slate-200 text-slate-600"
+                      }`}
+                    >
+                      {deliveryAvailable ? `Delivery +₹${Number(machine.deliveryPrice).toLocaleString("en-IN")}` : "Self-Pickup Only"}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => setDeliveryMethod("self_pickup")}
+                      className={`rounded-xl border px-3 py-2 text-left text-xs font-bold cursor-pointer ${
+                        deliveryMethod !== "delivery"
+                          ? "border-[#087F5B] bg-[#E8F5EE] text-[#103D30]"
+                          : "border-emerald-900/15 bg-white text-[#355242]"
+                      }`}
+                    >
+                      <span className="block">Self-Pickup</span>
+                      <span className="font-semibold text-[#087F5B]">₹0</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={!deliveryAvailable}
+                      onClick={() => { if (deliveryAvailable) setDeliveryMethod("delivery"); }}
+                      className={`rounded-xl border px-3 py-2 text-left text-xs font-bold ${
+                        !deliveryAvailable
+                          ? "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed opacity-70"
+                          : deliveryMethod === "delivery"
+                            ? "border-[#087F5B] bg-[#E8F5EE] text-[#103D30] cursor-pointer"
+                            : "border-emerald-900/15 bg-white text-[#355242] cursor-pointer"
+                      }`}
+                    >
+                      <span className="block">Owner Delivery</span>
+                      <span className="font-semibold text-[#087F5B]">
+                        {deliveryAvailable ? `+₹${Number(machine.deliveryPrice).toLocaleString("en-IN")}` : "Unavailable"}
+                      </span>
+                    </button>
+                  </div>
+                  {deliveryAvailable && deliveryMethod === "delivery" ? (
+                    <input
+                      type="text"
+                      maxLength={300}
+                      value={deliveryAddress}
+                      onChange={(e) => setDeliveryAddress(e.target.value)}
+                      placeholder="Enter farm delivery address"
+                      className="w-full rounded-xl border border-emerald-900/15 bg-white px-3 py-2 text-xs text-[#072617]"
+                    />
+                  ) : (
+                    <p className="text-[11px] text-[#355242]">
+                      Pickup at: <strong>{machine.pickupLocation || machine.location}</strong>
+                      {machine.deliveryInstructions ? ` · ${machine.deliveryInstructions}` : ""}
+                    </p>
+                  )}
+                </div>
+
                 {/* Live Cost Summary */}
                 <div className="rounded-2xl border border-emerald-900/10 bg-[#F4F8F4] p-4 space-y-1.5">
                   <div className="flex items-center justify-between text-xs font-semibold text-[#355242]">
@@ -508,6 +587,10 @@ export default function MachineryDetailModal({
                   <div className="flex items-center justify-between text-xs font-semibold text-[#355242]">
                     <span>Operator Charge:</span>
                     <span>₹{pricingBreakdown.operatorAmount.toLocaleString("en-IN")}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs font-semibold text-[#355242]">
+                    <span>Delivery Charge ({deliveryAvailable && deliveryMethod === "delivery" ? "Owner Delivery" : "Self-Pickup"}):</span>
+                    <span>₹{pricingBreakdown.deliveryAmount.toLocaleString("en-IN")}</span>
                   </div>
                   <div className="pt-1.5 border-t border-emerald-900/10 flex items-baseline justify-between">
                     <span className="text-sm font-bold text-[#072617]">Final Total Amount</span>

@@ -232,7 +232,13 @@ ALTER TABLE machinery
     ADD COLUMN IF NOT EXISTS operator_price NUMERIC(12, 2),
     ADD COLUMN IF NOT EXISTS operator_price_unit VARCHAR(16),
     ADD COLUMN IF NOT EXISTS operator_description TEXT,
-    ADD COLUMN IF NOT EXISTS operator_experience TEXT;
+    ADD COLUMN IF NOT EXISTS operator_experience TEXT,
+    ADD COLUMN IF NOT EXISTS delivery_available BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS delivery_price NUMERIC(12, 2),
+    ADD COLUMN IF NOT EXISTS delivery_service_area TEXT,
+    ADD COLUMN IF NOT EXISTS delivery_max_distance_km NUMERIC(6, 2),
+    ADD COLUMN IF NOT EXISTS pickup_location TEXT,
+    ADD COLUMN IF NOT EXISTS delivery_instructions TEXT;
 
 CREATE TABLE IF NOT EXISTS operator_schedules (
     id SERIAL PRIMARY KEY,
@@ -334,7 +340,16 @@ ALTER TABLE bookings
     ADD COLUMN IF NOT EXISTS operator_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS machinery_amount NUMERIC(12, 2),
     ADD COLUMN IF NOT EXISTS total_amount NUMERIC(12, 2),
-    ADD COLUMN IF NOT EXISTS operator_schedule_snapshot JSONB;
+    ADD COLUMN IF NOT EXISTS operator_schedule_snapshot JSONB,
+    ADD COLUMN IF NOT EXISTS delivery_method VARCHAR(20) NOT NULL DEFAULT 'self_pickup',
+    ADD COLUMN IF NOT EXISTS delivery_address TEXT,
+    ADD COLUMN IF NOT EXISTS delivery_latitude DOUBLE PRECISION,
+    ADD COLUMN IF NOT EXISTS delivery_longitude DOUBLE PRECISION,
+    ADD COLUMN IF NOT EXISTS delivery_charge_snapshot NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS delivery_status VARCHAR(32) NOT NULL DEFAULT 'self_pickup';
+
+CREATE INDEX IF NOT EXISTS idx_bookings_delivery_method
+    ON bookings (machinery_id, delivery_method);
 
 CREATE INDEX IF NOT EXISTS idx_bookings_operator_active
     ON bookings (machinery_id, booking_date, booking_end_date)

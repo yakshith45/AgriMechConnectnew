@@ -441,6 +441,39 @@
                                 min="-180" max="180" step="any" required></label>
                     </div>
                 </section>
+                <section class="owner-form-section owner-form-delivery" aria-labelledby="ownerDeliveryHeading">
+                    <h3 id="ownerDeliveryHeading" class="owner-form-section-title"><svg class="owner-form-section-icon" viewBox="0 0 24 24"
+                            aria-hidden="true" focusable="false">
+                            <rect x="1" y="3" width="15" height="13" rx="2"></rect>
+                            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                            <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                            <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                        </svg>Delivery and Pickup Options</h3>
+                    <label class="owner-availability-control owner-operator-toggle" for="deliveryAvailable">
+                        <input id="deliveryAvailable" type="checkbox">
+                        <span class="owner-toggle-track" aria-hidden="true"></span>
+                        <span>Delivery Available <small id="deliveryAvailabilityHint" class="owner-operator-hint">Self-Pickup Only</small></span>
+                    </label>
+                    <div id="deliveryServiceFields" class="owner-operator-fields" hidden>
+                        <div class="owner-form-fields">
+                            <label class="form-group" for="deliveryPrice">Delivery Charge (₹)
+                                <input id="deliveryPrice" type="number" min="0" step="0.01" placeholder="e.g. 300">
+                            </label>
+                            <label class="form-group" for="deliveryMaxDistanceKm">Delivery Distance (km, max 25)
+                                <input id="deliveryMaxDistanceKm" type="number" min="1" max="25" step="0.5" placeholder="e.g. 15">
+                            </label>
+                        </div>
+                        <label class="form-group owner-form-wide" for="deliveryServiceArea" style="margin-top: 10px;">Delivery Service Area (Optional)
+                            <input id="deliveryServiceArea" type="text" maxlength="200" placeholder="e.g. Within 15 km of Sullia, Bellare">
+                        </label>
+                    </div>
+                    <label class="form-group owner-form-wide" for="pickupLocation" style="margin-top: 10px;">Owner Pickup Location
+                        <input id="pickupLocation" type="text" maxlength="200" placeholder="Auto-filled from pickup address or specify yard/landmark">
+                    </label>
+                    <label class="form-group owner-form-wide" for="deliveryInstructions" style="margin-top: 10px;">Optional Delivery &amp; Pickup Instructions
+                        <textarea id="deliveryInstructions" rows="2" maxlength="1000" placeholder="Delivery timings or self-pickup instructions"></textarea>
+                    </label>
+                </section>
                 <section class="owner-form-section owner-form-availability">
                     <h3 class="owner-form-section-title"><svg class="owner-form-section-icon" viewBox="0 0 24 24"
                             aria-hidden="true" focusable="false">

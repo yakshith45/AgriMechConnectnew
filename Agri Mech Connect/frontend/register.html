@@ -96,6 +96,163 @@
             color: #ffffff;
             text-shadow: 0 0 8px rgba(255, 215, 104, 0.6);
         }
+        .pw-strength-panel {
+            margin-top: 10px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            background: rgba(4, 28, 17, 0.72);
+            border: 1px solid rgba(52, 211, 153, 0.25);
+        }
+        .pw-strength-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            margin-bottom: 8px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            color: rgba(226, 244, 232, 0.86);
+        }
+        .pw-strength-badge {
+            display: inline-flex;
+            align-items: center;
+            padding: 2px 9px;
+            border-radius: 999px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.02em;
+            background: rgba(148, 163, 184, 0.16);
+            color: #cbd5e1;
+            transition: background-color 180ms ease, color 180ms ease;
+        }
+        .pw-strength-badge[data-strength="weak"] {
+            background: rgba(239, 68, 68, 0.22);
+            color: #fca5a5;
+        }
+        .pw-strength-badge[data-strength="fair"] {
+            background: rgba(245, 158, 11, 0.22);
+            color: #fcd34d;
+        }
+        .pw-strength-badge[data-strength="good"] {
+            background: rgba(52, 211, 153, 0.2);
+            color: #6ee7b7;
+        }
+        .pw-strength-badge[data-strength="strong"] {
+            background: rgba(16, 185, 129, 0.28);
+            color: #34d399;
+        }
+        .pw-strength-track {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 6px;
+            margin-bottom: 10px;
+        }
+        .pw-strength-segment {
+            height: 6px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.12);
+            transition: background-color 200ms ease, box-shadow 200ms ease;
+        }
+        .pw-strength-panel[data-strength="weak"] .pw-strength-segment.is-active {
+            background: #ef4444;
+        }
+        .pw-strength-panel[data-strength="fair"] .pw-strength-segment.is-active {
+            background: #f59e0b;
+        }
+        .pw-strength-panel[data-strength="good"] .pw-strength-segment.is-active {
+            background: #34d399;
+        }
+        .pw-strength-panel[data-strength="strong"] .pw-strength-segment.is-active {
+            background: #10b981;
+            box-shadow: 0 0 8px rgba(16, 185, 129, 0.45);
+        }
+        .pw-checklist-title {
+            margin: 0 0 6px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            color: rgba(226, 244, 232, 0.78);
+        }
+        .pw-checklist {
+            list-style: none;
+            margin: 0;
+            padding: 0;
+            display: grid;
+            gap: 5px;
+        }
+        .pw-req-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.79rem;
+            line-height: 1.35;
+            transition: color 160ms ease;
+        }
+        .pw-req-item.is-unmet {
+            color: #fca5a5;
+        }
+        .pw-req-item.is-met {
+            color: #86efac;
+        }
+        .pw-req-icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 17px;
+            height: 17px;
+            border-radius: 999px;
+            flex-shrink: 0;
+        }
+        .pw-req-item.is-unmet .pw-req-icon {
+            background: rgba(239, 68, 68, 0.18);
+            color: #f87171;
+        }
+        .pw-req-item.is-met .pw-req-icon {
+            background: rgba(16, 185, 129, 0.22);
+            color: #34d399;
+        }
+        .pw-req-icon svg {
+            width: 12px;
+            height: 12px;
+        }
+        .pw-req-item.is-met .pw-icon-error,
+        .pw-req-item.is-unmet .pw-icon-check {
+            display: none;
+        }
+        .confirm-pw-feedback {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            margin: 7px 0 0;
+            font-size: 0.79rem;
+            font-weight: 600;
+        }
+        .confirm-pw-feedback[hidden] {
+            display: none;
+        }
+        .confirm-pw-feedback.is-error {
+            color: #fca5a5;
+        }
+        .confirm-pw-feedback.is-match {
+            color: #86efac;
+        }
+        .confirm-pw-feedback svg {
+            width: 14px;
+            height: 14px;
+            flex-shrink: 0;
+        }
+        .confirm-pw-feedback.is-match .confirm-icon-error,
+        .confirm-pw-feedback.is-error .confirm-icon-check {
+            display: none;
+        }
+        .register-submit-hint {
+            margin: 0 0 6px;
+            font-size: 0.77rem;
+            color: rgba(253, 224, 71, 0.88);
+            text-align: center;
+        }
+        .register-submit-hint[hidden] {
+            display: none;
+        }
     </style>
     <link rel="stylesheet" href="css/theme-system.css">
 </head>
@@ -273,19 +430,75 @@
             </div>
             <div class="form-group">
                 <label for="passwordField" data-i18n="auth.password">Account Password</label>
-                <div class="password-input-wrap">
+                <div class="password-input-wrap" id="passwordInputWrap">
                     <svg class="registration-input-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
-                    <input type="password" id="passwordField" name="password" placeholder="Choose a password" data-i18n-placeholder="auth.passwordPlaceholder" autocomplete="new-password" required>
+                    <input type="password" id="passwordField" name="password" minlength="8" placeholder="Create a strong password (e.g. Farm@1234)" data-i18n-placeholder="auth.passwordPlaceholder" autocomplete="new-password" aria-describedby="passwordChecklist passwordStrengthLabel" required>
                     <button type="button" class="password-visibility-toggle" data-password-target="passwordField" aria-controls="passwordField" aria-pressed="false" data-i18n="auth.showPassword">Show</button>
+                </div>
+                <div class="pw-strength-panel" id="passwordStrengthPanel" data-strength="empty">
+                    <div class="pw-strength-header">
+                        <span data-i18n="auth.pwStrengthTitle">Password strength</span>
+                        <span class="pw-strength-badge" id="passwordStrengthLabel" data-strength="empty" aria-live="polite" data-i18n="auth.pwStrengthIdle">Enter a strong password</span>
+                    </div>
+                    <div class="pw-strength-track" id="passwordStrengthBar" role="progressbar" aria-valuemin="0" aria-valuemax="5" aria-valuenow="0" aria-label="Password strength">
+                        <span class="pw-strength-segment" data-seg="1"></span>
+                        <span class="pw-strength-segment" data-seg="2"></span>
+                        <span class="pw-strength-segment" data-seg="3"></span>
+                        <span class="pw-strength-segment" data-seg="4"></span>
+                        <span class="pw-strength-segment" data-seg="5"></span>
+                    </div>
+                    <p class="pw-checklist-title" id="passwordChecklistTitle" data-i18n="auth.pwChecklistTitle">Password requirements (e.g. Farm@1234):</p>
+                    <ul class="pw-checklist" id="passwordChecklist" aria-live="polite">
+                        <li class="pw-req-item is-unmet" data-pw-req="minLength" data-status="unmet">
+                            <span class="pw-req-icon" aria-hidden="true">
+                                <svg class="pw-icon-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8.5 6.5 12 13 4.5"/></svg>
+                                <svg class="pw-icon-error" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4.5" y1="4.5" x2="11.5" y2="11.5"/><line x1="11.5" y1="4.5" x2="4.5" y2="11.5"/></svg>
+                            </span>
+                            <span class="pw-req-label" data-i18n="auth.pwReqMinLength">At least 8 characters</span>
+                        </li>
+                        <li class="pw-req-item is-unmet" data-pw-req="uppercase" data-status="unmet">
+                            <span class="pw-req-icon" aria-hidden="true">
+                                <svg class="pw-icon-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8.5 6.5 12 13 4.5"/></svg>
+                                <svg class="pw-icon-error" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4.5" y1="4.5" x2="11.5" y2="11.5"/><line x1="11.5" y1="4.5" x2="4.5" y2="11.5"/></svg>
+                            </span>
+                            <span class="pw-req-label" data-i18n="auth.pwReqUppercase">One uppercase letter</span>
+                        </li>
+                        <li class="pw-req-item is-unmet" data-pw-req="lowercase" data-status="unmet">
+                            <span class="pw-req-icon" aria-hidden="true">
+                                <svg class="pw-icon-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8.5 6.5 12 13 4.5"/></svg>
+                                <svg class="pw-icon-error" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4.5" y1="4.5" x2="11.5" y2="11.5"/><line x1="11.5" y1="4.5" x2="4.5" y2="11.5"/></svg>
+                            </span>
+                            <span class="pw-req-label" data-i18n="auth.pwReqLowercase">One lowercase letter</span>
+                        </li>
+                        <li class="pw-req-item is-unmet" data-pw-req="number" data-status="unmet">
+                            <span class="pw-req-icon" aria-hidden="true">
+                                <svg class="pw-icon-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8.5 6.5 12 13 4.5"/></svg>
+                                <svg class="pw-icon-error" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4.5" y1="4.5" x2="11.5" y2="11.5"/><line x1="11.5" y1="4.5" x2="4.5" y2="11.5"/></svg>
+                            </span>
+                            <span class="pw-req-label" data-i18n="auth.pwReqNumber">One number</span>
+                        </li>
+                        <li class="pw-req-item is-unmet" data-pw-req="special" data-status="unmet">
+                            <span class="pw-req-icon" aria-hidden="true">
+                                <svg class="pw-icon-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 8.5 6.5 12 13 4.5"/></svg>
+                                <svg class="pw-icon-error" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="4.5" y1="4.5" x2="11.5" y2="11.5"/><line x1="11.5" y1="4.5" x2="4.5" y2="11.5"/></svg>
+                            </span>
+                            <span class="pw-req-label" data-i18n="auth.pwReqSpecial">One special character</span>
+                        </li>
+                    </ul>
                 </div>
             </div>
             <div class="form-group">
                 <label for="confirmPasswordField" data-i18n="auth.confirmPassword">Confirm Password</label>
-                <div class="password-input-wrap">
+                <div class="password-input-wrap" id="confirmPasswordInputWrap">
                     <svg class="registration-input-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="10" width="12" height="9" rx="2"/><path d="M7 10V7a3 3 0 0 1 6 0v3M17 16l1.5 1.5L21 14"/></svg>
-                    <input type="password" id="confirmPasswordField" name="confirmPassword" placeholder="Re-enter your password" data-i18n-placeholder="auth.confirmPasswordPlaceholder" autocomplete="new-password" required>
+                    <input type="password" id="confirmPasswordField" name="confirmPassword" placeholder="Re-enter your password" data-i18n-placeholder="auth.confirmPasswordPlaceholder" autocomplete="new-password" aria-describedby="confirmPasswordFeedback" required>
                     <button type="button" class="password-visibility-toggle" data-password-target="confirmPasswordField" aria-controls="confirmPasswordField" aria-pressed="false" data-i18n="auth.showPassword">Show</button>
                 </div>
+                <p id="confirmPasswordFeedback" class="confirm-pw-feedback" role="status" aria-live="polite" hidden>
+                    <svg class="confirm-icon-check" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 8.5 6.5 12 13 4.5"/></svg>
+                    <svg class="confirm-icon-error" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="4.5" y1="4.5" x2="11.5" y2="11.5"/><line x1="11.5" y1="4.5" x2="4.5" y2="11.5"/></svg>
+                    <span id="confirmPasswordFeedbackText"></span>
+                </p>
             </div>
             <div class="form-group terms-checkbox-group">
                 <label class="terms-checkbox-label" for="termsCheckbox">
@@ -304,7 +517,8 @@
                 </label>
             </div>
             <p id="registrationFeedback" class="form-feedback" role="alert" aria-live="polite"></p>
-            <button type="submit" class="btn btn-accent" id="registerButton" data-i18n="auth.createAccountBtn">Create Account</button>
+            <p id="registerSubmitHint" class="register-submit-hint" data-i18n="auth.pwSubmitHint">Satisfy all password requirements and confirm your password to create your account.</p>
+            <button type="submit" class="btn btn-accent" id="registerButton" data-i18n="auth.createAccountBtn" disabled>Create Account</button>
             <p class="auth-switch"><span data-i18n="auth.alreadyHaveAccount">Already have an account?</span> <a href="login.html" data-i18n="auth.logIn">Log in</a></p>
         </form>
             <!-- OR Divider -->
@@ -346,6 +560,7 @@
 <script src="api.js"></script>
 <script src="translations.js"></script>
 <script src="i18n.js"></script>
+<script src="password-policy.js"></script>
 <script src="google-auth.js"></script>
 <script>
     const registrationForm = document.getElementById("registrationForm");
@@ -356,6 +571,14 @@
     const confirmationInput = document.getElementById("confirmPasswordField");
     const termsCheckbox = document.getElementById("termsCheckbox");
     const successPopup = document.getElementById("registrationSuccess");
+    const passwordStrengthPanel = document.getElementById("passwordStrengthPanel");
+    const passwordStrengthLabel = document.getElementById("passwordStrengthLabel");
+    const passwordStrengthBar = document.getElementById("passwordStrengthBar");
+    const passwordChecklist = document.getElementById("passwordChecklist");
+    const confirmPasswordFeedback = document.getElementById("confirmPasswordFeedback");
+    const confirmPasswordFeedbackText = document.getElementById("confirmPasswordFeedbackText");
+    const registerSubmitHint = document.getElementById("registerSubmitHint");
+    let isSubmittingRegistration = false;
 
     document.querySelectorAll(".password-visibility-toggle").forEach(toggle => {
         toggle.addEventListener("click", () => {
@@ -379,14 +602,79 @@
         phoneInput.setCustomValidity(isValid ? "" : msg);
     }
 
+    function validatePasswordRules() {
+        const i18n = window.AgriMachI18n;
+        const policy = window.AgriMachPasswordPolicy;
+        const result = policy
+            ? policy.validatePasswordStrength(passwordInput.value, { minLength: 8, i18n })
+            : { valid: false, score: 0, strength: "empty", checks: {}, message: "Invalid password" };
+
+        if (passwordStrengthPanel && passwordStrengthLabel && passwordStrengthBar) {
+            passwordStrengthPanel.dataset.strength = result.strength;
+            passwordStrengthLabel.dataset.strength = result.strength;
+            passwordStrengthLabel.textContent = policy
+                ? policy.getStrengthLabel(result.strength, i18n)
+                : result.strength;
+            passwordStrengthBar.setAttribute("aria-valuenow", String(result.score));
+            passwordStrengthBar.querySelectorAll(".pw-strength-segment").forEach((seg, index) => {
+                seg.classList.toggle("is-active", index < result.score);
+            });
+        }
+
+        if (passwordChecklist) {
+            passwordChecklist.querySelectorAll(".pw-req-item").forEach(item => {
+                const key = item.dataset.pwReq;
+                const met = Boolean(result.checks[key]);
+                item.classList.toggle("is-met", met);
+                item.classList.toggle("is-unmet", !met);
+                item.dataset.status = met ? "met" : "unmet";
+            });
+        }
+
+        passwordInput.setCustomValidity(result.valid ? "" : result.message);
+        return result;
+    }
+
     function validatePasswordMatch() {
         const i18n = window.AgriMachI18n;
-        const msg = i18n ? i18n.t("auth.valPasswordMatch", "Passwords do not match.") : "Passwords do not match.";
-        confirmationInput.setCustomValidity(
-            confirmationInput.value && confirmationInput.value !== passwordInput.value
-                ? msg
-                : ""
-        );
+        const mismatchMsg = i18n ? i18n.t("auth.valPasswordMatch", "Passwords do not match.") : "Passwords do not match.";
+        const matchMsg = i18n ? i18n.t("auth.pwPasswordsMatch", "Passwords match.") : "Passwords match.";
+        const hasConfirmValue = confirmationInput.value.length > 0;
+        const isMatched = hasConfirmValue && confirmationInput.value === passwordInput.value;
+
+        confirmationInput.setCustomValidity(hasConfirmValue && !isMatched ? mismatchMsg : "");
+
+        if (confirmPasswordFeedback && confirmPasswordFeedbackText) {
+            if (!hasConfirmValue) {
+                confirmPasswordFeedback.hidden = true;
+                confirmPasswordFeedback.classList.remove("is-error", "is-match");
+                confirmPasswordFeedbackText.textContent = "";
+            } else if (isMatched) {
+                confirmPasswordFeedback.hidden = false;
+                confirmPasswordFeedback.classList.remove("is-error");
+                confirmPasswordFeedback.classList.add("is-match");
+                confirmPasswordFeedbackText.textContent = matchMsg;
+            } else {
+                confirmPasswordFeedback.hidden = false;
+                confirmPasswordFeedback.classList.remove("is-match");
+                confirmPasswordFeedback.classList.add("is-error");
+                confirmPasswordFeedbackText.textContent = mismatchMsg;
+            }
+        }
+        return isMatched;
+    }
+
+    function updateSubmitAvailability() {
+        const passwordResult = validatePasswordRules();
+        const passwordsMatch = validatePasswordMatch();
+        const canSubmit = passwordResult.valid && passwordsMatch;
+        if (registerSubmitHint) {
+            registerSubmitHint.hidden = canSubmit;
+        }
+        if (!isSubmittingRegistration) {
+            submitButton.disabled = !canSubmit;
+        }
+        return canSubmit;
     }
 
     function validateTermsAcceptance() {
@@ -396,9 +684,10 @@
     }
 
     phoneInput.addEventListener("input", validateMobileNumber);
-    passwordInput.addEventListener("input", validatePasswordMatch);
-    confirmationInput.addEventListener("input", validatePasswordMatch);
+    passwordInput.addEventListener("input", updateSubmitAvailability);
+    confirmationInput.addEventListener("input", updateSubmitAvailability);
     termsCheckbox.addEventListener("change", validateTermsAcceptance);
+    updateSubmitAvailability();
 
     // Update dynamic text and toggles on language switch
     window.addEventListener("languageChanged", () => {
@@ -411,7 +700,7 @@
                 : (i18n ? i18n.t("auth.showPassword", "Show") : "Show");
         });
         if (phoneInput.value) validateMobileNumber();
-        if (confirmationInput.value) validatePasswordMatch();
+        updateSubmitAvailability();
         validateTermsAcceptance();
     });
 
@@ -426,8 +715,14 @@
         const emailInput = document.getElementById("emailAddress");
         const email = emailInput.value.trim();
         validateMobileNumber();
-        validatePasswordMatch();
+        const canSubmitPassword = updateSubmitAvailability();
         validateTermsAcceptance();
+
+        if (!canSubmitPassword) {
+            feedback.className = "form-feedback error";
+            feedback.textContent = passwordInput.validationMessage || confirmationInput.validationMessage;
+            return;
+        }
 
         if (!name) {
             document.getElementById("fullName").setCustomValidity(
@@ -463,6 +758,7 @@
             }
         }
 
+        isSubmittingRegistration = true;
         submitButton.disabled = true;
         submitButton.textContent = i18n ? i18n.t("auth.creatingAccount", "Creating Account...") : "Creating Account...";
 
@@ -476,6 +772,7 @@
                     email,
                     phone: phoneInput.value.trim(),
                     password: passwordInput.value,
+                    confirmPassword: confirmationInput.value,
                     role: selectedRole,
                     termsAccepted: Boolean(termsCheckbox.checked)
                 })
@@ -508,8 +805,9 @@
                 ? `${errorMessage} ${timeoutExtra}`
                 : errorMessage;
         } finally {
-            submitButton.disabled = false;
+            isSubmittingRegistration = false;
             submitButton.textContent = i18n ? i18n.t("auth.createAccountBtn", "Create Account") : "Create Account";
+            updateSubmitAvailability();
         }
     });
 

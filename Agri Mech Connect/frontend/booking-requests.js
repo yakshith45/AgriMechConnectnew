@@ -298,20 +298,25 @@ function getBookingComputedMetrics(booking) {
     const rentalRate = booking.rental_rate != null ? Number(booking.rental_rate) : Number(booking.price || 0);
     const rentalUnit = booking.rental_unit || booking.price_unit || "day";
     const fallbackMachineryAmount = rentalRate * (rentalUnit === "hour" ? inclusiveDays * 8 : (rentalUnit === "week" ? inclusiveDays / 7 : inclusiveDays));
-    const machineryAmount = booking.machinery_amount != null
-        ? Number(booking.machinery_amount)
-        : (booking.total_amount != null
-            ? Math.max(0, Number(booking.total_amount) - Number(booking.operator_amount || 0))
-            : (booking.estimated_total != null ? Number(booking.estimated_total) : fallbackMachineryAmount));
     const operatorSelected = booking.operator_selected === true;
     const operatorPriceSnapshot = booking.operator_price_snapshot != null
         ? Number(booking.operator_price_snapshot)
         : (operatorSelected && booking.operator_price != null ? Number(booking.operator_price) : null);
     const operatorPriceUnit = booking.operator_price_unit_snapshot || booking.operator_price_unit || "day";
     const operatorAmount = booking.operator_amount != null ? Number(booking.operator_amount) : 0;
+    const deliveryMethod = booking.delivery_method === "delivery" ? "delivery" : "self_pickup";
+    const deliveryMethodLabel = deliveryMethod === "delivery" ? "Owner Delivery" : "Self-Pickup";
+    const deliveryCharge = booking.delivery_charge_snapshot != null ? Number(booking.delivery_charge_snapshot) : 0;
+    const deliveryAddress = booking.delivery_address ? String(booking.delivery_address).trim() : null;
+    const deliveryStatus = booking.delivery_status || (deliveryMethod === "delivery" ? "pending" : "self_pickup");
+    const machineryAmount = booking.machinery_amount != null
+        ? Number(booking.machinery_amount)
+        : (booking.total_amount != null
+            ? Math.max(0, Number(booking.total_amount) - operatorAmount - deliveryCharge)
+            : (booking.estimated_total != null ? Number(booking.estimated_total) : fallbackMachineryAmount));
     const totalAmount = booking.total_amount != null
         ? Number(booking.total_amount)
-        : (booking.estimated_total != null ? Number(booking.estimated_total) : (machineryAmount + operatorAmount));
+        : (booking.estimated_total != null ? Number(booking.estimated_total) : (machineryAmount + operatorAmount + deliveryCharge));
     const pickupLoc = booking.pickup_location || booking.location || "Location provided by owner";
     const pickupLat = parseCoordinate(booking.pickup_latitude ?? booking.latitude);
     const pickupLng = parseCoordinate(booking.pickup_longitude ?? booking.longitude);
@@ -348,6 +353,11 @@ function getBookingComputedMetrics(booking) {
         operatorPriceUnit,
         operatorAmount,
         operatorScheduleText,
+        deliveryMethod,
+        deliveryMethodLabel,
+        deliveryCharge,
+        deliveryAddress,
+        deliveryStatus,
         totalAmount,
         pickupLoc,
         pickupLat,
@@ -814,10 +824,15 @@ function populateBookingBackDetails(backFace, booking, onBackToSummary) {
                 <span class="owner-booking-stat-val">${formatInr(metrics.operatorAmount)}</span>
                 <span class="owner-booking-stat-sub">${metrics.operatorSelected && metrics.operatorPriceSnapshot != null ? `${formatInr(metrics.operatorPriceSnapshot)} / ${escapeHtml(metrics.operatorPriceUnit)}` : "No operator charge"}</span>
             </div>
+            <div class="owner-booking-date-stat-card">
+                <span class="owner-booking-stat-label">🚚 Delivery / Pickup</span>
+                <span class="owner-booking-stat-val">${escapeHtml(metrics.deliveryMethodLabel)}</span>
+                <span class="owner-booking-stat-sub">${metrics.deliveryMethod === "delivery" ? `Charge: ${formatInr(metrics.deliveryCharge)} · ${escapeHtml(metrics.deliveryAddress || "See farmer location")}` : `Pickup: ${escapeHtml(metrics.pickupLoc)}`}</span>
+            </div>
             <div class="owner-booking-date-stat-card is-highlight">
                 <span class="owner-booking-stat-label">💰 Total Booking Amount</span>
                 <span class="owner-booking-stat-val" style="color:#087F5B;">${formatInr(metrics.totalAmount)}</span>
-                <span class="owner-booking-stat-sub">Machinery + Operator for ${escapeHtml(metrics.durationText)}</span>
+                <span class="owner-booking-stat-sub">Machinery + Operator + Delivery for ${escapeHtml(metrics.durationText)}</span>
             </div>
         </div>
     `;
@@ -1028,6 +1043,18 @@ function createBookingCard(booking) {
         <div class="owner-booking-pricing-row">
             <span class="owner-booking-daily-price">Operator Schedule:</span>
             <strong>${escapeHtml(metrics.operatorScheduleText)}</strong>
+        </div>` : ""}
+        <div class="owner-booking-pricing-row">
+            <span class="owner-booking-daily-price">
+                Delivery Option:
+                <span class="owner-op-chip ${metrics.deliveryMethod === "delivery" ? "is-yes" : "is-no"}">${escapeHtml(metrics.deliveryMethodLabel)}</span>
+            </span>
+            <strong>${formatInr(metrics.deliveryCharge)}</strong>
+        </div>
+        ${metrics.deliveryMethod === "delivery" && metrics.deliveryAddress ? `
+        <div class="owner-booking-pricing-row">
+            <span class="owner-booking-daily-price">Delivery Address:</span>
+            <strong>${escapeHtml(metrics.deliveryAddress)}</strong>
         </div>` : ""}
         <div class="owner-booking-pricing-row owner-booking-pricing-total-row">
             <span>Total Booking Amount</span>
