@@ -846,22 +846,85 @@
                 <label>Start time<input type="time" id="bookingStartTime" name="start_time" required></label>
                 <label>End time<input type="time" id="bookingEndTime" name="end_time" required></label>
             </div>
+            <div id="bookingOperatorChoiceSection" class="booking-operator-section">
+                <div class="booking-operator-header">
+                    <strong>Operator Service</strong>
+                    <span id="bookingOperatorBadge" class="booking-operator-badge is-unavailable">Operator Not Available</span>
+                </div>
+                <p id="bookingOperatorDesc" class="booking-operator-desc" hidden></p>
+                <p id="bookingOperatorExperience" class="booking-operator-desc" hidden></p>
+                <div id="bookingOperatorScheduleSummary" class="booking-operator-schedule-hint" hidden></div>
+                <div id="bookingOperatorOptions" class="booking-operator-options" role="radiogroup" aria-label="Choose operator option">
+                    <label id="bookingOpWithoutCard" class="booking-operator-option">
+                        <input type="radio" id="bookingOpWithout" name="bookingOperatorChoice" value="without" checked>
+                        <div class="booking-operator-option-copy">
+                            <strong>Without Operator</strong>
+                            <span>Machinery rental only</span>
+                        </div>
+                        <span class="booking-operator-option-price">₹0</span>
+                    </label>
+                    <label id="bookingOpWithCard" class="booking-operator-option" hidden>
+                        <input type="radio" id="bookingOpWith" name="bookingOperatorChoice" value="with" disabled>
+                        <div class="booking-operator-option-copy">
+                            <strong>With Operator</strong>
+                            <span id="bookingOpWithSub">Operator service included</span>
+                        </div>
+                        <span id="bookingOpWithPrice" class="booking-operator-option-price">—</span>
+                    </label>
+                </div>
+                <p id="bookingOpUnavailableNote" class="booking-op-unavailable-note" hidden>
+                    Operator Not Available for this machinery. You can book this equipment without an operator.
+                </p>
+            </div>
             <section class="booking-review" aria-labelledby="bookingReviewTitle">
                 <h3 id="bookingReviewTitle" data-i18n="farmerDashboard.reviewSummary">Review booking summary</h3>
                 <p id="bookingSummary" data-i18n="farmerDashboard.chooseDateTimePrompt">Choose a booking date and time
                     to review this request.</p>
             </section>
-            <div class="booking-estimate">
-                <span data-i18n="farmerDashboard.estRentalTotal">Estimated rental total</span>
-                <strong id="bookingEstimate">—</strong>
-                <small data-i18n="farmerDashboard.estRentalNote">Estimate only. Minimum rental periods, transport, and
-                    other fees are not configured.</small>
+            <div id="bookingEstimateBreakdown" class="booking-estimate booking-estimate-card">
+                <div class="booking-estimate-rows">
+                    <div class="booking-estimate-row">
+                        <span>Owner</span>
+                        <strong id="bookingOwnerConfirmVal">Contact shared after acceptance</strong>
+                    </div>
+                    <div class="booking-estimate-row">
+                        <span>Operator selected</span>
+                        <strong id="bookingOperatorSelectedVal">No</strong>
+                    </div>
+                    <div class="booking-estimate-row" id="bookingOperatorScheduleRow">
+                        <span>Operator schedule</span>
+                        <strong id="bookingOperatorScheduleVal">Not selected</strong>
+                    </div>
+                    <div class="booking-estimate-row">
+                        <span>Machinery rental rate</span>
+                        <strong id="bookingMachineryRateVal">—</strong>
+                    </div>
+                    <div class="booking-estimate-row" id="bookingOperatorRateRow">
+                        <span>Operator rate</span>
+                        <strong id="bookingOperatorRateVal">Not selected</strong>
+                    </div>
+                    <div class="booking-estimate-row">
+                        <span>Rental duration</span>
+                        <strong id="bookingDurationVal">—</strong>
+                    </div>
+                    <div class="booking-estimate-row">
+                        <span>Machinery rental subtotal</span>
+                        <strong id="bookingMachinerySubtotalVal">—</strong>
+                    </div>
+                    <div class="booking-estimate-row">
+                        <span>Operator subtotal</span>
+                        <strong id="bookingOperatorSubtotalVal">₹0</strong>
+                    </div>
+                </div>
+                <div class="booking-estimate-total-row">
+                    <span data-i18n="farmerDashboard.estRentalTotal">Final total amount</span>
+                    <strong id="bookingEstimate">—</strong>
+                </div>
+                <small id="bookingBillingNote" data-i18n="farmerDashboard.estRentalNote">Calculated by backend on booking. Weekly pricing uses a 7-day period; hourly uses actual booked hours.</small>
             </div>
             <label class="booking-cancellation-policy">
                 <input type="checkbox" id="confirmBookingSummary" required>
-                <span data-i18n="farmerDashboard.policyConsent">I reviewed the booking summary. I may cancel within 2
-                    hours of submitting this booking request; the server enforces this limit using the recorded booking
-                    time.</span>
+                <span data-i18n="farmerDashboard.policyConsent">I confirm the rental dates, operator selection, and final total booking amount. I may cancel within 2 hours of submitting this booking request; the server enforces this limit using the recorded booking time.</span>
             </label>
             <p id="bookingMessage" class="form-feedback" role="alert" aria-live="polite"></p>
             <button type="submit" id="bookingSubmit" class="btn btn-accent booking-submit"

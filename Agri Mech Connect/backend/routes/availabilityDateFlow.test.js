@@ -226,18 +226,30 @@ function handleQuery(sql, values = []) {
             return { rows: [] };
         }
         if (s.includes("INSERT INTO bookings")) {
-            const [farmerId, machineryId, bookingDate, startTime, endTime, rentalRate, rentalUnit, estimatedTotal] = values;
+            const [
+                farmerId, machineryId, bookingDate, bookingEndDate, startTime, endTime,
+                rentalRate, rentalUnit, estimatedTotal,
+                operatorSelected, operatorPriceSnapshot, operatorPriceUnitSnapshot,
+                operatorAmount, machineryAmount, totalAmount
+            ] = values.length >= 9 ? values : [values[0], values[1], values[2], values[2], values[3], values[4], values[5], values[6], values[7]];
             const newId = nextBookingId++;
             const booking = {
                 id: newId,
                 farmer_id: farmerId,
                 machinery_id: machineryId,
                 booking_date: bookingDate,
+                booking_end_date: bookingEndDate || bookingDate,
                 start_time: startTime,
                 end_time: endTime,
                 rental_rate: rentalRate,
                 rental_unit: rentalUnit,
                 estimated_total: estimatedTotal,
+                operator_selected: Boolean(operatorSelected),
+                operator_price_snapshot: operatorPriceSnapshot ?? null,
+                operator_price_unit_snapshot: operatorPriceUnitSnapshot ?? null,
+                operator_amount: operatorAmount ?? 0,
+                machinery_amount: machineryAmount ?? estimatedTotal,
+                total_amount: totalAmount ?? estimatedTotal,
                 status: "pending",
                 created_at: new Date().toISOString()
             };

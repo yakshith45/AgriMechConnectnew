@@ -472,7 +472,12 @@ mockedDatabaseModule.exports = {
                             return { rows: conflicts.slice(0, 1).map(item => ({ id: item.id })) };
                         }
                         if (sql.includes("INSERT INTO bookings")) {
-                            const [farmerId, machineId, date, endDate, start, end, rentalRate, rentalUnit, estimatedTotal] = values.length === 9 ? values : [values[0], values[1], values[2], values[2], values[3], values[4], values[5], values[6], values[7]];
+                            const [
+                                farmerId, machineId, date, endDate, start, end,
+                                rentalRate, rentalUnit, estimatedTotal,
+                                operatorSelected, operatorPriceSnapshot, operatorPriceUnitSnapshot,
+                                operatorAmount, machineryAmount, totalAmount
+                            ] = values.length >= 9 ? values : [values[0], values[1], values[2], values[2], values[3], values[4], values[5], values[6], values[7]];
                             const booking = {
                                 id: nextBookingId++,
                                 farmer_id: farmerId,
@@ -484,6 +489,12 @@ mockedDatabaseModule.exports = {
                                 rental_rate: rentalRate,
                                 rental_unit: rentalUnit,
                                 estimated_total: estimatedTotal,
+                                operator_selected: Boolean(operatorSelected),
+                                operator_price_snapshot: operatorPriceSnapshot ?? null,
+                                operator_price_unit_snapshot: operatorPriceUnitSnapshot ?? null,
+                                operator_amount: operatorAmount ?? 0,
+                                machinery_amount: machineryAmount ?? estimatedTotal,
+                                total_amount: totalAmount ?? estimatedTotal,
                                 created_at: new Date().toISOString(),
                                 status: "pending"
                             };

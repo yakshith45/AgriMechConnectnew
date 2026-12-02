@@ -3,6 +3,12 @@ const pool = require("../config/db");
 const { SULLIA_CENTER, isWithinLocationRadius, LOCATION_RADIUS_KM } = require("../config/location");
 const { authenticateToken, requireRole } = require("../middleware/authMiddleware");
 const { calculateListingAvailability, getIndiaToday } = require("../utils/dateAvailability");
+const {
+    DEFAULT_OPERATOR_START_TIME,
+    DEFAULT_OPERATOR_END_TIME,
+    evaluateOperatorAvailability,
+    serializeScheduleRow
+} = require("../utils/operatorScheduler");
 
 const router = express.Router();
 const ALLOWED_RADII = [5, 10, 15, 20, 25];
@@ -279,8 +285,16 @@ function enrichCatalogListings(rows, extra = {}) {
         .map(row => {
             const sanitizedRow = stripPublicMachineryPII(row);
             const availabilityInfo = calculateListingAvailability(sanitizedRow, sanitizedRow.accepted_bookings || []);
+            const serializedSchedules = Array.isArray(sanitizedRow.operator_schedules)
+                ? sanitizedRow.operator_schedules.map(serializeScheduleRow).filter(Boolean)
+                : [];
+            const activeOperatorBookings = Array.isArray(sanitizedRow.operator_active_bookings)
+                ? sanitizedRow.operator_active_bookings
+                : [];
             return stripPublicMachineryPII({
                 ...sanitizedRow,
+                operator_schedules: serializedSchedules,
+                operator_active_bookings: activeOperatorBookings,
                 ...availabilityInfo,
                 ...extra
             });
@@ -310,6 +324,9 @@ router.get("/public", async (req, res) => {
                 SELECT
                     m.id, m.owner_id, m.name, m.type, m.brand, m.model,
                     m.description, m.price, m.price_unit, m.specifications,
+                    COALESCE(m.operator_available, FALSE) AS operator_available,
+                    m.operator_price, m.operator_price_unit, m.operator_description,
+                    m.operator_experience,
                     m.location, m.latitude, m.longitude, m.image_url,
                     m.availability,
                     m.availability_start_date::TEXT AS availability_start_date,
@@ -338,6 +355,36 @@ router.get("/public", async (req, res) => {
                           AND COALESCE(b.booking_end_date, b.booking_date) >= CURRENT_DATE
                     ) AS accepted_bookings,
                     (
+                        SELECT COALESCE(json_agg(json_build_object(
+                            'id', os.id,
+                            'available_date', os.available_date::TEXT,
+                            'start_time', os.start_time::TEXT,
+                            'end_time', os.end_time::TEXT,
+                            'breaks', COALESCE(os.breaks, '[]'::jsonb),
+                            'blocked_slots', COALESCE(os.blocked_slots, '[]'::jsonb),
+                            'is_blocked', COALESCE(os.is_blocked, FALSE),
+                            'block_reason', os.block_reason
+                        ) ORDER BY os.available_date ASC), '[]'::json)
+                        FROM operator_schedules os
+                        WHERE os.machinery_id = m.id
+                    ) AS operator_schedules,
+                    (
+                        SELECT COALESCE(json_agg(json_build_object(
+                            'id', ob.id,
+                            'booking_date', ob.booking_date::TEXT,
+                            'booking_end_date', COALESCE(ob.booking_end_date, ob.booking_date)::TEXT,
+                            'start_time', ob.start_time::TEXT,
+                            'end_time', ob.end_time::TEXT,
+                            'status', ob.status,
+                            'operator_selected', TRUE
+                        )), '[]'::json)
+                        FROM bookings ob
+                        WHERE ob.machinery_id = m.id
+                          AND COALESCE(ob.operator_selected, FALSE) = TRUE
+                          AND ob.status IN ('pending', 'accepted')
+                          AND COALESCE(ob.booking_end_date, ob.booking_date) >= CURRENT_DATE
+                    ) AS operator_active_bookings,
+                    (
                         6371 * 2 * ASIN(SQRT(LEAST(1, GREATEST(0,
                             POWER(SIN(RADIANS(m.latitude - $1) / 2), 2) +
                             COS(RADIANS($1)) * COS(RADIANS(m.latitude)) *
@@ -364,6 +411,113 @@ router.get("/public", async (req, res) => {
     }
 });
 
+async function handleCheckOperatorAvailability(req, res) {
+    try {
+        const machineryId = Number(req.params.id);
+        if (!Number.isInteger(machineryId) || machineryId <= 0) {
+            return res.status(400).json({ message: "Invalid machinery listing ID." });
+        }
+
+        const listingRes = await pool.query(
+            `SELECT m.id, m.owner_id, m.name, m.availability,
+                    COALESCE(m.operator_available, FALSE) AS operator_available,
+                    m.operator_price, m.operator_price_unit, m.operator_description,
+                    m.operator_experience,
+                    m.availability_start_date::TEXT AS availability_start_date,
+                    m.availability_end_date::TEXT AS availability_end_date,
+                    m.availability_start_time::TEXT AS availability_start_time,
+                    m.availability_end_time::TEXT AS availability_end_time
+             FROM machinery m
+             JOIN users u ON u.id = m.owner_id
+             WHERE m.id = $1
+               AND m.availability = TRUE
+               AND COALESCE(m.admin_active, FALSE) = TRUE
+               AND COALESCE(m.verification_status, 'pending_review') = 'approved'
+               AND COALESCE(u.is_suspended, FALSE) = FALSE
+               AND (m.availability_end_date IS NULL OR m.availability_end_date >= CURRENT_DATE)`,
+            [machineryId]
+        );
+        if (!listingRes.rows.length) {
+            return res.status(404).json({ message: "Machinery listing not found or unavailable." });
+        }
+        const listing = listingRes.rows[0];
+
+        const [scheduleRes, activeOpRes] = await Promise.all([
+            pool.query(
+                `SELECT id, machinery_id, owner_id,
+                        available_date::TEXT AS available_date,
+                        start_time::TEXT AS start_time,
+                        end_time::TEXT AS end_time,
+                        breaks, blocked_slots, is_blocked, block_reason
+                 FROM operator_schedules
+                 WHERE machinery_id = $1
+                 ORDER BY available_date ASC`,
+                [machineryId]
+            ),
+            pool.query(
+                `SELECT id,
+                        booking_date::TEXT AS booking_date,
+                        COALESCE(booking_end_date, booking_date)::TEXT AS booking_end_date,
+                        start_time::TEXT AS start_time,
+                        end_time::TEXT AS end_time,
+                        status,
+                        COALESCE(operator_selected, FALSE) AS operator_selected
+                 FROM bookings
+                 WHERE machinery_id = $1
+                   AND COALESCE(operator_selected, FALSE) = TRUE
+                   AND status IN ('pending', 'accepted')`,
+                [machineryId]
+            )
+        ]);
+
+        const bookingDate = String(
+            req.query?.booking_date ||
+            req.query?.start_date ||
+            listing.availability_start_date ||
+            getIndiaToday()
+        ).slice(0, 10);
+        const bookingEndDate = String(
+            req.query?.booking_end_date ||
+            req.query?.end_date ||
+            bookingDate
+        ).slice(0, 10);
+        const startTime = String(
+            req.query?.start_time ||
+            listing.availability_start_time ||
+            DEFAULT_OPERATOR_START_TIME
+        ).slice(0, 5);
+        const endTime = String(
+            req.query?.end_time ||
+            listing.availability_end_time ||
+            DEFAULT_OPERATOR_END_TIME
+        ).slice(0, 5);
+
+        const evaluation = evaluateOperatorAvailability({
+            listing,
+            bookingDate,
+            bookingEndDate,
+            startTime,
+            endTime,
+            schedules: scheduleRes.rows || [],
+            activeOperatorBookings: activeOpRes.rows || []
+        });
+
+        res.json({
+            machinery_id: Number(listing.id),
+            booking_date: bookingDate,
+            booking_end_date: bookingEndDate,
+            start_time: startTime,
+            end_time: endTime,
+            ...evaluation
+        });
+    } catch (error) {
+        console.error("Operator availability check failed:", error.message);
+        res.status(500).json({ message: "Failed to evaluate operator availability." });
+    }
+}
+
+router.get("/public/:id/operator-availability", handleCheckOperatorAvailability);
+
 // Public single-listing non-PII details endpoint
 router.get("/public/:id", async (req, res) => {
     try {
@@ -376,6 +530,9 @@ router.get("/public/:id", async (req, res) => {
             `SELECT
                 m.id, m.owner_id, m.name, m.type, m.brand, m.model,
                 m.description, m.price, m.price_unit, m.specifications,
+                COALESCE(m.operator_available, FALSE) AS operator_available,
+                m.operator_price, m.operator_price_unit, m.operator_description,
+                m.operator_experience,
                 m.location, m.latitude, m.longitude, m.image_url,
                 m.availability,
                 m.availability_start_date::TEXT AS availability_start_date,
@@ -404,6 +561,36 @@ router.get("/public/:id", async (req, res) => {
                       AND COALESCE(b.booking_end_date, b.booking_date) >= CURRENT_DATE
                 ) AS accepted_bookings,
                 (
+                    SELECT COALESCE(json_agg(json_build_object(
+                        'id', os.id,
+                        'available_date', os.available_date::TEXT,
+                        'start_time', os.start_time::TEXT,
+                        'end_time', os.end_time::TEXT,
+                        'breaks', COALESCE(os.breaks, '[]'::jsonb),
+                        'blocked_slots', COALESCE(os.blocked_slots, '[]'::jsonb),
+                        'is_blocked', COALESCE(os.is_blocked, FALSE),
+                        'block_reason', os.block_reason
+                    ) ORDER BY os.available_date ASC), '[]'::json)
+                    FROM operator_schedules os
+                    WHERE os.machinery_id = m.id
+                ) AS operator_schedules,
+                (
+                    SELECT COALESCE(json_agg(json_build_object(
+                        'id', ob.id,
+                        'booking_date', ob.booking_date::TEXT,
+                        'booking_end_date', COALESCE(ob.booking_end_date, ob.booking_date)::TEXT,
+                        'start_time', ob.start_time::TEXT,
+                        'end_time', ob.end_time::TEXT,
+                        'status', ob.status,
+                        'operator_selected', TRUE
+                    )), '[]'::json)
+                    FROM bookings ob
+                    WHERE ob.machinery_id = m.id
+                      AND COALESCE(ob.operator_selected, FALSE) = TRUE
+                      AND ob.status IN ('pending', 'accepted')
+                      AND COALESCE(ob.booking_end_date, ob.booking_date) >= CURRENT_DATE
+                ) AS operator_active_bookings,
+                (
                     6371 * 2 * ASIN(SQRT(LEAST(1, GREATEST(0,
                         POWER(SIN(RADIANS(m.latitude - $2) / 2), 2) +
                         COS(RADIANS($2)) * COS(RADIANS(m.latitude)) *
@@ -431,6 +618,8 @@ router.get("/public/:id", async (req, res) => {
         res.status(500).json({ message: "Failed to load machinery listing" });
     }
 });
+
+router.get("/:id/operator-availability", authenticateToken, requireRole("farmer"), handleCheckOperatorAvailability);
 
 // GET /api/machinery?radius=25&category=tractor&booking_date=YYYY-MM-DD&start_time=08:00&end_time=17:00
 router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
@@ -588,6 +777,9 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                 SELECT
                     m.id, m.owner_id, m.name, m.type, m.brand, m.model,
                     m.description, m.price, m.price_unit, m.specifications,
+                    COALESCE(m.operator_available, FALSE) AS operator_available,
+                    m.operator_price, m.operator_price_unit, m.operator_description,
+                    m.operator_experience,
                     m.location, m.latitude, m.longitude, m.image_url,
                     m.availability, m.availability_start_date::TEXT AS availability_start_date, m.availability_end_date::TEXT AS availability_end_date,
                     m.availability_start_time::TEXT AS availability_start_time, m.availability_end_time::TEXT AS availability_end_time, m.created_at,
@@ -605,6 +797,36 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                           AND b.status = 'accepted'
                           AND COALESCE(b.booking_end_date, b.booking_date) >= CURRENT_DATE
                     ) AS accepted_bookings,
+                    (
+                        SELECT COALESCE(json_agg(json_build_object(
+                            'id', os.id,
+                            'available_date', os.available_date::TEXT,
+                            'start_time', os.start_time::TEXT,
+                            'end_time', os.end_time::TEXT,
+                            'breaks', COALESCE(os.breaks, '[]'::jsonb),
+                            'blocked_slots', COALESCE(os.blocked_slots, '[]'::jsonb),
+                            'is_blocked', COALESCE(os.is_blocked, FALSE),
+                            'block_reason', os.block_reason
+                        ) ORDER BY os.available_date ASC), '[]'::json)
+                        FROM operator_schedules os
+                        WHERE os.machinery_id = m.id
+                    ) AS operator_schedules,
+                    (
+                        SELECT COALESCE(json_agg(json_build_object(
+                            'id', ob.id,
+                            'booking_date', ob.booking_date::TEXT,
+                            'booking_end_date', COALESCE(ob.booking_end_date, ob.booking_date)::TEXT,
+                            'start_time', ob.start_time::TEXT,
+                            'end_time', ob.end_time::TEXT,
+                            'status', ob.status,
+                            'operator_selected', TRUE
+                        )), '[]'::json)
+                        FROM bookings ob
+                        WHERE ob.machinery_id = m.id
+                          AND COALESCE(ob.operator_selected, FALSE) = TRUE
+                          AND ob.status IN ('pending', 'accepted')
+                          AND COALESCE(ob.booking_end_date, ob.booking_date) >= CURRENT_DATE
+                    ) AS operator_active_bookings,
                     (
                         6371 * 2 * ASIN(SQRT(LEAST(1, GREATEST(0,
                             POWER(SIN(RADIANS(m.latitude - $1) / 2), 2) +

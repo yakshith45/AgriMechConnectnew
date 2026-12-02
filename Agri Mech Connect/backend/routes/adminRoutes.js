@@ -1468,7 +1468,13 @@ router.get("/bookings", async (req, res) => {
                     m.location AS machinery_location, m.image_url AS machinery_image_url,
                     m.owner_id, o.name AS owner_name, o.email AS owner_email, o.phone AS owner_phone,
                     b.booking_date, b.booking_end_date, b.start_time, b.end_time,
-                    b.rental_rate, b.rental_unit, b.estimated_total, b.status, b.created_at
+                    b.rental_rate, b.rental_unit, b.estimated_total,
+                    COALESCE(b.operator_selected, FALSE) AS operator_selected,
+                    b.operator_price_snapshot, b.operator_price_unit_snapshot,
+                    COALESCE(b.operator_amount, 0) AS operator_amount,
+                    COALESCE(b.machinery_amount, b.estimated_total) AS machinery_amount,
+                    COALESCE(b.total_amount, b.estimated_total) AS total_amount,
+                    b.status, b.created_at
              ${from} ${where} ORDER BY ${sortColumn} ${sortOrder}
              LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
             [...params, limit, offset]

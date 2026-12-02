@@ -2401,7 +2401,10 @@
                 ["Booking Dates", dateRange],
                 ["Time Window", `${displayValue(b.start_time)} – ${displayValue(b.end_time)}`],
                 ["Rate & Unit", `${formatCurrency(b.rental_rate)} / ${displayValue(b.rental_unit, "day")}`],
-                ["Total Price", formatCurrency(b.estimated_total)],
+                ["Operator Requested", b.operator_selected ? `Yes (${formatCurrency(b.operator_price_snapshot ?? 0)}/${displayValue(b.operator_price_unit_snapshot, "day")})` : "No"],
+                ["Machinery Amount", formatCurrency(b.machinery_amount ?? b.estimated_total)],
+                ["Operator Amount", formatCurrency(b.operator_amount ?? 0)],
+                ["Total Price", formatCurrency(b.total_amount ?? b.estimated_total)],
                 ["Created Date", formatDate(b.created_at)],
                 ["Pickup Location", displayValue(b.machinery_location)]
             ].forEach(([k, v]) => {
@@ -2528,7 +2531,7 @@
                     ? `${item.booking_date} → ${item.booking_end_date}`
                     : displayValue(item.booking_date, "—");
                 textCell(row, `${dateLabel}${item.start_time ? ` · ${item.start_time.slice(0, 5)}–${(item.end_time || "").slice(0, 5)}` : ""}`);
-                textCell(row, `${formatCurrency(item.estimated_total)} (${formatCurrency(item.rental_rate)}/${item.rental_unit || "day"})`);
+                textCell(row, `${formatCurrency(item.total_amount ?? item.estimated_total)} (${formatCurrency(item.rental_rate)}/${item.rental_unit || "day"}${item.operator_selected ? ` + Op ${formatCurrency(item.operator_amount ?? 0)}` : ""})`);
 
                 const st = pick(item, ["status"], "unknown");
                 const stTd = document.createElement("td");

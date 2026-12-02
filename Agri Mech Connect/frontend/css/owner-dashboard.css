@@ -1946,6 +1946,43 @@ body.owner-dashboard-page .renew-dialog-card .dialog-close:hover {
     }
 }
 
+.owner-operator-fields {
+    margin-top: 12px;
+    padding: 14px 16px;
+    background: #F6F8F5;
+    border: 1px solid #d1fae5;
+    border-radius: 12px;
+}
+
+.owner-operator-fields[hidden] {
+    display: none;
+}
+
+.owner-operator-hint {
+    font-weight: 500;
+    color: #4b6358;
+    margin-left: 6px;
+}
+
+.owner-operator-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: #E8F5EE;
+    color: #103D30;
+    border: 1px solid #a7f3d0;
+}
+
+.owner-operator-pill.is-none {
+    background: #F6F8F5;
+    color: #64748b;
+    border-color: #cbd5e1;
+}
+
 @media (prefers-reduced-motion: reduce) {
     body.owner-dashboard-page .owner-header::after,
     body.owner-dashboard-page .lang-selector-wrap.is-open .lang-dropdown-menu,
@@ -1986,4 +2023,125 @@ body.owner-dashboard-page .renew-dialog-card .dialog-close:hover {
         transform: none !important;
         transition: none !important;
     }
+}
+
+/* Operator Schedule Management Workspace */
+.owner-operator-schedule-section {
+    background: #FFFFFF;
+    border: 1px solid #E3EAE5;
+    border-radius: 16px;
+    padding: 24px;
+    box-shadow: 0 4px 16px rgba(16, 61, 48, 0.04);
+}
+
+.owner-op-toolbar-right {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+}
+
+.owner-op-machine-select {
+    min-width: 240px;
+    padding: 9px 12px;
+    border: 1px solid #CBD8D0;
+    border-radius: 10px;
+    background: #FFFFFF;
+    color: #1C3029;
+    font: inherit;
+    font-weight: 600;
+}
+
+.owner-op-quickblock-bar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: flex-end;
+    padding: 12px 14px;
+    margin-bottom: 14px;
+    background: #F5F7F5;
+    border: 1px solid #E3EAE5;
+    border-radius: 12px;
+}
+
+.owner-op-quickblock-bar label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: #1C3029;
+}
+
+.owner-op-quickblock-bar input {
+    padding: 8px 10px;
+    border: 1px solid #CBD8D0;
+    border-radius: 8px;
+    background: #FFFFFF;
+    font: inherit;
+}
+
+.owner-op-assignments-block {
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid #E3EAE5;
+}
+
+.owner-op-assignments-block h3 {
+    margin: 0 0 12px;
+    font-size: 1rem;
+    color: #103D30;
+}
+
+.owner-op-assignments-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 12px;
+}
+
+.op-assignment-card {
+    background: #F5F7F5;
+    border: 1px solid #E3EAE5;
+    border-radius: 12px;
+    padding: 12px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.op-assignment-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    color: #103D30;
+}
+
+.op-assignment-badge {
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 0.74rem;
+    font-weight: 700;
+}
+
+.op-assignment-badge.is-accepted {
+    background: #E8F5EE;
+    color: #087F5B;
+}
+
+.op-assignment-badge.is-pending {
+    background: #FEF3C7;
+    color: #92400E;
+}
+
+.op-assignment-meta,
+.op-assignment-fee {
+    margin: 0;
+    font-size: 0.82rem;
+    color: #4A5A53;
+}
+
+.op-assignment-fee {
+    font-weight: 700;
+    color: #103D30;
 }

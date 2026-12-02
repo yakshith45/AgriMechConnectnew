@@ -12,6 +12,15 @@ const {
     daysBetweenInclusive,
     dateRangesOverlap
 } = require("../utils/dateAvailability");
+const {
+    calculateChargeForUnit,
+    calculateBookingDuration,
+    calculateBookingPricing
+} = require("../utils/pricingCalculator");
+const {
+    evaluateOperatorAvailability,
+    buildBookingOperatorScheduleSnapshot
+} = require("../utils/operatorScheduler");
 
 function getLocalTodayDateStr() {
     return getIndiaToday();
@@ -32,12 +41,13 @@ function validTime(value) {
 }
 
 function rentalEstimate(startTime, endTime, rate, unit, startDateStr = null, endDateStr = null) {
-    const [startHour, startMinute] = startTime.split(":").map(Number);
-    const [endHour, endMinute] = endTime.split(":").map(Number);
-    const durationHours = ((endHour * 60 + endMinute) - (startHour * 60 + startMinute)) / 60;
-    const days = (startDateStr && endDateStr) ? Math.max(1, daysBetweenInclusive(startDateStr, endDateStr)) : 1;
-    const units = unit === "hour" ? (durationHours * days) : days;
-    return Math.round(Number(rate) * units * 100) / 100;
+    const duration = calculateBookingDuration(
+        startDateStr || "2026-01-01",
+        endDateStr || startDateStr || "2026-01-01",
+        startTime,
+        endTime
+    );
+    return calculateChargeForUnit(rate, unit, duration).amount;
 }
 
 function normalizeDateStr(value) {
@@ -116,7 +126,8 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
         booking_date: bookingDate,
         booking_end_date: bookingEndDateRaw,
         start_time: startTime,
-        end_time: endTime
+        end_time: endTime,
+        operator_selected: operatorSelectedRaw
     } = req.body;
 
     const bookingEndDate = (bookingEndDateRaw && String(bookingEndDateRaw).trim())
@@ -141,7 +152,9 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
         transactionOpen = true;
 
         const listingResult = await client.query(
-            `SELECT id, availability, admin_active, verification_status, price, price_unit,
+            `SELECT id, availability, admin_active, owner_id, verification_status, price, price_unit,
+                    COALESCE(operator_available, FALSE) AS operator_available,
+                    operator_price, operator_price_unit, operator_description, operator_experience,
                     availability_start_date::TEXT, availability_end_date::TEXT,
                     availability_start_time::TEXT, availability_end_time::TEXT
              FROM machinery
@@ -189,18 +202,99 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
             return res.status(409).json({ message: msg });
         }
 
-        const calculatedTotal = rentalEstimate(startTime, endTime, listing.price, listing.price_unit || "day", bookingDate, bookingEndDate);
+        const pricing = calculateBookingPricing({
+            listing,
+            bookingDate,
+            bookingEndDate,
+            startTime,
+            endTime,
+            operatorSelected: operatorSelectedRaw === undefined ? false : operatorSelectedRaw
+        });
+        if (pricing.error) {
+            await client.query("ROLLBACK");
+            transactionOpen = false;
+            return res.status(pricing.statusCode || 400).json({ message: pricing.error });
+        }
+
+        let operatorScheduleSnapshot = null;
+        if (pricing.operatorSelected) {
+            const [scheduleRes, activeOpRes] = await Promise.all([
+                client.query(
+                    `SELECT id, machinery_id, owner_id,
+                            available_date::TEXT AS available_date,
+                            start_time::TEXT AS start_time,
+                            end_time::TEXT AS end_time,
+                            breaks, blocked_slots, is_blocked, block_reason
+                     FROM operator_schedules
+                     WHERE machinery_id = $1
+                     ORDER BY available_date ASC
+                     FOR UPDATE`,
+                    [machineryId]
+                ),
+                client.query(
+                    `SELECT id,
+                            booking_date::TEXT AS booking_date,
+                            COALESCE(booking_end_date, booking_date)::TEXT AS booking_end_date,
+                            start_time::TEXT AS start_time,
+                            end_time::TEXT AS end_time,
+                            status,
+                            COALESCE(operator_selected, FALSE) AS operator_selected
+                     FROM bookings
+                     WHERE machinery_id = $1
+                       AND COALESCE(operator_selected, FALSE) = TRUE
+                       AND status IN ('pending', 'accepted')
+                     FOR UPDATE`,
+                    [machineryId]
+                )
+            ]);
+
+            const operatorCheck = evaluateOperatorAvailability({
+                listing,
+                bookingDate,
+                bookingEndDate,
+                startTime,
+                endTime,
+                schedules: scheduleRes.rows || [],
+                activeOperatorBookings: activeOpRes.rows || []
+            });
+            if (!operatorCheck.available) {
+                await client.query("ROLLBACK");
+                transactionOpen = false;
+                return res.status(409).json({
+                    code: "OPERATOR_UNAVAILABLE",
+                    message: operatorCheck.reason || "Operator is unavailable on your selected date and hours.",
+                    operator_availability: operatorCheck
+                });
+            }
+            operatorScheduleSnapshot = buildBookingOperatorScheduleSnapshot({
+                evaluation: operatorCheck,
+                startTime,
+                endTime,
+                bookingDate,
+                bookingEndDate
+            });
+        }
+
         const result = await client.query(
             `INSERT INTO bookings
                 (farmer_id, machinery_id, booking_date, booking_end_date, start_time, end_time,
-                 rental_rate, rental_unit, estimated_total, status)
-             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'pending')
+                 rental_rate, rental_unit, estimated_total,
+                 operator_selected, operator_price_snapshot, operator_price_unit_snapshot,
+                 operator_amount, machinery_amount, total_amount, operator_schedule_snapshot, status)
+             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::JSONB, 'pending')
              RETURNING id, farmer_id, machinery_id,
                  booking_date::TEXT AS booking_date,
                  COALESCE(booking_end_date, booking_date)::TEXT AS booking_end_date,
                  start_time::TEXT AS start_time,
                  end_time::TEXT AS end_time,
-                 rental_rate, rental_unit, estimated_total, status, created_at`,
+                 rental_rate, rental_unit, estimated_total,
+                 COALESCE(operator_selected, FALSE) AS operator_selected,
+                 operator_price_snapshot, operator_price_unit_snapshot,
+                 COALESCE(operator_amount, 0) AS operator_amount,
+                 COALESCE(machinery_amount, estimated_total) AS machinery_amount,
+                 COALESCE(total_amount, estimated_total) AS total_amount,
+                 operator_schedule_snapshot,
+                 status, created_at`,
             [
                 req.user.id,
                 machineryId,
@@ -209,15 +303,23 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                 startTime,
                 endTime,
                 listing.price,
-                listing.price_unit || "day",
-                calculatedTotal
+                pricing.machineryUnit,
+                pricing.totalAmount,
+                pricing.operatorSelected,
+                pricing.operatorPriceSnapshot,
+                pricing.operatorPriceUnitSnapshot,
+                pricing.operatorAmount,
+                pricing.machineryAmount,
+                pricing.totalAmount,
+                operatorScheduleSnapshot ? JSON.stringify(operatorScheduleSnapshot) : null
             ]
         );
         await client.query("COMMIT");
         transactionOpen = false;
         res.status(201).json({
             message: "Booking request sent. The machinery owner will review it.",
-            booking: result.rows[0]
+            booking: result.rows[0],
+            billing_breakdown: pricing
         });
     } catch (error) {
         if (transactionOpen) {
@@ -244,7 +346,14 @@ router.get("/farmer", authenticateToken, requireRole("farmer"), async (req, res)
                     b.end_time::TEXT AS end_time,
                     COALESCE(b.rental_rate, m.price)::NUMERIC AS rental_rate,
                     COALESCE(b.rental_unit, m.price_unit, 'day') AS rental_unit,
-                    COALESCE(b.estimated_total, m.price)::NUMERIC AS estimated_total,
+                    COALESCE(b.total_amount, b.estimated_total, m.price)::NUMERIC AS estimated_total,
+                    COALESCE(b.operator_selected, FALSE) AS operator_selected,
+                    b.operator_price_snapshot::NUMERIC AS operator_price_snapshot,
+                    b.operator_price_unit_snapshot,
+                    COALESCE(b.operator_amount, 0)::NUMERIC AS operator_amount,
+                    COALESCE(b.machinery_amount, b.estimated_total, m.price)::NUMERIC AS machinery_amount,
+                    COALESCE(b.total_amount, b.estimated_total, m.price)::NUMERIC AS total_amount,
+                    b.operator_schedule_snapshot,
                     b.status, b.created_at,
                     (b.created_at + INTERVAL '2 hours') AS cancellation_deadline,
                     (b.created_at > NOW() - INTERVAL '2 hours') AS cancellation_allowed,
@@ -252,7 +361,11 @@ router.get("/farmer", authenticateToken, requireRole("farmer"), async (req, res)
                     m.location, m.location AS pickup_location,
                     m.latitude AS pickup_latitude, m.longitude AS pickup_longitude,
                     m.latitude, m.longitude,
-                    m.price, m.price_unit, m.image_url, m.specifications,
+                    m.price, m.price_unit,
+                    COALESCE(m.operator_available, FALSE) AS operator_available,
+                    m.operator_price, m.operator_price_unit, m.operator_description,
+                    m.operator_experience,
+                    m.image_url, m.specifications,
                     u.name AS owner_name,
                     CASE WHEN b.status = 'accepted' THEN u.phone ELSE NULL END AS owner_phone,
                     (SELECT c.id FROM conversations c WHERE c.farmer_id = b.farmer_id AND c.machinery_id = b.machinery_id LIMIT 1) AS conversation_id
@@ -280,13 +393,24 @@ router.get("/owner", authenticateToken, requireRole("owner"), async (req, res) =
                     b.end_time::TEXT AS end_time,
                     COALESCE(b.rental_rate, m.price)::NUMERIC AS rental_rate,
                     COALESCE(b.rental_unit, m.price_unit, 'day') AS rental_unit,
-                    COALESCE(b.estimated_total, m.price)::NUMERIC AS estimated_total,
+                    COALESCE(b.total_amount, b.estimated_total, m.price)::NUMERIC AS estimated_total,
+                    COALESCE(b.operator_selected, FALSE) AS operator_selected,
+                    b.operator_price_snapshot::NUMERIC AS operator_price_snapshot,
+                    b.operator_price_unit_snapshot,
+                    COALESCE(b.operator_amount, 0)::NUMERIC AS operator_amount,
+                    COALESCE(b.machinery_amount, b.estimated_total, m.price)::NUMERIC AS machinery_amount,
+                    COALESCE(b.total_amount, b.estimated_total, m.price)::NUMERIC AS total_amount,
+                    b.operator_schedule_snapshot,
                     b.status, b.created_at,
                     m.name AS machinery_name, m.type AS machinery_type,
                     m.location, m.location AS pickup_location,
                     m.latitude AS pickup_latitude, m.longitude AS pickup_longitude,
                     m.latitude, m.longitude,
-                    m.price, m.price_unit, m.image_url, m.specifications,
+                    m.price, m.price_unit,
+                    COALESCE(m.operator_available, FALSE) AS operator_available,
+                    m.operator_price, m.operator_price_unit, m.operator_description,
+                    m.operator_experience,
+                    m.image_url, m.specifications,
                     u.name AS farmer_name, u.phone AS farmer_phone, u.email AS farmer_email,
                     COALESCE(u.selected_location, u.farm_location) AS farmer_location,
                     COALESCE(u.selected_latitude, u.farm_latitude) AS farmer_latitude,
@@ -446,7 +570,14 @@ const handleBookingStatusUpdate = async (req, res) => {
                  COALESCE(booking_end_date, booking_date)::TEXT AS booking_end_date,
                  start_time::TEXT AS start_time,
                  end_time::TEXT AS end_time,
-                 rental_rate, rental_unit, estimated_total, status, created_at`,
+                 rental_rate, rental_unit, estimated_total,
+                 COALESCE(operator_selected, FALSE) AS operator_selected,
+                 operator_price_snapshot, operator_price_unit_snapshot,
+                 COALESCE(operator_amount, 0) AS operator_amount,
+                 COALESCE(machinery_amount, estimated_total) AS machinery_amount,
+                 COALESCE(total_amount, estimated_total) AS total_amount,
+                 operator_schedule_snapshot,
+                 status, created_at`,
             [status, booking.id]
         );
         await client.query("COMMIT");

@@ -825,6 +825,67 @@ function formatAvailabilityTime(value) {
     return match ? `${match[1]}:${match[2]}` : "";
 }
 
+function formatOperatorUnitLabel(unit) {
+    const normalized = String(unit || "day").trim().toLowerCase();
+    if (normalized === "hour") return "Per Hour";
+    if (normalized === "week") return "Per Week";
+    return "Per Day";
+}
+
+function syncOperatorServiceFieldsUI() {
+    const checkbox = document.getElementById("operatorAvailable");
+    const fieldsWrap = document.getElementById("operatorServiceFields");
+    const priceInput = document.getElementById("operatorPrice");
+    const unitSelect = document.getElementById("operatorPriceUnit");
+    const descInput = document.getElementById("operatorDescription");
+    const hintEl = document.getElementById("operatorAvailabilityHint");
+    const insightEl = document.getElementById("operatorPricingInsight");
+    if (!checkbox) return;
+
+    const enabled = checkbox.checked === true;
+    if (fieldsWrap) fieldsWrap.hidden = !enabled;
+    if (priceInput) {
+        priceInput.disabled = !enabled;
+        priceInput.required = enabled;
+    }
+    if (unitSelect) {
+        unitSelect.disabled = !enabled;
+        if (enabled && !["hour", "day", "week"].includes(unitSelect.value)) {
+            unitSelect.value = "day";
+        }
+    }
+    if (descInput) {
+        descInput.disabled = !enabled;
+    }
+    if (hintEl) {
+        if (enabled) {
+            const pVal = Number(priceInput?.value);
+            const uVal = unitSelect?.value || "day";
+            hintEl.textContent = Number.isFinite(pVal) && pVal > 0
+                ? `Operator Offered: ₹${pVal.toLocaleString("en-IN")} (${formatOperatorUnitLabel(uVal)})`
+                : "Operator offered — enter the operator charge and pricing unit below.";
+        } else {
+            hintEl.textContent = "No operator service offered. Farmers will book machinery only.";
+        }
+    }
+    if (insightEl && enabled) {
+        const pVal = Number(priceInput?.value);
+        const uVal = unitSelect?.value || "day";
+        if (Number.isFinite(pVal) && pVal > 0) {
+            const formatted = `₹${pVal.toLocaleString("en-IN")}`;
+            if (uVal === "hour") {
+                insightEl.textContent = `Hourly operator rate ${formatted}/hour applies to actual booked hours (daily hours × booked days) when farmer selects With Operator.`;
+            } else if (uVal === "week") {
+                insightEl.textContent = `Weekly operator rate ${formatted}/week strictly uses a 7-day period (booked days ÷ 7) when farmer selects With Operator.`;
+            } else {
+                insightEl.textContent = `Daily operator rate ${formatted}/day applies per inclusive booking day when farmer selects With Operator.`;
+            }
+        } else {
+            insightEl.textContent = "Operator charges apply only when the farmer selects With Operator. Weekly pricing uses a 7-day period.";
+        }
+    }
+}
+
 function resetListingForm() {
     editingListingId = null;
     editingLegacyCategory = false;
@@ -835,6 +896,16 @@ function resetListingForm() {
     categoryInput.required = true;
     document.getElementById("priceUnit").value = "day";
     document.getElementById("availability").checked = true;
+    if (document.getElementById("operatorAvailable")) document.getElementById("operatorAvailable").checked = false;
+    if (document.getElementById("operatorPrice")) document.getElementById("operatorPrice").value = "";
+    if (document.getElementById("operatorPriceUnit")) document.getElementById("operatorPriceUnit").value = "day";
+    if (document.getElementById("operatorExperience")) document.getElementById("operatorExperience").value = "";
+    if (document.getElementById("operatorDescription")) document.getElementById("operatorDescription").value = "";
+    if (typeof window.setOperatorSchedulesState === "function") {
+        window.setOperatorSchedulesState([], [], null);
+    }
+    syncOperatorServiceFieldsUI();
+    window.dispatchEvent(new Event("owner-operator-sync"));
     document.getElementById("formTitle").textContent = "Add Machinery";
     setSubmitButtonLabel("Publish Machinery Listing");
     cancelEditButton.hidden = true;
@@ -872,6 +943,36 @@ function editListing(listing) {
         longitude: listing.longitude
     })) setFormValue(field, value);
     categoryInput.required = !editingLegacyCategory;
+
+    const opCheckbox = document.getElementById("operatorAvailable");
+    if (opCheckbox) opCheckbox.checked = listing.operator_available === true;
+    if (document.getElementById("operatorPrice")) {
+        document.getElementById("operatorPrice").value = listing.operator_available && listing.operator_price != null ? String(listing.operator_price) : "";
+    }
+    if (document.getElementById("operatorPriceUnit")) {
+        document.getElementById("operatorPriceUnit").value = listing.operator_price_unit || "day";
+    }
+    if (document.getElementById("operatorExperience")) {
+        document.getElementById("operatorExperience").value = listing.operator_experience || "";
+    }
+    if (document.getElementById("operatorDescription")) {
+        document.getElementById("operatorDescription").value = listing.operator_description || "";
+    }
+    if (typeof window.setOperatorSchedulesState === "function") {
+        window.setOperatorSchedulesState(
+            Array.isArray(listing.operator_schedules) ? listing.operator_schedules : [],
+            Array.isArray(listing.active_bookings) ? listing.active_bookings : [],
+            {
+                hasExplicitDates: Boolean(listing.availability_start_date && listing.availability_end_date),
+                startDate: listing.availability_start_date ? String(listing.availability_start_date).slice(0, 10) : undefined,
+                endDate: listing.availability_end_date ? String(listing.availability_end_date).slice(0, 10) : undefined,
+                defaultStartTime: formatAvailabilityTime(listing.availability_start_time) || "08:00",
+                defaultEndTime: formatAvailabilityTime(listing.availability_end_time) || "18:00"
+            }
+        );
+    }
+    syncOperatorServiceFieldsUI();
+    window.dispatchEvent(new Event("owner-operator-sync"));
 
     const specifications = listing.specifications || {};
     renderSpecificationFields(listing.type, specifications);
@@ -1136,6 +1237,16 @@ function renderFilteredListings() {
         const badgesContainer = document.createElement("div");
         badgesContainer.className = "owner-card-badges";
 
+        const operatorPill = document.createElement("span");
+        if (listing.operator_available && listing.operator_price != null) {
+            operatorPill.className = "owner-operator-pill";
+            operatorPill.textContent = `Operator Available: ₹${Number(listing.operator_price).toLocaleString("en-IN")}/${listing.operator_price_unit || "day"}`;
+        } else {
+            operatorPill.className = "owner-operator-pill is-none";
+            operatorPill.textContent = "No Operator Service";
+        }
+        badgesContainer.append(operatorPill);
+
         if (verStatus === "approved" && listing.verification_confidence != null) {
             const aiBadge = document.createElement("span");
             aiBadge.className = "owner-ai-verified-pill";
@@ -1263,6 +1374,19 @@ function renderFilteredListings() {
         editButton.className = "btn btn-sm btn-outline";
         editButton.textContent = window.AgriMachI18n ? AgriMachI18n.t("ownerDashboard.editBtn", "Edit Machinery") : "Edit Machinery";
         editButton.addEventListener("click", () => editListing(listing));
+
+        if (listing.operator_available && document.getElementById("ownerOperatorSchedulePanel")) {
+            const scheduleButton = document.createElement("button");
+            scheduleButton.type = "button";
+            scheduleButton.className = "btn btn-sm btn-outline";
+            scheduleButton.textContent = "Operator Schedule";
+            scheduleButton.addEventListener("click", () => {
+                if (typeof window.refreshOwnerOperatorScheduleDashboard === "function") {
+                    window.refreshOwnerOperatorScheduleDashboard(listing.id);
+                }
+            });
+            actions.append(scheduleButton);
+        }
 
         const availabilityButton = document.createElement("button");
         availabilityButton.type = "button";
@@ -1659,6 +1783,10 @@ if (machineryForm) {
     });
     document.getElementById("latitude")?.addEventListener("change", handlePickupCoordinateChange);
     document.getElementById("longitude")?.addEventListener("change", handlePickupCoordinateChange);
+    document.getElementById("operatorAvailable")?.addEventListener("change", syncOperatorServiceFieldsUI);
+    document.getElementById("operatorPrice")?.addEventListener("input", syncOperatorServiceFieldsUI);
+    document.getElementById("operatorPriceUnit")?.addEventListener("change", syncOperatorServiceFieldsUI);
+    syncOperatorServiceFieldsUI();
 let activeVerificationPollTimer = null;
 
 function renderOwnerLiveVerificationBanner(statusData) {
@@ -1806,6 +1934,25 @@ function startLiveVerificationTracker(machineryId, listingName) {
             if (document.getElementById("condition").value.trim()) {
                 specifications.condition = document.getElementById("condition").value.trim();
             } else delete specifications.condition;
+            const operatorAvailable = document.getElementById("operatorAvailable")?.checked === true;
+            const operatorPriceRaw = document.getElementById("operatorPrice")?.value;
+            const operatorPriceUnit = document.getElementById("operatorPriceUnit")?.value || "day";
+            const operatorExperience = document.getElementById("operatorExperience")?.value.trim() || null;
+            const operatorDescription = document.getElementById("operatorDescription")?.value.trim() || null;
+            const operatorSchedules = operatorAvailable && typeof window.getOperatorSchedulesPayload === "function"
+                ? window.getOperatorSchedulesPayload()
+                : [];
+
+            if (operatorAvailable) {
+                const opNum = Number(operatorPriceRaw);
+                if (!operatorPriceRaw || !Number.isFinite(opNum) || opNum <= 0) {
+                    throw new Error("Enter a valid positive operator charge when Operator Available is checked.");
+                }
+                if (!["hour", "day", "week"].includes(operatorPriceUnit)) {
+                    throw new Error("Operator pricing type must be Per Hour, Per Day, or Per Week.");
+                }
+            }
+
             const payload = {
                 name: document.getElementById("name").value.trim(),
                 ...(categoryInput.value ? { type: categoryInput.value } : {}),
@@ -1814,6 +1961,12 @@ function startLiveVerificationTracker(machineryId, listingName) {
                 description: document.getElementById("description").value.trim(),
                 price: Number(document.getElementById("price").value),
                 price_unit: document.getElementById("priceUnit").value,
+                operator_available: operatorAvailable,
+                operator_price: operatorAvailable ? Number(operatorPriceRaw) : null,
+                operator_price_unit: operatorAvailable ? operatorPriceUnit : null,
+                operator_experience: operatorAvailable ? operatorExperience : null,
+                operator_description: operatorAvailable ? operatorDescription : null,
+                operator_schedules: operatorAvailable ? operatorSchedules : [],
                 location: document.getElementById("location").value.trim(),
                 latitude: Number(document.getElementById("latitude").value),
                 longitude: Number(document.getElementById("longitude").value),
@@ -1853,6 +2006,9 @@ function startLiveVerificationTracker(machineryId, listingName) {
                 showOwnerFormToast(procMsg);
                 resetListingForm();
                 await loadListings();
+                if (typeof window.refreshOwnerOperatorScheduleDashboard === "function") {
+                    window.refreshOwnerOperatorScheduleDashboard(result.machinery.id);
+                }
                 startLiveVerificationTracker(result.machinery.id, savedName);
             } else {
                 const reasonDetail = result?.verification?.reason ? ` (${result.verification.reason})` : "";
@@ -1867,6 +2023,9 @@ function startLiveVerificationTracker(machineryId, listingName) {
                 }
                 resetListingForm();
                 await loadListings();
+                if (typeof window.refreshOwnerOperatorScheduleDashboard === "function") {
+                    window.refreshOwnerOperatorScheduleDashboard(result?.machinery?.id);
+                }
             }
         } catch (error) {
             console.error("Machinery listing save failed:", error);

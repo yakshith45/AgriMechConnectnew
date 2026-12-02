@@ -297,14 +297,42 @@ function getBookingComputedMetrics(booking) {
     const timeRangeStr = formatBookingTimeRange(booking.start_time, booking.end_time);
     const rentalRate = booking.rental_rate != null ? Number(booking.rental_rate) : Number(booking.price || 0);
     const rentalUnit = booking.rental_unit || booking.price_unit || "day";
-    const totalAmount = booking.estimated_total != null
-        ? Number(booking.estimated_total)
-        : (rentalRate * (rentalUnit === "hour" ? inclusiveDays * 8 : inclusiveDays));
+    const fallbackMachineryAmount = rentalRate * (rentalUnit === "hour" ? inclusiveDays * 8 : (rentalUnit === "week" ? inclusiveDays / 7 : inclusiveDays));
+    const machineryAmount = booking.machinery_amount != null
+        ? Number(booking.machinery_amount)
+        : (booking.total_amount != null
+            ? Math.max(0, Number(booking.total_amount) - Number(booking.operator_amount || 0))
+            : (booking.estimated_total != null ? Number(booking.estimated_total) : fallbackMachineryAmount));
+    const operatorSelected = booking.operator_selected === true;
+    const operatorPriceSnapshot = booking.operator_price_snapshot != null
+        ? Number(booking.operator_price_snapshot)
+        : (operatorSelected && booking.operator_price != null ? Number(booking.operator_price) : null);
+    const operatorPriceUnit = booking.operator_price_unit_snapshot || booking.operator_price_unit || "day";
+    const operatorAmount = booking.operator_amount != null ? Number(booking.operator_amount) : 0;
+    const totalAmount = booking.total_amount != null
+        ? Number(booking.total_amount)
+        : (booking.estimated_total != null ? Number(booking.estimated_total) : (machineryAmount + operatorAmount));
     const pickupLoc = booking.pickup_location || booking.location || "Location provided by owner";
     const pickupLat = parseCoordinate(booking.pickup_latitude ?? booking.latitude);
     const pickupLng = parseCoordinate(booking.pickup_longitude ?? booking.longitude);
     const farmerLat = parseCoordinate(booking.farmer_latitude);
     const farmerLng = parseCoordinate(booking.farmer_longitude);
+
+    let operatorScheduleText = "";
+    if (operatorSelected) {
+        const snap = booking.operator_schedule_snapshot;
+        const dates = snap && typeof snap === "object" && Array.isArray(snap.dates) ? snap.dates : [];
+        if (dates.length === 1) {
+            const wh = dates[0].working_hours || {};
+            operatorScheduleText = `${dates[0].date} (${String(wh.start_time || booking.start_time || "").slice(0, 5)}–${String(wh.end_time || booking.end_time || "").slice(0, 5)})`;
+        } else if (dates.length > 1) {
+            operatorScheduleText = `${dates.length} scheduled days (${dates[0].date} to ${dates[dates.length - 1].date})`;
+        } else {
+            operatorScheduleText = timeRangeStr;
+        }
+    } else {
+        operatorScheduleText = "Not requested";
+    }
 
     return {
         startDate,
@@ -314,6 +342,12 @@ function getBookingComputedMetrics(booking) {
         timeRangeStr,
         rentalRate,
         rentalUnit,
+        machineryAmount,
+        operatorSelected,
+        operatorPriceSnapshot,
+        operatorPriceUnit,
+        operatorAmount,
+        operatorScheduleText,
         totalAmount,
         pickupLoc,
         pickupLat,
@@ -756,14 +790,34 @@ function populateBookingBackDetails(backFace, booking, onBackToSummary) {
                 <span class="owner-booking-stat-sub">Inclusive booking period</span>
             </div>
             <div class="owner-booking-date-stat-card">
-                <span class="owner-booking-stat-label">🏷️ Rental Price</span>
+                <span class="owner-booking-stat-label">🏷️ Machinery Rental Rate</span>
                 <span class="owner-booking-stat-val">${formatInr(metrics.rentalRate)}</span>
                 <span class="owner-booking-stat-sub">per ${escapeHtml(metrics.rentalUnit)}</span>
             </div>
+            <div class="owner-booking-date-stat-card">
+                <span class="owner-booking-stat-label">🚜 Machinery Rental Amount</span>
+                <span class="owner-booking-stat-val">${formatInr(metrics.machineryAmount)}</span>
+                <span class="owner-booking-stat-sub">Machinery subtotal (${escapeHtml(metrics.durationText)})</span>
+            </div>
+            <div class="owner-booking-date-stat-card">
+                <span class="owner-booking-stat-label">👷 Operator Requested</span>
+                <span class="owner-booking-stat-val">${metrics.operatorSelected ? "Yes" : "No"}</span>
+                <span class="owner-booking-stat-sub">${metrics.operatorSelected && metrics.operatorPriceSnapshot != null ? `Rate: ${formatInr(metrics.operatorPriceSnapshot)}/${escapeHtml(metrics.operatorPriceUnit)}` : "Machinery only"}</span>
+            </div>
+            <div class="owner-booking-date-stat-card">
+                <span class="owner-booking-stat-label">📅 Operator Schedule</span>
+                <span class="owner-booking-stat-val" style="font-size:0.86rem;">${escapeHtml(metrics.operatorScheduleText)}</span>
+                <span class="owner-booking-stat-sub">${metrics.operatorSelected ? "Booked shift window" : "Machinery only"}</span>
+            </div>
+            <div class="owner-booking-date-stat-card">
+                <span class="owner-booking-stat-label">🧾 Operator Amount</span>
+                <span class="owner-booking-stat-val">${formatInr(metrics.operatorAmount)}</span>
+                <span class="owner-booking-stat-sub">${metrics.operatorSelected && metrics.operatorPriceSnapshot != null ? `${formatInr(metrics.operatorPriceSnapshot)} / ${escapeHtml(metrics.operatorPriceUnit)}` : "No operator charge"}</span>
+            </div>
             <div class="owner-booking-date-stat-card is-highlight">
-                <span class="owner-booking-stat-label">💰 Total Amount</span>
+                <span class="owner-booking-stat-label">💰 Total Booking Amount</span>
                 <span class="owner-booking-stat-val" style="color:#087F5B;">${formatInr(metrics.totalAmount)}</span>
-                <span class="owner-booking-stat-sub">Calculated for ${escapeHtml(metrics.durationText)}</span>
+                <span class="owner-booking-stat-sub">Machinery + Operator for ${escapeHtml(metrics.durationText)}</span>
             </div>
         </div>
     `;
@@ -951,15 +1005,33 @@ function createBookingCard(booking) {
         <span class="owner-booking-duration-pill">Duration: ${escapeHtml(metrics.durationText)}</span>
     `;
 
-    // Front 4. Pricing Box
+    // Front 4. Pricing & Operator Service Breakdown Box (Requirement G)
     const pricingBox = document.createElement("div");
-    pricingBox.className = "owner-booking-pricing-box";
+    pricingBox.className = "owner-booking-pricing-box owner-booking-pricing-box--detailed";
+    const opRateText = metrics.operatorSelected && metrics.operatorPriceSnapshot != null
+        ? `${formatInr(metrics.operatorPriceSnapshot)}/${escapeHtml(metrics.operatorPriceUnit)}`
+        : "Not requested";
     pricingBox.innerHTML = `
-        <div class="owner-booking-daily-price">
-            Rate: <strong>${formatInr(metrics.rentalRate)}</strong> / ${escapeHtml(metrics.rentalUnit)}
+        <div class="owner-booking-pricing-row">
+            <span class="owner-booking-daily-price">Machinery (${formatInr(metrics.rentalRate)}/${escapeHtml(metrics.rentalUnit)}):</span>
+            <strong>${formatInr(metrics.machineryAmount)}</strong>
         </div>
-        <div class="owner-booking-total-amount">
-            Total: ${formatInr(metrics.totalAmount)}
+        <div class="owner-booking-pricing-row">
+            <span class="owner-booking-daily-price">
+                Operator Requested:
+                <span class="owner-op-chip ${metrics.operatorSelected ? "is-yes" : "is-no"}">${metrics.operatorSelected ? "Yes" : "No"}</span>
+                ${metrics.operatorSelected && metrics.operatorPriceSnapshot != null ? `<small class="owner-op-rate-inline">(${opRateText})</small>` : ""}
+            </span>
+            <strong>${formatInr(metrics.operatorAmount)}</strong>
+        </div>
+        ${metrics.operatorSelected ? `
+        <div class="owner-booking-pricing-row">
+            <span class="owner-booking-daily-price">Operator Schedule:</span>
+            <strong>${escapeHtml(metrics.operatorScheduleText)}</strong>
+        </div>` : ""}
+        <div class="owner-booking-pricing-row owner-booking-pricing-total-row">
+            <span>Total Booking Amount</span>
+            <span class="owner-booking-total-amount">${formatInr(metrics.totalAmount)}</span>
         </div>
     `;
 

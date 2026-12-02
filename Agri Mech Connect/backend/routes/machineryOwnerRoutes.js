@@ -21,6 +21,13 @@ const {
     getTargetSlaMs,
     refreshOverdueProcessingStatuses
 } = require("../utils/aiVerificationQueue");
+const {
+    validateAndNormalizeOperatorSchedules,
+    serializeScheduleRow,
+    normalizeDateString,
+    parseTimeToMinutes,
+    normalizeTimeHHMM
+} = require("../utils/operatorScheduler");
 
 const router = express.Router();
 const PRICE_UNITS = ["hour", "day", "week"];
@@ -142,6 +149,67 @@ function validateListing(body, { partial = false } = {}) {
         }
         fields.price_unit = priceUnit;
     }
+    if (body.operator_available !== undefined) {
+        if (typeof body.operator_available !== "boolean") {
+            return { error: "Operator availability must be true or false." };
+        }
+        fields.operator_available = body.operator_available;
+    } else if (!partial) {
+        fields.operator_available = false;
+    }
+
+    if (fields.operator_available === false) {
+        fields.operator_price = null;
+        fields.operator_price_unit = null;
+        fields.operator_description = null;
+        fields.operator_experience = null;
+    } else {
+        if (body.operator_price !== undefined) {
+            if (
+                body.operator_price === null ||
+                body.operator_price === "" ||
+                !Number.isFinite(Number(body.operator_price)) ||
+                Number(body.operator_price) <= 0
+            ) {
+                return { error: "Operator charge must be a positive number." };
+            }
+            fields.operator_price = Math.round(Number(body.operator_price) * 100) / 100;
+        } else if (fields.operator_available === true && !partial) {
+            return { error: "Operator charge is required when Operator Available is checked." };
+        }
+
+        if (body.operator_price_unit !== undefined) {
+            if (body.operator_price_unit === null || body.operator_price_unit === "") {
+                if (fields.operator_available === true && !partial) {
+                    fields.operator_price_unit = "day";
+                }
+            } else {
+                const normalizedOpUnit = String(body.operator_price_unit).trim().toLowerCase();
+                if (!PRICE_UNITS.includes(normalizedOpUnit)) {
+                    return { error: "Operator pricing unit must be hour, day, or week." };
+                }
+                fields.operator_price_unit = normalizedOpUnit;
+            }
+        } else if (fields.operator_available === true && !partial) {
+            fields.operator_price_unit = "day";
+        }
+
+        if (body.operator_description !== undefined) {
+            const parsedOpDesc = optionalText(body.operator_description, "Operator description", 1000);
+            if (parsedOpDesc.error) return parsedOpDesc;
+            fields.operator_description = parsedOpDesc.value;
+        } else if (!partial) {
+            fields.operator_description = null;
+        }
+
+        if (body.operator_experience !== undefined) {
+            const parsedOpExp = optionalText(body.operator_experience, "Operator experience", 200);
+            if (parsedOpExp.error) return parsedOpExp;
+            fields.operator_experience = parsedOpExp.value;
+        } else if (!partial) {
+            fields.operator_experience = null;
+        }
+    }
     for (const [key, label, maxLength] of [
         ["brand", "Brand", 100],
         ["model", "Model", 100],
@@ -252,12 +320,55 @@ function enrichVerificationTelemetry(listing) {
     };
 }
 
+async function syncOperatorSchedulesForMachinery(db, { machineryId, ownerId, schedules }) {
+    await db.query(
+        "DELETE FROM operator_schedules WHERE machinery_id = $1 AND owner_id = $2",
+        [machineryId, ownerId]
+    );
+    if (!Array.isArray(schedules) || !schedules.length) {
+        return [];
+    }
+    const upsertRes = await db.query(
+        `INSERT INTO operator_schedules
+            (machinery_id, owner_id, available_date, start_time, end_time,
+             breaks, blocked_slots, is_blocked, block_reason, updated_at)
+         SELECT
+             $1::INT,
+             $2::INT,
+             x.available_date,
+             COALESCE(x.start_time, '08:00:00'::TIME),
+             COALESCE(x.end_time, '18:00:00'::TIME),
+             COALESCE(x.breaks, '[]'::JSONB),
+             COALESCE(x.blocked_slots, '[]'::JSONB),
+             COALESCE(x.is_blocked, FALSE),
+             x.block_reason,
+             NOW()
+         FROM jsonb_to_recordset($3::JSONB) AS x(
+             available_date DATE,
+             start_time TIME,
+             end_time TIME,
+             breaks JSONB,
+             blocked_slots JSONB,
+             is_blocked BOOLEAN,
+             block_reason TEXT
+         )
+         RETURNING id, machinery_id, owner_id, available_date::TEXT AS available_date,
+                   start_time::TEXT AS start_time, end_time::TEXT AS end_time,
+                   breaks, blocked_slots, is_blocked, block_reason`,
+        [machineryId, ownerId, JSON.stringify(schedules)]
+    );
+    return (upsertRes.rows || []).map(serializeScheduleRow);
+}
+
 router.get("/", async (req, res) => {
     try {
         await refreshOverdueProcessingStatuses(pool);
         const result = await pool.query(
             `SELECT m.id, m.owner_id, m.name, m.type, m.brand, m.model,
                     m.description, m.price, m.price_unit, m.specifications,
+                    COALESCE(m.operator_available, FALSE) AS operator_available,
+                    m.operator_price, m.operator_price_unit, m.operator_description,
+                    m.operator_experience,
                     m.location, m.latitude, m.longitude, m.image_url,
                     m.submitted_images, m.availability, m.admin_active, m.created_at,
                     m.verification_status, m.verification_confidence, m.verification_reason,
@@ -270,11 +381,27 @@ router.get("/", async (req, res) => {
                     m.availability_end_date::TEXT AS availability_end_date,
                     m.availability_start_time::TEXT AS availability_start_time,
                     m.availability_end_time::TEXT AS availability_end_time,
+                    COALESCE(os_stats.operator_schedules, '[]'::json) AS operator_schedules,
                     COALESCE(b_stats.total_bookings_count, 0) AS total_bookings_count,
                     COALESCE(b_stats.pending_bookings_count, 0) AS pending_bookings_count,
                     COALESCE(b_stats.accepted_bookings_count, 0) AS accepted_bookings_count,
                     COALESCE(b_stats.active_bookings, '[]'::json) AS active_bookings
              FROM machinery m
+             LEFT JOIN (
+                 SELECT os.machinery_id,
+                        COALESCE(json_agg(json_build_object(
+                            'id', os.id,
+                            'available_date', os.available_date::TEXT,
+                            'start_time', os.start_time::TEXT,
+                            'end_time', os.end_time::TEXT,
+                            'breaks', COALESCE(os.breaks, '[]'::jsonb),
+                            'blocked_slots', COALESCE(os.blocked_slots, '[]'::jsonb),
+                            'is_blocked', COALESCE(os.is_blocked, FALSE),
+                            'block_reason', os.block_reason
+                        ) ORDER BY os.available_date ASC), '[]'::json) AS operator_schedules
+                 FROM operator_schedules os
+                 GROUP BY os.machinery_id
+             ) os_stats ON os_stats.machinery_id = m.id
              LEFT JOIN (
                  SELECT b.machinery_id,
                         COUNT(*)::INT AS total_bookings_count,
@@ -289,7 +416,12 @@ router.get("/", async (req, res) => {
                             'status', b.status,
                             'farmer_name', u.name,
                             'farmer_phone', u.phone,
-                            'estimated_total', b.estimated_total
+                            'operator_selected', COALESCE(b.operator_selected, FALSE),
+                            'operator_amount', COALESCE(b.operator_amount, 0),
+                            'machinery_amount', COALESCE(b.machinery_amount, b.estimated_total),
+                            'total_amount', COALESCE(b.total_amount, b.estimated_total),
+                            'estimated_total', b.estimated_total,
+                            'operator_schedule_snapshot', b.operator_schedule_snapshot
                         ) ORDER BY b.booking_date, b.start_time) FILTER (WHERE b.status IN ('pending', 'accepted')), '[]'::json) AS active_bookings
                  FROM bookings b
                  JOIN users u ON u.id = b.farmer_id
@@ -319,6 +451,362 @@ router.get("/", async (req, res) => {
     } catch (error) {
         console.error("Owner listing fetch failed:", error.message);
         res.status(500).json({ message: "Failed to fetch your listings" });
+    }
+});
+
+router.get("/operator-schedule/overview", async (req, res) => {
+    try {
+        const [listingsRes, schedulesRes, bookingsRes] = await Promise.all([
+            pool.query(
+                `SELECT id, owner_id, name, type, location, availability,
+                        COALESCE(operator_available, FALSE) AS operator_available,
+                        operator_price, operator_price_unit, operator_description, operator_experience,
+                        availability_start_date::TEXT AS availability_start_date,
+                        availability_end_date::TEXT AS availability_end_date,
+                        availability_start_time::TEXT AS availability_start_time,
+                        availability_end_time::TEXT AS availability_end_time
+                 FROM machinery
+                 WHERE owner_id = $1
+                   AND COALESCE(operator_available, FALSE) = TRUE
+                 ORDER BY created_at DESC`,
+                [req.user.id]
+            ),
+            pool.query(
+                `SELECT id, machinery_id, owner_id,
+                        available_date::TEXT AS available_date,
+                        start_time::TEXT AS start_time,
+                        end_time::TEXT AS end_time,
+                        breaks, blocked_slots, is_blocked, block_reason
+                 FROM operator_schedules
+                 WHERE owner_id = $1
+                 ORDER BY available_date ASC`,
+                [req.user.id]
+            ),
+            pool.query(
+                `SELECT b.id, b.machinery_id, m.name AS machinery_name, m.type AS machinery_type,
+                        b.booking_date::TEXT AS booking_date,
+                        COALESCE(b.booking_end_date, b.booking_date)::TEXT AS booking_end_date,
+                        b.start_time::TEXT AS start_time,
+                        b.end_time::TEXT AS end_time,
+                        b.status,
+                        COALESCE(b.operator_selected, FALSE) AS operator_selected,
+                        COALESCE(b.operator_amount, 0)::NUMERIC AS operator_amount,
+                        COALESCE(b.machinery_amount, b.estimated_total)::NUMERIC AS machinery_amount,
+                        COALESCE(b.total_amount, b.estimated_total)::NUMERIC AS total_amount,
+                        b.operator_schedule_snapshot,
+                        u.name AS farmer_name, u.phone AS farmer_phone
+                 FROM bookings b
+                 JOIN machinery m ON m.id = b.machinery_id
+                 JOIN users u ON u.id = b.farmer_id
+                 WHERE m.owner_id = $1
+                   AND COALESCE(b.operator_selected, FALSE) = TRUE
+                   AND b.status IN ('pending', 'accepted')
+                 ORDER BY b.booking_date ASC, b.start_time ASC`,
+                [req.user.id]
+            )
+        ]);
+        res.json({
+            listings: listingsRes.rows,
+            schedules: (schedulesRes.rows || []).map(serializeScheduleRow),
+            operator_bookings: bookingsRes.rows
+        });
+    } catch (error) {
+        console.error("Operator schedule overview failed:", error.message);
+        res.status(500).json({ message: "Failed to load operator schedule overview." });
+    }
+});
+
+router.get("/:id/operator-schedule", async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) {
+        return res.status(400).json({ message: "Invalid machinery listing ID." });
+    }
+    try {
+        const listingRes = await pool.query(
+            `SELECT id, owner_id, name, type,
+                    COALESCE(operator_available, FALSE) AS operator_available,
+                    operator_price, operator_price_unit, operator_description, operator_experience,
+                    availability_start_date::TEXT AS availability_start_date,
+                    availability_end_date::TEXT AS availability_end_date,
+                    availability_start_time::TEXT AS availability_start_time,
+                    availability_end_time::TEXT AS availability_end_time
+             FROM machinery
+             WHERE id = $1 AND owner_id = $2`,
+            [req.params.id, req.user.id]
+        );
+        if (!listingRes.rows.length) {
+            return res.status(404).json({ message: "Machinery listing not found." });
+        }
+        const [scheduleRes, bookingRes] = await Promise.all([
+            pool.query(
+                `SELECT id, machinery_id, owner_id,
+                        available_date::TEXT AS available_date,
+                        start_time::TEXT AS start_time,
+                        end_time::TEXT AS end_time,
+                        breaks, blocked_slots, is_blocked, block_reason
+                 FROM operator_schedules
+                 WHERE machinery_id = $1 AND owner_id = $2
+                 ORDER BY available_date ASC`,
+                [req.params.id, req.user.id]
+            ),
+            pool.query(
+                `SELECT b.id, b.booking_date::TEXT AS booking_date,
+                        COALESCE(b.booking_end_date, b.booking_date)::TEXT AS booking_end_date,
+                        b.start_time::TEXT AS start_time, b.end_time::TEXT AS end_time,
+                        b.status, COALESCE(b.operator_selected, FALSE) AS operator_selected,
+                        COALESCE(b.operator_amount, 0)::NUMERIC AS operator_amount,
+                        COALESCE(b.total_amount, b.estimated_total)::NUMERIC AS total_amount,
+                        b.operator_schedule_snapshot,
+                        u.name AS farmer_name, u.phone AS farmer_phone
+                 FROM bookings b
+                 JOIN users u ON u.id = b.farmer_id
+                 WHERE b.machinery_id = $1
+                   AND COALESCE(b.operator_selected, FALSE) = TRUE
+                   AND b.status IN ('pending', 'accepted')
+                 ORDER BY b.booking_date ASC, b.start_time ASC`,
+                [req.params.id]
+            )
+        ]);
+        res.json({
+            machinery: listingRes.rows[0],
+            schedules: (scheduleRes.rows || []).map(serializeScheduleRow),
+            operator_bookings: bookingRes.rows
+        });
+    } catch (error) {
+        console.error("Failed to fetch operator schedule:", error.message);
+        res.status(500).json({ message: "Failed to load operator schedule." });
+    }
+});
+
+router.put("/:id/operator-schedule", async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) {
+        return res.status(400).json({ message: "Invalid machinery listing ID." });
+    }
+    try {
+        const listingRes = await pool.query(
+            `SELECT id, owner_id, name,
+                    COALESCE(operator_available, FALSE) AS operator_available,
+                    availability_start_date::TEXT AS availability_start_date,
+                    availability_end_date::TEXT AS availability_end_date
+             FROM machinery
+             WHERE id = $1 AND owner_id = $2`,
+            [req.params.id, req.user.id]
+        );
+        if (!listingRes.rows.length) {
+            return res.status(404).json({ message: "Machinery listing not found." });
+        }
+        const listing = listingRes.rows[0];
+        const rawSchedules = req.body?.schedules !== undefined ? req.body.schedules : req.body?.operator_schedules;
+        const scheduleCheck = validateAndNormalizeOperatorSchedules(rawSchedules ?? [], {
+            listingStartDate: listing.availability_start_date,
+            listingEndDate: listing.availability_end_date
+        });
+        if (scheduleCheck.error) {
+            return res.status(scheduleCheck.statusCode || 400).json({ message: scheduleCheck.error });
+        }
+        const saved = await syncOperatorSchedulesForMachinery(pool, {
+            machineryId: Number(listing.id),
+            ownerId: Number(req.user.id),
+            schedules: scheduleCheck.schedules || []
+        });
+        const confirmedRes = await pool.query(
+            `SELECT COUNT(*)::INT AS count
+             FROM bookings
+             WHERE machinery_id = $1
+               AND COALESCE(operator_selected, FALSE) = TRUE
+               AND status = 'accepted'`,
+            [listing.id]
+        );
+        res.json({
+            message: "Operator availability schedule updated. Existing confirmed bookings remain unchanged.",
+            machinery_id: Number(listing.id),
+            schedules: saved,
+            confirmed_bookings_count: Number(confirmedRes.rows[0]?.count || 0)
+        });
+    } catch (error) {
+        console.error("Failed to update operator schedule:", error.message);
+        res.status(500).json({ message: "Failed to update operator schedule." });
+    }
+});
+
+router.post("/:id/operator-schedule/block", async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) {
+        return res.status(400).json({ message: "Invalid machinery listing ID." });
+    }
+    try {
+        const listingRes = await pool.query(
+            `SELECT id, owner_id,
+                    COALESCE(operator_available, FALSE) AS operator_available,
+                    availability_start_date::TEXT AS availability_start_date,
+                    availability_end_date::TEXT AS availability_end_date,
+                    availability_start_time::TEXT AS availability_start_time,
+                    availability_end_time::TEXT AS availability_end_time
+             FROM machinery
+             WHERE id = $1 AND owner_id = $2`,
+            [req.params.id, req.user.id]
+        );
+        if (!listingRes.rows.length) {
+            return res.status(404).json({ message: "Machinery listing not found." });
+        }
+        const listing = listingRes.rows[0];
+        const dateStr = normalizeDateString(req.body?.date || req.body?.available_date);
+        if (!dateStr) {
+            return res.status(400).json({ message: "Provide a valid YYYY-MM-DD date to block." });
+        }
+        if (
+            (listing.availability_start_date && dateStr < listing.availability_start_date) ||
+            (listing.availability_end_date && dateStr > listing.availability_end_date)
+        ) {
+            return res.status(400).json({
+                message: `Blocked date ${dateStr} must stay within machinery listing dates (${listing.availability_start_date || "..."} to ${listing.availability_end_date || "..."}).`
+            });
+        }
+
+        const existingSchedRes = await pool.query(
+            `SELECT id, machinery_id, owner_id, available_date::TEXT AS available_date,
+                    start_time::TEXT AS start_time, end_time::TEXT AS end_time,
+                    breaks, blocked_slots, is_blocked, block_reason
+             FROM operator_schedules
+             WHERE machinery_id = $1 AND available_date = $2::DATE`,
+            [listing.id, dateStr]
+        );
+        const existingSched = existingSchedRes.rows[0] ? serializeScheduleRow(existingSchedRes.rows[0]) : null;
+        const baseStart = normalizeTimeHHMM(
+            existingSched?.start_time || listing.availability_start_time,
+            "08:00"
+        );
+        const baseEnd = normalizeTimeHHMM(
+            existingSched?.end_time || listing.availability_end_time,
+            "18:00"
+        );
+        const blockReason = String(req.body?.block_reason || req.body?.reason || "Blocked by owner")
+            .trim()
+            .slice(0, 250) || "Blocked by owner";
+
+        const slotStart = normalizeTimeHHMM(req.body?.block_start_time || req.body?.start_time);
+        const slotEnd = normalizeTimeHHMM(req.body?.block_end_time || req.body?.end_time);
+        const blockFullDay = req.body?.is_blocked !== false && (!slotStart || !slotEnd);
+
+        let nextBlockedSlots = Array.isArray(existingSched?.blocked_slots) ? [...existingSched.blocked_slots] : [];
+        let nextIsBlocked = existingSched ? Boolean(existingSched.is_blocked) : false;
+        let nextBlockReason = existingSched?.block_reason || null;
+
+        if (!blockFullDay && slotStart && slotEnd) {
+            if (parseTimeToMinutes(slotEnd) <= parseTimeToMinutes(slotStart)) {
+                return res.status(400).json({ message: "Blocked time slot end must be later than start." });
+            }
+            nextBlockedSlots.push({
+                start_time: slotStart,
+                end_time: slotEnd,
+                reason: blockReason
+            });
+        } else {
+            nextIsBlocked = true;
+            nextBlockReason = blockReason;
+        }
+
+        const upsertRes = await pool.query(
+            `INSERT INTO operator_schedules
+                (machinery_id, owner_id, available_date, start_time, end_time,
+                 breaks, blocked_slots, is_blocked, block_reason, updated_at)
+             VALUES ($1, $2, $3::DATE, $4::TIME, $5::TIME,
+                     $6::JSONB, $7::JSONB, $8::BOOLEAN, $9::TEXT, NOW())
+             ON CONFLICT (machinery_id, available_date) DO UPDATE
+             SET blocked_slots = EXCLUDED.blocked_slots,
+                 is_blocked = EXCLUDED.is_blocked,
+                 block_reason = EXCLUDED.block_reason,
+                 updated_at = NOW()
+             RETURNING id, machinery_id, owner_id, available_date::TEXT AS available_date,
+                       start_time::TEXT AS start_time, end_time::TEXT AS end_time,
+                       breaks, blocked_slots, is_blocked, block_reason`,
+            [
+                listing.id,
+                req.user.id,
+                dateStr,
+                baseStart,
+                baseEnd,
+                JSON.stringify(existingSched?.breaks || []),
+                JSON.stringify(nextBlockedSlots),
+                nextIsBlocked,
+                nextBlockReason
+            ]
+        );
+        res.json({
+            message: blockFullDay
+                ? `Operator marked unavailable on ${dateStr}.`
+                : `Operator time slot ${slotStart}-${slotEnd} blocked on ${dateStr}.`,
+            schedule: serializeScheduleRow(upsertRes.rows[0])
+        });
+    } catch (error) {
+        console.error("Failed to block operator schedule:", error.message);
+        res.status(500).json({ message: "Failed to block operator availability." });
+    }
+});
+
+router.delete("/:id/operator-schedule/block/:date", async (req, res) => {
+    if (!/^\d+$/.test(req.params.id)) {
+        return res.status(400).json({ message: "Invalid machinery listing ID." });
+    }
+    const dateStr = normalizeDateString(req.params.date);
+    if (!dateStr) {
+        return res.status(400).json({ message: "Invalid YYYY-MM-DD schedule date." });
+    }
+    try {
+        const slotStart = normalizeTimeHHMM(req.query?.start_time);
+        const slotEnd = normalizeTimeHHMM(req.query?.end_time);
+        if (slotStart && slotEnd) {
+            const existingRes = await pool.query(
+                `SELECT id, machinery_id, owner_id, available_date::TEXT AS available_date,
+                        start_time::TEXT AS start_time, end_time::TEXT AS end_time,
+                        breaks, blocked_slots, is_blocked, block_reason
+                 FROM operator_schedules
+                 WHERE machinery_id = $1 AND owner_id = $2 AND available_date = $3::DATE`,
+                [req.params.id, req.user.id, dateStr]
+            );
+            if (!existingRes.rows.length) {
+                return res.status(404).json({ message: "Operator schedule entry not found." });
+            }
+            const existingSched = serializeScheduleRow(existingRes.rows[0]);
+            const remainingSlots = (existingSched.blocked_slots || []).filter(
+                s => !(s.start_time === slotStart && s.end_time === slotEnd)
+            );
+            const updatedRes = await pool.query(
+                `UPDATE operator_schedules
+                 SET blocked_slots = $1::JSONB,
+                     updated_at = NOW()
+                 WHERE machinery_id = $2 AND owner_id = $3 AND available_date = $4::DATE
+                 RETURNING id, machinery_id, owner_id, available_date::TEXT AS available_date,
+                           start_time::TEXT AS start_time, end_time::TEXT AS end_time,
+                           breaks, blocked_slots, is_blocked, block_reason`,
+                [JSON.stringify(remainingSlots), req.params.id, req.user.id, dateStr]
+            );
+            return res.json({
+                message: `Blocked slot ${slotStart}-${slotEnd} removed on ${dateStr}.`,
+                schedule: serializeScheduleRow(updatedRes.rows[0])
+            });
+        }
+
+        const updatedRes = await pool.query(
+            `UPDATE operator_schedules
+             SET is_blocked = FALSE,
+                 block_reason = NULL,
+                 blocked_slots = '[]'::JSONB,
+                 updated_at = NOW()
+             WHERE machinery_id = $1 AND owner_id = $2 AND available_date = $3::DATE
+             RETURNING id, machinery_id, owner_id, available_date::TEXT AS available_date,
+                       start_time::TEXT AS start_time, end_time::TEXT AS end_time,
+                       breaks, blocked_slots, is_blocked, block_reason`,
+            [req.params.id, req.user.id, dateStr]
+        );
+        if (!updatedRes.rows.length) {
+            return res.status(404).json({ message: "Operator schedule entry not found for that date." });
+        }
+        res.json({
+            message: `Operator availability restored on ${dateStr}.`,
+            schedule: serializeScheduleRow(updatedRes.rows[0])
+        });
+    } catch (error) {
+        console.error("Failed to unblock operator schedule:", error.message);
+        res.status(500).json({ message: "Failed to restore operator availability." });
     }
 });
 
@@ -454,6 +942,18 @@ router.post("/", async (req, res) => {
     if (parsed.error) return res.status(400).json({ message: parsed.error });
     const listing = parsed.fields;
 
+    let normalizedOperatorSchedules = [];
+    if (listing.operator_available && req.body?.operator_schedules !== undefined) {
+        const scheduleValidation = validateAndNormalizeOperatorSchedules(req.body.operator_schedules, {
+            listingStartDate: listing.availability_start_date,
+            listingEndDate: listing.availability_end_date
+        });
+        if (scheduleValidation.error) {
+            return res.status(scheduleValidation.statusCode || 400).json({ message: scheduleValidation.error });
+        }
+        normalizedOperatorSchedules = scheduleValidation.schedules || [];
+    }
+
     const uploadedImages = extractListingImages({
         image_url: listing.image_url,
         images: listing.images || req.body?.images
@@ -477,9 +977,10 @@ router.post("/", async (req, res) => {
                  availability_start_time, availability_end_time,
                  admin_active, verification_status, verification_confidence,
                  verification_reason, ai_detected_category, ai_raw_scores,
-                 verified_at, verification_started_at)
+                 verified_at, verification_started_at,
+                 operator_available, operator_price, operator_price_unit, operator_description, operator_experience)
              VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::JSONB,$10,$11,$12,$13,$14::JSONB,$15,$16,$17,$18,$19,
-                     $20,$21,$22,$23,$24,$25::JSONB,$26,NOW())
+                     $20,$21,$22,$23,$24,$25::JSONB,$26,NOW(),$27,$28,$29,$30,$31)
              RETURNING *,
                  availability_start_date::TEXT AS availability_start_date,
                  availability_end_date::TEXT AS availability_end_date,
@@ -511,10 +1012,23 @@ router.post("/", async (req, res) => {
                 VERIFICATION_MESSAGES.processing,
                 "Processing",
                 JSON.stringify({ queued: true, images_count: uploadedImages.length }),
-                null
+                null,
+                Boolean(listing.operator_available),
+                listing.operator_available ? listing.operator_price : null,
+                listing.operator_available ? (listing.operator_price_unit || "day") : null,
+                listing.operator_available ? (listing.operator_description ?? null) : null,
+                listing.operator_available ? (listing.operator_experience ?? null) : null
             ]
         );
         const inserted = result.rows[0];
+        let savedSchedules = [];
+        if (listing.operator_available && normalizedOperatorSchedules.length > 0) {
+            savedSchedules = await syncOperatorSchedulesForMachinery(pool, {
+                machineryId: inserted.id,
+                ownerId: req.user.id,
+                schedules: normalizedOperatorSchedules
+            });
+        }
 
         const enqueueRes = await enqueueVerificationJob(pool, {
             machineryId: inserted.id,
@@ -533,6 +1047,7 @@ router.post("/", async (req, res) => {
 
         const responseMachinery = enrichVerificationTelemetry({
             ...inserted,
+            operator_schedules: savedSchedules,
             verification_status: "processing",
             admin_active: false,
             verification_job_id: enqueueRes.job?.id || inserted.verification_job_id || null,
@@ -565,14 +1080,19 @@ router.put("/:id", async (req, res) => {
     const parsed = validateListing(req.body, { partial: true });
     if (parsed.error) return res.status(400).json({ message: parsed.error });
     const listing = parsed.fields;
-    if (!Object.keys(listing).length) {
+    const hasScheduleUpdate = req.body?.operator_schedules !== undefined;
+    if (!Object.keys(listing).length && !hasScheduleUpdate) {
         return res.status(400).json({ message: "Provide at least one listing field to update." });
     }
 
     try {
         const existingRes = await pool.query(
             `SELECT id, owner_id, name, type, brand, model, description, image_url, submitted_images,
-                    availability, admin_active, verification_status
+                    availability, admin_active, verification_status,
+                    availability_start_date::TEXT AS availability_start_date,
+                    availability_end_date::TEXT AS availability_end_date,
+                    COALESCE(operator_available, FALSE) AS operator_available,
+                    operator_price, operator_price_unit, operator_description, operator_experience
              FROM machinery
              WHERE owner_id = $1`,
             [req.user.id]
@@ -580,6 +1100,57 @@ router.put("/:id", async (req, res) => {
         const existing = existingRes.rows.find(row => String(row.id) === String(req.params.id));
         if (!existing) {
             return res.status(404).json({ message: "Machinery listing not found" });
+        }
+
+        const effectiveOperatorAvailable = listing.operator_available !== undefined
+            ? listing.operator_available
+            : Boolean(existing.operator_available);
+        if (effectiveOperatorAvailable) {
+            const resultingOpPrice = listing.operator_price !== undefined
+                ? listing.operator_price
+                : existing.operator_price;
+            const resultingOpUnit = listing.operator_price_unit !== undefined
+                ? listing.operator_price_unit
+                : (existing.operator_price_unit || "day");
+            if (resultingOpPrice == null || !Number.isFinite(Number(resultingOpPrice)) || Number(resultingOpPrice) <= 0) {
+                return res.status(400).json({ message: "Operator charge must be a positive number when Operator Available is checked." });
+            }
+            if (!PRICE_UNITS.includes(String(resultingOpUnit || "").trim().toLowerCase())) {
+                return res.status(400).json({ message: "Operator pricing unit must be hour, day, or week." });
+            }
+            if (listing.operator_available === true && listing.operator_price_unit === undefined && !existing.operator_price_unit) {
+                listing.operator_price_unit = "day";
+            }
+        } else if (
+            listing.operator_available === undefined &&
+            (
+                listing.operator_price !== undefined ||
+                listing.operator_price_unit !== undefined ||
+                listing.operator_description !== undefined ||
+                listing.operator_experience !== undefined
+            )
+        ) {
+            return res.status(400).json({ message: "Enable Operator Available before setting operator pricing." });
+        }
+
+        const effectiveStartDate = listing.availability_start_date !== undefined
+            ? listing.availability_start_date
+            : existing.availability_start_date;
+        const effectiveEndDate = listing.availability_end_date !== undefined
+            ? listing.availability_end_date
+            : existing.availability_end_date;
+
+        let normalizedUpdatedSchedules;
+        if (hasScheduleUpdate) {
+            const rawSchedules = effectiveOperatorAvailable ? req.body.operator_schedules : [];
+            const scheduleValidation = validateAndNormalizeOperatorSchedules(rawSchedules, {
+                listingStartDate: effectiveStartDate,
+                listingEndDate: effectiveEndDate
+            });
+            if (scheduleValidation.error) {
+                return res.status(scheduleValidation.statusCode || 400).json({ message: scheduleValidation.error });
+            }
+            normalizedUpdatedSchedules = scheduleValidation.schedules || [];
         }
 
         const visualOrTextChanged = ["name", "type", "brand", "model", "description", "image_url", "images"]
@@ -642,7 +1213,12 @@ router.put("/:id", async (req, res) => {
                  verification_completed_at = CASE WHEN $24::BOOLEAN THEN NULL ELSE verification_completed_at END,
                  verification_duration_ms = CASE WHEN $24::BOOLEAN THEN NULL ELSE verification_duration_ms END,
                  verification_last_error = CASE WHEN $24::BOOLEAN THEN NULL ELSE verification_last_error END,
-                 correction_requested = CASE WHEN $24::BOOLEAN THEN FALSE ELSE correction_requested END
+                 correction_requested = CASE WHEN $24::BOOLEAN THEN FALSE ELSE correction_requested END,
+                 operator_available = CASE WHEN $27::BOOLEAN THEN $28::BOOLEAN ELSE operator_available END,
+                 operator_price = CASE WHEN $29::BOOLEAN THEN $30::NUMERIC ELSE operator_price END,
+                 operator_price_unit = CASE WHEN $31::BOOLEAN THEN $32::VARCHAR ELSE operator_price_unit END,
+                 operator_description = CASE WHEN $33::BOOLEAN THEN $34::TEXT ELSE operator_description END,
+                 operator_experience = CASE WHEN $35::BOOLEAN THEN $36::TEXT ELSE operator_experience END
              WHERE id = $22 AND owner_id = $23
              RETURNING *,
                  availability_start_date::TEXT AS availability_start_date,
@@ -675,13 +1251,45 @@ router.put("/:id", async (req, res) => {
                 req.user.id,
                 shouldReverify,
                 JSON.stringify(mergedImages),
-                VERIFICATION_MESSAGES.processing
+                VERIFICATION_MESSAGES.processing,
+                listing.operator_available !== undefined,
+                listing.operator_available ?? null,
+                listing.operator_price !== undefined,
+                listing.operator_price ?? null,
+                listing.operator_price_unit !== undefined,
+                listing.operator_price_unit ?? null,
+                listing.operator_description !== undefined,
+                listing.operator_description ?? null,
+                listing.operator_experience !== undefined,
+                listing.operator_experience ?? null
             ]
         );
         if (!result.rows.length) {
             return res.status(404).json({ message: "Machinery listing not found" });
         }
         const updated = result.rows[0];
+        let savedSchedules;
+        if (effectiveOperatorAvailable === false && (listing.operator_available === false || hasScheduleUpdate)) {
+            savedSchedules = await syncOperatorSchedulesForMachinery(pool, {
+                machineryId: updated.id,
+                ownerId: req.user.id,
+                schedules: []
+            });
+        } else if (hasScheduleUpdate) {
+            savedSchedules = await syncOperatorSchedulesForMachinery(pool, {
+                machineryId: updated.id,
+                ownerId: req.user.id,
+                schedules: normalizedUpdatedSchedules || []
+            });
+        } else if (listing.availability_start_date !== undefined || listing.availability_end_date !== undefined) {
+            await pool.query(
+                `DELETE FROM operator_schedules
+                 WHERE machinery_id = $1 AND owner_id = $2
+                   AND (($3::DATE IS NOT NULL AND available_date < $3::DATE)
+                        OR ($4::DATE IS NOT NULL AND available_date > $4::DATE))`,
+                [updated.id, req.user.id, effectiveStartDate ?? null, effectiveEndDate ?? null]
+            );
+        }
         let enqueueRes = null;
         if (shouldReverify) {
             enqueueRes = await enqueueVerificationJob(pool, {
@@ -703,6 +1311,7 @@ router.put("/:id", async (req, res) => {
         const httpStatus = shouldReverify ? 202 : 200;
         const enriched = enrichVerificationTelemetry({
             ...updated,
+            ...(savedSchedules !== undefined ? { operator_schedules: savedSchedules } : {}),
             ...(shouldReverify ? {
                 verification_status: "processing",
                 admin_active: false,

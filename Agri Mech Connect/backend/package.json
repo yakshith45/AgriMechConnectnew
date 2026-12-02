@@ -20,7 +20,9 @@
     "migrate:permanent-roles": "node migrate-permanent-roles.js",
     "migrate:chat": "node migrate-chat.js",
     "migrate:google-auth": "node migrate-google-auth.js",
-    "migrate:ai-verification": "node migrate-ai-verification.js"
+    "migrate:ai-verification": "node migrate-ai-verification.js",
+    "migrate:operator-service": "node migrate-operator-service.js",
+    "migrate:operator-scheduling": "node migrate-operator-scheduling.js"
   },
   "keywords": [],
   "author": "",

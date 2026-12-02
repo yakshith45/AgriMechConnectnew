@@ -227,7 +227,35 @@ ALTER TABLE machinery
     ADD COLUMN IF NOT EXISTS verification_duration_ms INTEGER,
     ADD COLUMN IF NOT EXISTS verification_attempts INTEGER NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS verification_last_error TEXT,
-    ADD COLUMN IF NOT EXISTS verification_job_id BIGINT;
+    ADD COLUMN IF NOT EXISTS verification_job_id BIGINT,
+    ADD COLUMN IF NOT EXISTS operator_available BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS operator_price NUMERIC(12, 2),
+    ADD COLUMN IF NOT EXISTS operator_price_unit VARCHAR(16),
+    ADD COLUMN IF NOT EXISTS operator_description TEXT,
+    ADD COLUMN IF NOT EXISTS operator_experience TEXT;
+
+CREATE TABLE IF NOT EXISTS operator_schedules (
+    id SERIAL PRIMARY KEY,
+    machinery_id INTEGER NOT NULL REFERENCES machinery(id) ON DELETE CASCADE,
+    owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    available_date DATE NOT NULL,
+    start_time TIME NOT NULL DEFAULT '08:00:00',
+    end_time TIME NOT NULL DEFAULT '18:00:00',
+    breaks JSONB NOT NULL DEFAULT '[]'::JSONB,
+    blocked_slots JSONB NOT NULL DEFAULT '[]'::JSONB,
+    is_blocked BOOLEAN NOT NULL DEFAULT FALSE,
+    block_reason TEXT,
+    created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT operator_schedules_machinery_date_unique UNIQUE (machinery_id, available_date),
+    CONSTRAINT operator_schedules_time_order_check CHECK (end_time > start_time)
+);
+
+CREATE INDEX IF NOT EXISTS idx_operator_schedules_machinery_date
+    ON operator_schedules (machinery_id, available_date);
+
+CREATE INDEX IF NOT EXISTS idx_operator_schedules_owner_date
+    ON operator_schedules (owner_id, available_date);
 
 CREATE INDEX IF NOT EXISTS machinery_verification_status_idx ON machinery(verification_status, created_at DESC);
 
@@ -299,7 +327,18 @@ ALTER TABLE bookings
     ADD COLUMN IF NOT EXISTS booking_end_date DATE,
     ADD COLUMN IF NOT EXISTS rental_rate NUMERIC(12, 2),
     ADD COLUMN IF NOT EXISTS rental_unit TEXT,
-    ADD COLUMN IF NOT EXISTS estimated_total NUMERIC(12, 2);
+    ADD COLUMN IF NOT EXISTS estimated_total NUMERIC(12, 2),
+    ADD COLUMN IF NOT EXISTS operator_selected BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS operator_price_snapshot NUMERIC(12, 2),
+    ADD COLUMN IF NOT EXISTS operator_price_unit_snapshot VARCHAR(16),
+    ADD COLUMN IF NOT EXISTS operator_amount NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS machinery_amount NUMERIC(12, 2),
+    ADD COLUMN IF NOT EXISTS total_amount NUMERIC(12, 2),
+    ADD COLUMN IF NOT EXISTS operator_schedule_snapshot JSONB;
+
+CREATE INDEX IF NOT EXISTS idx_bookings_operator_active
+    ON bookings (machinery_id, booking_date, booking_end_date)
+    WHERE operator_selected = TRUE AND status IN ('pending', 'accepted');
 
 UPDATE bookings
 SET booking_end_date = booking_date
@@ -313,10 +352,20 @@ FROM machinery m
 WHERE m.id = b.machinery_id
   AND (b.rental_rate IS NULL OR b.rental_unit IS NULL OR b.estimated_total IS NULL);
 
+UPDATE bookings
+SET machinery_amount = COALESCE(machinery_amount, estimated_total),
+    total_amount = COALESCE(total_amount, estimated_total)
+WHERE machinery_amount IS NULL
+   OR total_amount IS NULL;
+
 ALTER TABLE bookings
     ALTER COLUMN rental_rate SET NOT NULL,
     ALTER COLUMN rental_unit SET NOT NULL,
     ALTER COLUMN estimated_total SET NOT NULL;
+
+ALTER TABLE bookings DROP CONSTRAINT IF EXISTS bookings_rental_unit_check;
+ALTER TABLE bookings ADD CONSTRAINT bookings_rental_unit_check
+    CHECK (rental_unit IN ('hour', 'day', 'week'));
 
 CREATE INDEX IF NOT EXISTS machinery_owner_id_idx ON machinery(owner_id);
 CREATE INDEX IF NOT EXISTS machinery_available_created_idx ON machinery(availability, created_at DESC);

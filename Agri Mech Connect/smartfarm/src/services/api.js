@@ -328,3 +328,14 @@ export async function submitContactInquiry(payload) {
     body: JSON.stringify(payload),
   });
 }
+
+export async function checkOperatorAvailability(machineryId, params = {}) {
+  const qs = new URLSearchParams();
+  if (params.booking_date) qs.set("booking_date", params.booking_date);
+  if (params.booking_end_date) qs.set("booking_end_date", params.booking_end_date);
+  if (params.start_time) qs.set("start_time", params.start_time);
+  if (params.end_time) qs.set("end_time", params.end_time);
+  return apiRequest(`/machinery/public/${encodeURIComponent(machineryId)}/operator-availability?${qs.toString()}`, {
+    noRetry: true,
+  });
+}

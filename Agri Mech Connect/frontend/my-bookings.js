@@ -779,8 +779,21 @@
         const startTime12 = formatTime12Hour(booking.start_time);
         const endTime12 = formatTime12Hour(booking.end_time);
         const timeDisplay = `${startTime12} – ${endTime12}`;
-        const rentalEstimate = formatRupees(booking.estimated_total);
         const rateUnit = booking.rental_unit || booking.price_unit || "day";
+        const opSelected = booking.operator_selected === true;
+        const opAmountNum = Number(booking.operator_amount ?? 0);
+        const totalAmountNum = Number(booking.total_amount ?? booking.estimated_total ?? 0);
+        const machineryAmountNum = Number(
+            booking.machinery_amount != null
+                ? booking.machinery_amount
+                : Math.max(0, totalAmountNum - opAmountNum)
+        );
+        const opRateSnapText = opSelected && booking.operator_price_snapshot != null
+            ? `${formatRupees(booking.operator_price_snapshot)}/${booking.operator_price_unit_snapshot || booking.operator_price_unit || "day"}`
+            : "";
+        const rentalEstimate = formatRupees(totalAmountNum);
+        const machineryAmountStr = formatRupees(machineryAmountNum);
+        const operatorChargeStr = formatRupees(opAmountNum);
 
         // Internationalized labels and notices
         const i18n = window.AgriMachI18n;
@@ -1059,10 +1072,42 @@
 
                 <div class="card-detail-item">
                     <div class="detail-label">
-                        <span class="detail-rupee-icon" aria-hidden="true">&#8377;</span>
-                        <span>${rentalEstimateLabel}</span>
+                        <svg class="detail-icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><polyline points="16 11 18 13 22 9"></polyline></svg>
+                        <span>Operator Selected</span>
                     </div>
-                    <div class="detail-value">${rentalEstimate} (${rateUnitDisplay})</div>
+                    <div class="detail-value">${opSelected ? `Yes${opRateSnapText ? ` (${opRateSnapText})` : ""}` : "No"}</div>
+                </div>
+                ${opSelected ? `
+                <div class="card-detail-item">
+                    <div class="detail-label">
+                        <svg class="detail-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
+                        <span>Operator Schedule</span>
+                    </div>
+                    <div class="detail-value">${booking.operator_schedule_snapshot?.dates?.length ? (booking.operator_schedule_snapshot.dates.length === 1 ? `${booking.operator_schedule_snapshot.dates[0].date} (${String(booking.operator_schedule_snapshot.dates[0].working_hours?.start_time || booking.start_time || "").slice(0, 5)}–${String(booking.operator_schedule_snapshot.dates[0].working_hours?.end_time || booking.end_time || "").slice(0, 5)})` : `${booking.operator_schedule_snapshot.dates.length} scheduled days`) : timeDisplay}</div>
+                </div>` : ""}
+
+                <div class="card-detail-item">
+                    <div class="detail-label">
+                        <span class="detail-rupee-icon" aria-hidden="true">&#8377;</span>
+                        <span>Machinery Rental Amount</span>
+                    </div>
+                    <div class="detail-value">${machineryAmountStr} (${rateUnitDisplay})</div>
+                </div>
+
+                <div class="card-detail-item">
+                    <div class="detail-label">
+                        <span class="detail-rupee-icon" aria-hidden="true">&#8377;</span>
+                        <span>Operator Charge</span>
+                    </div>
+                    <div class="detail-value">${operatorChargeStr}</div>
+                </div>
+
+                <div class="card-detail-item">
+                    <div class="detail-label">
+                        <span class="detail-rupee-icon" aria-hidden="true">&#8377;</span>
+                        <span>${booking.status === "completed" ? "Total Paid" : "Total Payable"} (${rentalEstimateLabel})</span>
+                    </div>
+                    <div class="detail-value"><strong>${rentalEstimate}</strong></div>
                 </div>
             </div>
 
@@ -1170,7 +1215,18 @@
         const dateRangeInfo = formatDateRangeCard(booking.booking_date, booking.booking_end_date);
         const startTime12 = formatTime12Hour(booking.start_time);
         const endTime12 = formatTime12Hour(booking.end_time);
-        const rentalEstimate = formatRupees(booking.estimated_total);
+        const rentalEstimate = formatRupees(booking.total_amount ?? booking.estimated_total);
+        const modalOpSelected = booking.operator_selected === true;
+        const modalOpAmountNum = Number(booking.operator_amount ?? 0);
+        const modalTotalNum = Number(booking.total_amount ?? booking.estimated_total ?? 0);
+        const modalMachineryAmountNum = Number(
+            booking.machinery_amount != null
+                ? booking.machinery_amount
+                : Math.max(0, modalTotalNum - modalOpAmountNum)
+        );
+        const modalOpRateLabel = modalOpSelected && booking.operator_price_snapshot != null
+            ? ` (${formatRupees(booking.operator_price_snapshot)}/${booking.operator_price_unit_snapshot || booking.operator_price_unit || "day"})`
+            : "";
 
         // Parse specifications if available
         let specsObj = {};
@@ -1290,11 +1346,28 @@
                     <span>${startTime12} – ${endTime12}</span>
                 </div>
                 <div class="details-spec-item">
-                    <strong>Daily Rental Rate</strong>
+                    <strong>Machinery Rate</strong>
                     <span>${formatRupees(booking.rental_rate || booking.price)} (${booking.rental_unit || booking.price_unit || "day"}-rate)</span>
                 </div>
                 <div class="details-spec-item">
-                    <strong>${rentalLabel}</strong>
+                    <strong>Operator Selected</strong>
+                    <span>${modalOpSelected ? `Yes${modalOpRateLabel}` : "No"}</span>
+                </div>
+                ${modalOpSelected ? `
+                <div class="details-spec-item">
+                    <strong>Operator Schedule</strong>
+                    <span>${booking.operator_schedule_snapshot?.dates?.length ? (booking.operator_schedule_snapshot.dates.length === 1 ? `${booking.operator_schedule_snapshot.dates[0].date} (${String(booking.operator_schedule_snapshot.dates[0].working_hours?.start_time || booking.start_time || "").slice(0, 5)}–${String(booking.operator_schedule_snapshot.dates[0].working_hours?.end_time || booking.end_time || "").slice(0, 5)})` : `${booking.operator_schedule_snapshot.dates.length} scheduled days`) : `${String(booking.start_time || "").slice(0, 5)}–${String(booking.end_time || "").slice(0, 5)}`}</span>
+                </div>` : ""}
+                <div class="details-spec-item">
+                    <strong>Machinery Rental Amount</strong>
+                    <span>${formatRupees(modalMachineryAmountNum)}</span>
+                </div>
+                <div class="details-spec-item">
+                    <strong>Operator Charge</strong>
+                    <span>${formatRupees(modalOpAmountNum)}</span>
+                </div>
+                <div class="details-spec-item">
+                    <strong>${booking.status === "completed" ? "Total Paid Amount" : "Total Payable Amount"} (${rentalLabel})</strong>
                     <span>${rentalEstimate}</span>
                 </div>
                 <div class="details-spec-item">

@@ -29,6 +29,11 @@ export default function ListMachineryModal({
   const [hubId, setHubId] = useState(SULLIA_HUBS[0].id);
   const [description, setDescription] = useState("");
   const [photoPreview, setPhotoPreview] = useState("");
+  const [operatorAvailable, setOperatorAvailable] = useState(false);
+  const [operatorPrice, setOperatorPrice] = useState("500");
+  const [operatorPriceUnit, setOperatorPriceUnit] = useState("day");
+  const [operatorExperience, setOperatorExperience] = useState("");
+  const [operatorDescription, setOperatorDescription] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
@@ -70,6 +75,11 @@ export default function ListMachineryModal({
     }
 
     const { token } = getSavedSession();
+    const numOperatorPrice = Number(operatorPrice);
+    if (operatorAvailable && (!Number.isFinite(numOperatorPrice) || numOperatorPrice <= 0)) {
+      setErrorMsg("Enter a valid positive operator charge when Operator Available is checked.");
+      return;
+    }
     const specs = horsepower ? { horsepower_hp: Number(horsepower) || 45, condition: "Verified" } : {};
 
     // Persist directly to PostgreSQL backend if authenticated as owner/farmer with valid session
@@ -88,6 +98,11 @@ export default function ListMachineryModal({
             `Well-maintained ${type} available for rent near ${selectedHub.name}.`,
           price: numPrice,
           price_unit: priceUnit,
+          operator_available: operatorAvailable,
+          operator_price: operatorAvailable ? numOperatorPrice : null,
+          operator_price_unit: operatorAvailable ? operatorPriceUnit : null,
+          operator_experience: operatorAvailable ? operatorExperience.trim() || null : null,
+          operator_description: operatorAvailable ? operatorDescription.trim() || null : null,
           specifications: specs,
           location: selectedHub.name,
           latitude: selectedHub.lat,
@@ -119,6 +134,10 @@ export default function ListMachineryModal({
           model: "",
           price: numPrice,
           priceUnit,
+          operatorAvailable,
+          operatorPrice: operatorAvailable ? numOperatorPrice : null,
+          operatorPriceUnit: operatorAvailable ? operatorPriceUnit : null,
+          operatorDescription: operatorAvailable ? operatorDescription.trim() || null : null,
           hourlyRate: Math.max(90, Math.round(numPrice / 5)),
           specBadge: type === "Tractor" ? `${horsepower} HP` : type,
           powerLabel: `${type} · Verified Sullia Fleet`,
@@ -163,6 +182,10 @@ export default function ListMachineryModal({
       model: "",
       price: numPrice,
       priceUnit,
+      operatorAvailable,
+      operatorPrice: operatorAvailable ? numOperatorPrice : null,
+      operatorPriceUnit: operatorAvailable ? operatorPriceUnit : null,
+      operatorDescription: operatorAvailable ? operatorDescription.trim() || null : null,
       hourlyRate: Math.max(90, Math.round(numPrice / 5)),
       specBadge: type === "Tractor" ? `${horsepower} HP` : type,
       powerLabel: `${type} · Listed via SmartFarm`,
@@ -191,6 +214,11 @@ export default function ListMachineryModal({
     setName("");
     setDescription("");
     setPhotoPreview("");
+    setOperatorAvailable(false);
+    setOperatorPrice("500");
+    setOperatorPriceUnit("day");
+    setOperatorExperience("");
+    setOperatorDescription("");
     setErrorMsg("");
     onClose();
   };
@@ -360,6 +388,7 @@ export default function ListMachineryModal({
                 >
                   <option value="day">Per Day</option>
                   <option value="hour">Per Hour</option>
+                  <option value="week">Per Week</option>
                 </select>
               </div>
 
@@ -409,6 +438,88 @@ export default function ListMachineryModal({
                   className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-[#F7FAF7] px-3 py-2 text-xs text-[#2B4A39] file:mr-2.5 file:rounded-lg file:border-0 file:bg-[#072617] file:px-3 file:py-1 file:text-xs file:font-bold file:text-[#FACC15]"
                 />
               </div>
+            </div>
+
+            <div className="rounded-2xl border border-emerald-900/15 bg-[#F6F8F5] p-4 space-y-3">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#103D30]">
+                    Operator Service
+                  </h4>
+                  <p className="text-xs text-[#425E4E]">
+                    Optionally offer an operator with this equipment
+                  </p>
+                </div>
+                <label className="inline-flex items-center gap-2 text-xs font-bold text-[#103D30] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={operatorAvailable}
+                    onChange={(e) => setOperatorAvailable(e.target.checked)}
+                    className="h-4 w-4 accent-[#087F5B]"
+                  />
+                  <span>Operator Available</span>
+                </label>
+              </div>
+              {operatorAvailable && (
+                <div className="space-y-3 border-t border-emerald-900/10 pt-3">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                      <label className="block text-xs font-bold text-[#2B4A39] uppercase">
+                        Operator Charge (₹) *
+                      </label>
+                      <input
+                        type="number"
+                        min={1}
+                        step="0.01"
+                        required
+                        value={operatorPrice}
+                        onChange={(e) => setOperatorPrice(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-white px-3 py-2 text-sm font-bold text-[#072617] focus:border-[#087F5B] focus:outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-[#2B4A39] uppercase">
+                        Pricing Type *
+                      </label>
+                      <select
+                        value={operatorPriceUnit}
+                        onChange={(e) => setOperatorPriceUnit(e.target.value)}
+                        className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-white px-3 py-2 text-sm font-medium text-[#072617] focus:border-[#087F5B] focus:outline-none"
+                      >
+                        <option value="hour">Per Hour</option>
+                        <option value="day">Per Day</option>
+                        <option value="week">Per Week</option>
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#2B4A39] uppercase">
+                      Operator Experience (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={200}
+                      value={operatorExperience}
+                      onChange={(e) => setOperatorExperience(e.target.value)}
+                      placeholder="e.g. 6 years tractor & rotavator experience"
+                      className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-white px-3 py-2 text-xs text-[#072617] focus:border-[#087F5B] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-[#2B4A39] uppercase">
+                      Operator Description (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      maxLength={300}
+                      value={operatorDescription}
+                      onChange={(e) => setOperatorDescription(e.target.value)}
+                      placeholder="Experienced local operator included on request"
+                      className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-white px-3 py-2 text-xs text-[#072617] focus:border-[#087F5B] focus:outline-none"
+                    />
+                  </div>
+                </div>
+              )}
             </div>
 
             <div>

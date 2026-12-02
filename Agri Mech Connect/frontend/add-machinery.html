@@ -425,6 +425,97 @@
                         <p id="pricingInsightText">Enter your rental price to see estimated farmer bookings and standard revenue projections.</p>
                     </div>
                 </div>
+
+                <!-- Optional Operator Service Section -->
+                <div class="operator-service-section" id="operatorServiceSection" aria-labelledby="operatorServiceHeading">
+                    <div class="operator-service-header">
+                        <div class="operator-service-title-wrap">
+                            <span class="operator-service-icon" aria-hidden="true">
+                                <svg class="mach-svg-icon" viewBox="0 0 24 24">
+                                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                                    <circle cx="9" cy="7" r="4"></circle>
+                                    <polyline points="16 11 18 13 22 9"></polyline>
+                                </svg>
+                            </span>
+                            <div>
+                                <h3 id="operatorServiceHeading" data-i18n="addMachinery.operatorServiceTitle">Operator Service</h3>
+                                <p>Optionally provide an experienced equipment operator alongside your machinery rental.</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <label class="operator-toggle-card" for="operatorAvailable">
+                        <div class="operator-toggle-copy">
+                            <strong>Operator Available</strong>
+                            <span id="operatorAvailabilityHint">No operator service offered. Farmers will book machinery only.</span>
+                        </div>
+                        <span class="operator-checkbox-control">
+                            <input id="operatorAvailable" type="checkbox">
+                            <span class="operator-checkbox-label">Offer Operator</span>
+                        </span>
+                    </label>
+
+                    <div id="operatorServiceFields" class="operator-service-fields" hidden>
+                        <div class="form-grid-2">
+                            <div class="form-group-custom">
+                                <label for="operatorPrice">
+                                    <span>Operator Charge (₹) <span class="req">*</span></span>
+                                    <span class="field-hint">Separate from machinery rate</span>
+                                </label>
+                                <div class="input-with-icon">
+                                    <span class="field-icon" aria-hidden="true" style="font-weight: 800; color: #087F5B;">₹</span>
+                                    <input id="operatorPrice" class="custom-input" type="number" min="1" step="0.01" placeholder="e.g. 500">
+                                </div>
+                                <span id="operatorPriceError" class="field-error-text">Please enter a valid positive operator charge.</span>
+                            </div>
+
+                            <div class="form-group-custom">
+                                <label for="operatorPriceUnit">
+                                    <span>Pricing Type <span class="req">*</span></span>
+                                    <span class="field-hint">Operator billing unit</span>
+                                </label>
+                                <div class="input-with-icon">
+                                    <span class="field-icon" aria-hidden="true">
+                                        <svg class="mach-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
+                                    </span>
+                                    <select id="operatorPriceUnit" class="custom-select">
+                                        <option value="hour">Per Hour</option>
+                                        <option value="day" selected>Per Day</option>
+                                        <option value="week">Per Week</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group-custom" style="margin-top: 16px;">
+                            <label for="operatorExperience">
+                                <span>Operator Experience (optional)</span>
+                                <span class="field-hint">Years of field work or certifications</span>
+                            </label>
+                            <input id="operatorExperience" class="custom-input" type="text" maxlength="200" placeholder="e.g. 6+ years tractor &amp; rotavator experience">
+                        </div>
+
+                        <div class="form-group-custom" style="margin-top: 16px;">
+                            <label for="operatorDescription">
+                                <span>Operator Description</span>
+                                <span class="field-hint">Optional experience or shift notes</span>
+                            </label>
+                            <textarea id="operatorDescription" class="custom-textarea" maxlength="1000" rows="3" placeholder="e.g. Trained operator with 5+ years of paddy and arecanut field experience (daytime shifts)."></textarea>
+                        </div>
+
+                        <div class="operator-calendar-block" style="margin-top: 18px;">
+                            <div class="operator-calendar-head">
+                                <strong>Operator Availability Calendar &amp; Working Schedule</strong>
+                                <span class="field-hint">Select working days, shift hours, breaks, and blocked dates within machinery availability</span>
+                            </div>
+                            <div id="operatorScheduleCalendarHost"></div>
+                        </div>
+
+                        <div id="operatorPricingInsight" class="operator-pricing-insight">
+                            Operator charges apply only when the farmer selects With Operator. Weekly operator pricing uses a 7-day period.
+                        </div>
+                    </div>
+                </div>
             </section>
 
             <!-- STEP 5: Pickup Location & Interactive Map -->
@@ -660,6 +751,10 @@
                             Field-ready tractor with rotavator attachment. Available for local paddy and areca farming.
                         </p>
 
+                        <div id="previewCardOperatorRow" class="preview-operator-row" style="margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: #F6F8F5; border: 1px solid #d1fae5; font-size: 0.84rem; color: #103D30; font-weight: 600;">
+                            Operator Service: <span id="previewCardOperatorInfo">Operator Not Available</span>
+                        </div>
+
                         <div id="previewCardFeatures" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;"></div>
 
                         <div style="background: #ecfdf5; border: 1px dashed #34d399; border-radius: 8px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between;">
@@ -736,6 +831,7 @@
     <script src="i18n.js"></script>
     <script src="network-ui.js"></script>
     <script src="api.js"></script>
+    <script src="operator-schedule-ui.js"></script>
     <script src="owner.js"></script>
     <script src="add-machinery.js"></script>
 

@@ -13,6 +13,7 @@ import {
   X,
 } from "lucide-react";
 import {
+  checkOperatorAvailability,
   createBookingRequest,
   fetchAuthorizedOwnerContact,
   fetchFarmerBookings,
@@ -39,6 +40,9 @@ export default function MachineryDetailModal({
   const [endDate, setEndDate] = useState(today);
   const [startTime, setStartTime] = useState("08:00");
   const [endTime, setEndTime] = useState("17:00");
+  const [operatorSelected, setOperatorSelected] = useState(false);
+  const [operatorSlotAvailable, setOperatorSlotAvailable] = useState(true);
+  const [operatorUnavailReason, setOperatorUnavailReason] = useState("");
   const [policyAccepted, setPolicyAccepted] = useState(false);
 
   const [submitting, setSubmitting] = useState(false);
@@ -49,6 +53,7 @@ export default function MachineryDetailModal({
   useEffect(() => {
     setStartDate(today);
     setEndDate(today);
+    setOperatorSelected(false);
     setPolicyAccepted(false);
     setErrorMsg("");
     setBookingConfirmed(null);
@@ -95,16 +100,71 @@ export default function MachineryDetailModal({
     return Math.max(1, diff);
   }, [startDate, endDate]);
 
-  const estimateTotal = useMemo(() => {
-    if (!machine) return 0;
-    if (machine.priceUnit === "hour") {
-      const [sh, sm] = startTime.split(":").map(Number);
-      const [eh, em] = endTime.split(":").map(Number);
-      const hrs = Math.max(1, (eh * 60 + em - (sh * 60 + sm)) / 60);
-      return Math.round(machine.price * hrs * daysCount);
+  const operatorAvailable = Boolean(machine?.operatorAvailable && Number(machine?.operatorPrice) > 0);
+  const operatorUnit = machine?.operatorPriceUnit || "day";
+
+  useEffect(() => {
+    if (!machine) return undefined;
+    if (!operatorAvailable) {
+      setOperatorSlotAvailable(false);
+      setOperatorSelected(false);
+      setOperatorUnavailReason("Operator Not Available — book machinery without an operator.");
+      return undefined;
     }
-    return Math.round(machine.price * daysCount);
-  }, [machine, daysCount, startTime, endTime]);
+    if (!machine.dbId || !startDate || !endDate || endTime <= startTime) {
+      setOperatorSlotAvailable(true);
+      setOperatorSelected(true);
+      setOperatorUnavailReason("");
+      return undefined;
+    }
+    let cancelled = false;
+    checkOperatorAvailability(machine.dbId, {
+      booking_date: startDate,
+      booking_end_date: endDate,
+      start_time: startTime,
+      end_time: endTime,
+    })
+      .then((res) => {
+        if (cancelled) return;
+        const avail = res?.available !== false;
+        setOperatorSlotAvailable(avail);
+        setOperatorSelected(avail);
+        setOperatorUnavailReason(avail ? "" : (res?.reason || "Operator unavailable on your selected dates/times."));
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setOperatorSlotAvailable(true);
+        setOperatorSelected(true);
+        setOperatorUnavailReason("");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [machine, operatorAvailable, startDate, endDate, startTime, endTime]);
+
+  const pricingBreakdown = useMemo(() => {
+    if (!machine) return { machineryAmount: 0, operatorAmount: 0, totalAmount: 0 };
+    const [sh, sm] = startTime.split(":").map(Number);
+    const [eh, em] = endTime.split(":").map(Number);
+    const hrsPerDay = Math.max(0, (eh * 60 + em - (sh * 60 + sm)) / 60);
+    const totalHours = hrsPerDay * daysCount;
+    const calcUnit = (rate, unit) => {
+      const r = Number(rate) || 0;
+      if (unit === "hour") return Math.round(r * totalHours * 100) / 100;
+      if (unit === "week") return Math.round(r * (daysCount / 7) * 100) / 100;
+      return Math.round(r * daysCount * 100) / 100;
+    };
+    const machineryAmount = calcUnit(machine.price, machine.priceUnit || "day");
+    const useOp = operatorAvailable && operatorSlotAvailable && operatorSelected;
+    const operatorAmount = useOp ? calcUnit(machine.operatorPrice, operatorUnit) : 0;
+    return {
+      machineryAmount,
+      operatorAmount,
+      totalAmount: Math.round((machineryAmount + operatorAmount) * 100) / 100,
+    };
+  }, [machine, daysCount, startTime, endTime, operatorAvailable, operatorSelected, operatorUnit]);
+
+  const estimateTotal = pricingBreakdown.totalAmount;
 
   if (!machine) return null;
 
@@ -142,11 +202,12 @@ export default function MachineryDetailModal({
           booking_end_date: endDate >= startDate ? endDate : startDate,
           start_time: startTime,
           end_time: endTime,
+          operator_selected: operatorAvailable && operatorSelected,
         });
         setBookingConfirmed({
           id: res?.booking?.id || `BK-${Date.now().toString().slice(-4)}`,
           daysCount,
-          estimateTotal,
+          estimateTotal: Number(res?.booking?.total_amount ?? res?.booking?.estimated_total ?? estimateTotal),
           status: res?.booking?.status || "pending",
         });
       } catch (err) {
@@ -364,16 +425,92 @@ export default function MachineryDetailModal({
                   </div>
                 </div>
 
-                {/* Live Cost Summary */}
-                <div className="rounded-2xl border border-emerald-900/10 bg-[#F4F8F4] p-4">
-                  <div className="flex items-center justify-between text-xs font-semibold text-[#355242]">
-                    <span>
-                      Duration: {daysCount} {daysCount === 1 ? "day" : "days"} · Fee ₹0
+                {/* Operator Service Selection */}
+                <div className="rounded-2xl border border-emerald-900/15 bg-[#F6F8F5] p-3.5 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#103D30]">
+                      Operator Service
                     </span>
-                    <span className="font-bold text-[#16A34A]">Pay on pickup</span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
+                        operatorAvailable
+                          ? "bg-[#E8F5EE] text-[#103D30] border border-[#087F5B]/30"
+                          : "bg-slate-200 text-slate-600"
+                      }`}
+                    >
+                      {operatorAvailable
+                        ? `Operator Available · ₹${Number(machine.operatorPrice).toLocaleString("en-IN")}/${operatorUnit}`
+                        : "Operator Not Available"}
+                    </span>
                   </div>
-                  <div className="mt-1.5 flex items-baseline justify-between">
-                    <span className="text-sm font-bold text-[#072617]">Estimated Rental Total</span>
+                  {operatorAvailable ? (
+                    <>
+                      {machine.operatorExperience && (
+                        <p className="text-xs font-semibold text-[#103D30]">
+                          Experience: {machine.operatorExperience}
+                        </p>
+                      )}
+                      {machine.operatorDescription && (
+                        <p className="text-xs text-[#355242]">{machine.operatorDescription}</p>
+                      )}
+                      <div className="grid grid-cols-2 gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => setOperatorSelected(false)}
+                          className={`rounded-xl border px-3 py-2 text-left text-xs font-bold cursor-pointer ${
+                            !operatorSelected
+                              ? "border-[#087F5B] bg-[#E8F5EE] text-[#103D30]"
+                              : "border-emerald-900/15 bg-white text-[#355242]"
+                          }`}
+                        >
+                          <span className="block">Without Operator</span>
+                          <span className="font-semibold text-[#087F5B]">₹0</span>
+                        </button>
+                        <button
+                          type="button"
+                          disabled={!operatorSlotAvailable}
+                          onClick={() => { if (operatorSlotAvailable) setOperatorSelected(true); }}
+                          className={`rounded-xl border px-3 py-2 text-left text-xs font-bold ${
+                            !operatorSlotAvailable
+                              ? "border-slate-200 bg-slate-100 text-slate-400 cursor-not-allowed opacity-70"
+                              : operatorSelected
+                                ? "border-[#087F5B] bg-[#E8F5EE] text-[#103D30] cursor-pointer"
+                                : "border-emerald-900/15 bg-white text-[#355242] cursor-pointer"
+                          }`}
+                        >
+                          <span className="block">With Operator</span>
+                          <span className="font-semibold text-[#087F5B]">
+                            {operatorSlotAvailable
+                              ? `₹${Number(machine.operatorPrice).toLocaleString("en-IN")}/${operatorUnit}`
+                              : "Unavailable"}
+                          </span>
+                        </button>
+                      </div>
+                      {!operatorSlotAvailable && operatorUnavailReason && (
+                        <p className="text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-2.5 py-1.5">
+                          {operatorUnavailReason}
+                        </p>
+                      )}
+                    </>
+                  ) : (
+                    <p className="text-xs text-[#4A6857]">
+                      Operator Not Available — book machinery without an operator.
+                    </p>
+                  )}
+                </div>
+
+                {/* Live Cost Summary */}
+                <div className="rounded-2xl border border-emerald-900/10 bg-[#F4F8F4] p-4 space-y-1.5">
+                  <div className="flex items-center justify-between text-xs font-semibold text-[#355242]">
+                    <span>Machinery ({daysCount} {daysCount === 1 ? "day" : "days"}):</span>
+                    <span>₹{pricingBreakdown.machineryAmount.toLocaleString("en-IN")}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-xs font-semibold text-[#355242]">
+                    <span>Operator Charge:</span>
+                    <span>₹{pricingBreakdown.operatorAmount.toLocaleString("en-IN")}</span>
+                  </div>
+                  <div className="pt-1.5 border-t border-emerald-900/10 flex items-baseline justify-between">
+                    <span className="text-sm font-bold text-[#072617]">Final Total Amount</span>
                     <span className="font-display text-2xl font-extrabold text-[#15803D]">
                       ₹{estimateTotal.toLocaleString("en-IN")}
                     </span>

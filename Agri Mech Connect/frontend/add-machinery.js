@@ -127,11 +127,11 @@
 
             if (unit === "hour") {
                 const dayEstimate = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(price * 8);
-                const weekEstimate = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(price * 40);
-                insightText.textContent = `At ${formatted}/hour, a full 8-hour farm shift yields approx. ${dayEstimate}, and an average 5-day week yields approx. ${weekEstimate}.`;
+                const weekEstimate = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(price * 56);
+                insightText.textContent = `At ${formatted}/hour, an 8-hour day shift yields ${dayEstimate}, and a 7-day week at 8 hrs/day yields ${weekEstimate}.`;
             } else if (unit === "week") {
                 const dayEquiv = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(Math.round(price / 7));
-                insightText.textContent = `At ${formatted}/week, farmers pay approx. ${dayEquiv}/day. Weekly rentals provide guaranteed long-duration equipment deployment.`;
+                insightText.textContent = `At ${formatted}/week (7-day period), farmers pay approx. ${dayEquiv}/day. Weekly rentals use a strict 7-day billing period.`;
             } else {
                 // Day (default)
                 const threeDay = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(price * 3);
@@ -773,6 +773,12 @@
                 supportedFeatures: document.getElementById("supportedFeatures")?.value || "",
                 price: document.getElementById("price")?.value || "",
                 priceUnit: document.getElementById("priceUnit")?.value || "day",
+                operatorAvailable: document.getElementById("operatorAvailable")?.checked === true,
+                operatorPrice: document.getElementById("operatorPrice")?.value || "",
+                operatorPriceUnit: document.getElementById("operatorPriceUnit")?.value || "day",
+                operatorExperience: document.getElementById("operatorExperience")?.value || "",
+                operatorDescription: document.getElementById("operatorDescription")?.value || "",
+                operatorSchedules: typeof window.getOperatorSchedulesPayload === "function" ? window.getOperatorSchedulesPayload() : [],
                 location: document.getElementById("location")?.value || "",
                 latitude: document.getElementById("latitude")?.value || "",
                 longitude: document.getElementById("longitude")?.value || "",
@@ -813,6 +819,10 @@
                     supportedFeatures: draft.supportedFeatures,
                     price: draft.price,
                     priceUnit: draft.priceUnit,
+                    operatorPrice: draft.operatorPrice,
+                    operatorPriceUnit: draft.operatorPriceUnit || "day",
+                    operatorExperience: draft.operatorExperience || "",
+                    operatorDescription: draft.operatorDescription || "",
                     location: draft.location,
                     latitude: draft.latitude,
                     longitude: draft.longitude,
@@ -830,6 +840,18 @@
                 const availCheckbox = document.getElementById("availability");
                 if (availCheckbox && typeof draft.availability === "boolean") {
                     availCheckbox.checked = draft.availability;
+                }
+                const opCheckbox = document.getElementById("operatorAvailable");
+                if (opCheckbox && typeof draft.operatorAvailable === "boolean") {
+                    opCheckbox.checked = draft.operatorAvailable;
+                    opCheckbox.dispatchEvent(new Event("change"));
+                }
+                if (Array.isArray(draft.operatorSchedules) && typeof window.setOperatorSchedulesState === "function") {
+                    window.setOperatorSchedulesState(draft.operatorSchedules, [], {
+                        hasExplicitDates: Boolean(draft.availabilityStartDate && draft.availabilityEndDate),
+                        startDate: draft.availabilityStartDate || undefined,
+                        endDate: draft.availabilityEndDate || undefined
+                    });
                 }
 
                 const catInput = document.getElementById("type");
@@ -915,6 +937,20 @@
             document.getElementById("previewCardPriceUnit").textContent = `/${unit}`;
             document.getElementById("previewCardDesc").textContent = desc;
 
+            const previewOpEl = document.getElementById("previewCardOperatorInfo");
+            if (previewOpEl) {
+                const opAvail = document.getElementById("operatorAvailable")?.checked === true;
+                const opPrice = document.getElementById("operatorPrice")?.value;
+                const opUnit = document.getElementById("operatorPriceUnit")?.value || "day";
+                if (opAvail && Number(opPrice) > 0) {
+                    previewOpEl.textContent = `Operator Available (+₹${Number(opPrice).toLocaleString("en-IN")}/${opUnit})`;
+                } else if (opAvail) {
+                    previewOpEl.textContent = "Operator Available";
+                } else {
+                    previewOpEl.textContent = "Operator Not Available";
+                }
+            }
+
             const featWrap = document.getElementById("previewCardFeatures");
             if (featWrap) {
                 featWrap.replaceChildren();
@@ -984,6 +1020,8 @@
         const typeSelect = document.getElementById("type");
         const priceInput = document.getElementById("price");
         const locInput = document.getElementById("location");
+        const opAvailableInput = document.getElementById("operatorAvailable");
+        const opPriceInput = document.getElementById("operatorPrice");
 
         nameInput?.addEventListener("input", () => {
             document.getElementById("nameError")?.classList.remove("is-visible");
@@ -993,6 +1031,14 @@
         });
         priceInput?.addEventListener("input", () => {
             document.getElementById("priceError")?.classList.remove("is-visible");
+        });
+        opPriceInput?.addEventListener("input", () => {
+            document.getElementById("operatorPriceError")?.classList.remove("is-visible");
+        });
+        opAvailableInput?.addEventListener("change", () => {
+            if (!opAvailableInput.checked) {
+                document.getElementById("operatorPriceError")?.classList.remove("is-visible");
+            }
         });
         locInput?.addEventListener("input", () => {
             document.getElementById("locationError")?.classList.remove("is-visible");
@@ -1014,6 +1060,11 @@
             if (!priceInput?.value || parseFloat(priceInput.value) <= 0) {
                 document.getElementById("priceError")?.classList.add("is-visible");
                 if (!hasError) priceInput?.focus();
+                hasError = true;
+            }
+            if (opAvailableInput?.checked && (!opPriceInput?.value || parseFloat(opPriceInput.value) <= 0)) {
+                document.getElementById("operatorPriceError")?.classList.add("is-visible");
+                if (!hasError) opPriceInput?.focus();
                 hasError = true;
             }
             if (!locInput?.value.trim()) {
