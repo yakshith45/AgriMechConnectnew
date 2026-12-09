@@ -2,9 +2,177 @@
 
 const { addDays, daysBetweenInclusive } = require("./dateAvailability");
 
-const DEFAULT_OPERATOR_START_TIME = "08:00";
-const DEFAULT_OPERATOR_END_TIME = "18:00";
+const DEFAULT_OPERATOR_START_TIME = "00:00";
+const DEFAULT_OPERATOR_END_TIME = "23:59";
 const MAX_SCHEDULE_SPAN_DAYS = 366;
+const WEEKDAY_KEYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const ORDERED_WEEKDAY_KEYS = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const WEEKDAY_LABELS = {
+    monday: "Mon",
+    tuesday: "Tue",
+    wednesday: "Wed",
+    thursday: "Thu",
+    friday: "Fri",
+    saturday: "Sat",
+    sunday: "Sun"
+};
+const EXCEPTION_TYPES = ["available", "blocked", "holiday", "personal_work"];
+
+function getWeekdayKey(dateStr) {
+    const norm = normalizeDateString(dateStr);
+    if (!norm) return null;
+    const [y, m, d] = norm.split("-").map(Number);
+    const dt = new Date(Date.UTC(y, m - 1, d));
+    return WEEKDAY_KEYS[dt.getUTCDay()];
+}
+
+function parseWeeklyScheduleObject(rawWeekly) {
+    if (!rawWeekly) return null;
+    let obj = rawWeekly;
+    if (typeof rawWeekly === "string") {
+        try {
+            obj = JSON.parse(rawWeekly);
+        } catch {
+            return null;
+        }
+    }
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
+    const normalized = {};
+    let hasAnyDay = false;
+    for (const dayKey of ORDERED_WEEKDAY_KEYS) {
+        const shortKey = dayKey.slice(0, 3);
+        const rawDay = obj[dayKey] ?? obj[shortKey] ?? obj[dayKey.toUpperCase()];
+        if (!rawDay || typeof rawDay !== "object") continue;
+        hasAnyDay = true;
+        const enabled = rawDay.enabled !== false && rawDay.available !== false && rawDay.is_blocked !== true;
+        const startTime = normalizeTimeHHMM(rawDay.start_time || rawDay.startTime, "09:00");
+        const endTime = normalizeTimeHHMM(rawDay.end_time || rawDay.endTime, "17:00");
+        const breakStart = normalizeTimeHHMM(rawDay.break_start || rawDay.breakStart || rawDay.break_start_time, null);
+        const breakEnd = normalizeTimeHHMM(rawDay.break_end || rawDay.breakEnd || rawDay.break_end_time, null);
+        normalized[dayKey] = {
+            enabled,
+            start_time: startTime,
+            end_time: endTime,
+            break_start: breakStart && breakEnd && breakEnd > breakStart ? breakStart : null,
+            break_end: breakStart && breakEnd && breakEnd > breakStart ? breakEnd : null
+        };
+    }
+    return hasAnyDay ? normalized : null;
+}
+
+function validateAndNormalizeWeeklySchedule(rawWeekly) {
+    if (rawWeekly === undefined) {
+        return { weeklySchedule: undefined };
+    }
+    if (rawWeekly === null || rawWeekly === "") {
+        return { weeklySchedule: null };
+    }
+    let obj = rawWeekly;
+    if (typeof rawWeekly === "string") {
+        try {
+            obj = JSON.parse(rawWeekly);
+        } catch {
+            return { error: "Operator weekly schedule must be valid JSON.", statusCode: 400 };
+        }
+    }
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) {
+        return { error: "Operator weekly schedule must be an object keyed by day of week.", statusCode: 400 };
+    }
+    const keys = Object.keys(obj);
+    if (!keys.length) {
+        return { weeklySchedule: null };
+    }
+
+    const normalized = {};
+    let anyProvided = false;
+    for (const dayKey of ORDERED_WEEKDAY_KEYS) {
+        const shortKey = dayKey.slice(0, 3);
+        const rawDay = obj[dayKey] ?? obj[shortKey] ?? null;
+        if (!rawDay) {
+            normalized[dayKey] = {
+                enabled: false,
+                start_time: "09:00",
+                end_time: "17:00",
+                break_start: null,
+                break_end: null
+            };
+            continue;
+        }
+        if (typeof rawDay !== "object" || Array.isArray(rawDay)) {
+            return { error: `Weekly schedule for ${dayKey} must be an object.`, statusCode: 400 };
+        }
+        anyProvided = true;
+        const enabled = rawDay.enabled !== false && rawDay.available !== false && rawDay.is_blocked !== true;
+        const startTime = normalizeTimeHHMM(rawDay.start_time || rawDay.startTime, "09:00");
+        const endTime = normalizeTimeHHMM(rawDay.end_time || rawDay.endTime, "17:00");
+        const startMin = parseTimeToMinutes(startTime);
+        const endMin = parseTimeToMinutes(endTime);
+        if (enabled && (startMin === null || endMin === null || endMin <= startMin)) {
+            return {
+                error: `Weekly working hours for ${dayKey} must have an end time later than start time.`,
+                statusCode: 400
+            };
+        }
+
+        const rawBreakStart = rawDay.break_start ?? rawDay.breakStart ?? rawDay.break_start_time ?? null;
+        const rawBreakEnd = rawDay.break_end ?? rawDay.breakEnd ?? rawDay.break_end_time ?? null;
+        const hasBreakStart = rawBreakStart !== null && rawBreakStart !== undefined && String(rawBreakStart).trim() !== "";
+        const hasBreakEnd = rawBreakEnd !== null && rawBreakEnd !== undefined && String(rawBreakEnd).trim() !== "";
+        if (hasBreakStart !== hasBreakEnd) {
+            return {
+                error: `Both break start and break end times must be provided for ${dayKey}.`,
+                statusCode: 400
+            };
+        }
+
+        let breakStart = null;
+        let breakEnd = null;
+        if (enabled && hasBreakStart && hasBreakEnd) {
+            breakStart = normalizeTimeHHMM(rawBreakStart, null);
+            breakEnd = normalizeTimeHHMM(rawBreakEnd, null);
+            const bStartMin = parseTimeToMinutes(breakStart);
+            const bEndMin = parseTimeToMinutes(breakEnd);
+            if (bStartMin === null || bEndMin === null || bEndMin <= bStartMin) {
+                return {
+                    error: `Break end time must be later than break start time on ${dayKey}.`,
+                    statusCode: 400
+                };
+            }
+            if (bStartMin < startMin || bEndMin > endMin) {
+                return {
+                    error: `Break hours on ${dayKey} (${breakStart}–${breakEnd}) must stay within working hours (${startTime}–${endTime}).`,
+                    statusCode: 400
+                };
+            }
+        }
+
+        normalized[dayKey] = {
+            enabled,
+            start_time: startTime || "09:00",
+            end_time: endTime || "17:00",
+            break_start: breakStart,
+            break_end: breakEnd
+        };
+    }
+
+    return { weeklySchedule: anyProvided ? normalized : null };
+}
+
+function summarizeWeeklySchedule(rawWeekly) {
+    const parsed = parseWeeklyScheduleObject(rawWeekly);
+    if (!parsed) return null;
+    const enabledParts = [];
+    for (const dayKey of ORDERED_WEEKDAY_KEYS) {
+        const d = parsed[dayKey];
+        if (d?.enabled) {
+            const brk = d.break_start && d.break_end
+                ? ` (Break ${formatTime12h(d.break_start)}–${formatTime12h(d.break_end)})`
+                : "";
+            enabledParts.push(`${WEEKDAY_LABELS[dayKey]} ${formatTime12h(d.start_time)}–${formatTime12h(d.end_time)}${brk}`);
+        }
+    }
+    return enabledParts.length ? enabledParts.join(" · ") : "No working days enabled in weekly schedule";
+}
 
 function normalizeDateString(value) {
     if (!value) return null;
@@ -161,8 +329,9 @@ function validateAndNormalizeOperatorSchedules(rawSchedules, { listingStartDate,
         }
 
         const isBlocked = rawEntry.is_blocked === true || rawEntry.isBlocked === true || rawEntry.available === false;
-        const startTime = normalizeTimeHHMM(rawEntry.start_time || rawEntry.startTime, DEFAULT_OPERATOR_START_TIME);
-        const endTime = normalizeTimeHHMM(rawEntry.end_time || rawEntry.endTime, DEFAULT_OPERATOR_END_TIME);
+        const rawHasTimes = Boolean(rawEntry.start_time || rawEntry.startTime || rawEntry.end_time || rawEntry.endTime);
+        const startTime = normalizeTimeHHMM(rawEntry.start_time || rawEntry.startTime, rawHasTimes ? "08:00" : DEFAULT_OPERATOR_START_TIME);
+        const endTime = normalizeTimeHHMM(rawEntry.end_time || rawEntry.endTime, rawHasTimes ? "18:00" : DEFAULT_OPERATOR_END_TIME);
         const startMin = parseTimeToMinutes(startTime);
         const endMin = parseTimeToMinutes(endTime);
 
@@ -200,6 +369,10 @@ function validateAndNormalizeOperatorSchedules(rawSchedules, { listingStartDate,
         const blockReason = rawEntry.block_reason !== undefined
             ? (String(rawEntry.block_reason || "").trim().slice(0, 250) || null)
             : (String(rawEntry.blockReason || "").trim().slice(0, 250) || null);
+        const rawExceptionType = String(rawEntry.exception_type || rawEntry.exceptionType || "").trim().toLowerCase();
+        const exceptionType = EXCEPTION_TYPES.includes(rawExceptionType)
+            ? rawExceptionType
+            : (isBlocked ? "blocked" : "available");
 
         normalized.push({
             available_date: availableDate,
@@ -208,7 +381,8 @@ function validateAndNormalizeOperatorSchedules(rawSchedules, { listingStartDate,
             breaks: breakResult.windows,
             blocked_slots: blockedSlotResult.windows,
             is_blocked: isBlocked,
-            block_reason: isBlocked ? blockReason : null
+            block_reason: isBlocked ? blockReason : null,
+            exception_type: exceptionType
         });
     }
 
@@ -216,8 +390,75 @@ function validateAndNormalizeOperatorSchedules(rawSchedules, { listingStartDate,
     return { schedules: normalized };
 }
 
+/**
+ * Converts a simple list of selected YYYY-MM-DD operator-available dates into
+ * normalized full-day schedule entries bounded by the listing availability window.
+ */
+function buildSchedulesFromAvailableDates(availableDates, { listingStartDate = null, listingEndDate = null } = {}) {
+    if (availableDates === undefined) {
+        return { schedules: undefined };
+    }
+    if (!Array.isArray(availableDates)) {
+        return { error: "Selected operator dates must be an array of YYYY-MM-DD dates.", statusCode: 400 };
+    }
+
+    const boundStart = normalizeDateString(listingStartDate);
+    const boundEnd = normalizeDateString(listingEndDate);
+    const selectedSet = new Set();
+
+    for (const rawDate of availableDates) {
+        const d = normalizeDateString(rawDate);
+        if (!d) {
+            return { error: "Each selected operator date must be a valid YYYY-MM-DD date.", statusCode: 400 };
+        }
+        if ((boundStart && d < boundStart) || (boundEnd && d > boundEnd)) {
+            return {
+                error: `Selected operator date ${d} must be within the machinery listing dates (${boundStart || "..."} to ${boundEnd || "..."}).`,
+                statusCode: 400
+            };
+        }
+        selectedSet.add(d);
+    }
+
+    if (boundStart && boundEnd && boundEnd >= boundStart) {
+        const allDates = enumerateDatesInclusive(boundStart, boundEnd);
+        return {
+            schedules: allDates.map(d => {
+                const isAvail = selectedSet.has(d);
+                return {
+                    available_date: d,
+                    start_time: DEFAULT_OPERATOR_START_TIME,
+                    end_time: DEFAULT_OPERATOR_END_TIME,
+                    breaks: [],
+                    blocked_slots: [],
+                    is_blocked: !isAvail,
+                    block_reason: isAvail ? null : "Operator unavailable on this date",
+                    exception_type: isAvail ? "available" : "blocked"
+                };
+            })
+        };
+    }
+
+    return {
+        schedules: Array.from(selectedSet)
+            .sort()
+            .map(d => ({
+                available_date: d,
+                start_time: DEFAULT_OPERATOR_START_TIME,
+                end_time: DEFAULT_OPERATOR_END_TIME,
+                breaks: [],
+                blocked_slots: [],
+                is_blocked: false,
+                block_reason: null,
+                exception_type: "available"
+            }))
+    };
+}
+
 function serializeScheduleRow(row) {
     if (!row) return null;
+    const isBlocked = Boolean(row.is_blocked);
+    const rawExType = String(row.exception_type || "").trim().toLowerCase();
     return {
         id: row.id !== undefined ? Number(row.id) : undefined,
         machinery_id: row.machinery_id !== undefined ? Number(row.machinery_id) : undefined,
@@ -235,8 +476,9 @@ function serializeScheduleRow(row) {
             end_time: normalizeTimeHHMM(s.end_time || s.endTime),
             reason: String(s.reason || s.label || "Blocked by owner").trim()
         })).filter(s => s.start_time && s.end_time),
-        is_blocked: Boolean(row.is_blocked),
-        block_reason: row.block_reason || null
+        is_blocked: isBlocked,
+        block_reason: row.block_reason || null,
+        exception_type: EXCEPTION_TYPES.includes(rawExType) ? rawExType : (isBlocked ? "blocked" : "available")
     };
 }
 
@@ -342,6 +584,8 @@ function evaluateOperatorAvailability({
         .filter(Boolean);
     const scheduleByDate = new Map(normalizedSchedules.map(s => [s.available_date, s]));
     const hasCustomSchedule = normalizedSchedules.length > 0;
+    const weeklySchedule = parseWeeklyScheduleObject(listing?.operator_weekly_schedule);
+    const hasWeeklySchedule = Boolean(weeklySchedule);
 
     const boundStart = normalizeDateString(listing.availability_start_date);
     const boundEnd = normalizeDateString(listing.availability_end_date);
@@ -367,29 +611,41 @@ function evaluateOperatorAvailability({
 
     const reasons = [];
     const dailyBreakdown = [];
+    const availableDates = [];
+    const unavailableDates = [];
 
     for (const dateStr of dates) {
         const dayIssues = [];
         const sched = scheduleByDate.get(dateStr) || null;
+        const dayKey = getWeekdayKey(dateStr);
+        const weeklyDay = hasWeeklySchedule && dayKey ? (weeklySchedule[dayKey] || null) : null;
+        let effectiveWorkingHours = { start_time: DEFAULT_OPERATOR_START_TIME, end_time: DEFAULT_OPERATOR_END_TIME };
+        let effectiveBreaks = [];
 
         if ((boundStart && dateStr < boundStart) || (boundEnd && dateStr > boundEnd)) {
             dayIssues.push(`Operator unavailable on ${dateStr} (outside machinery listing dates ${boundStart || "..."} to ${boundEnd || "..."}).`);
-        } else if (hasCustomSchedule) {
-            if (!sched) {
-                dayIssues.push(`Operator unavailable on ${dateStr} (not marked as a working date).`);
-            } else if (sched.is_blocked) {
-                dayIssues.push(
-                    `Operator unavailable on ${dateStr}${sched.block_reason ? ` (${sched.block_reason})` : " (blocked by owner)"}.`
-                );
+        } else if (sched) {
+            if (sched.is_blocked) {
+                const typeTag = sched.exception_type === "holiday"
+                    ? "Holiday"
+                    : (sched.exception_type === "personal_work" ? "Personal work" : "not selected by owner");
+                const customReason = sched.block_reason && sched.block_reason !== "Operator unavailable on this date"
+                    ? sched.block_reason
+                    : typeTag;
+                dayIssues.push(`Operator unavailable on ${dateStr} (${customReason}).`);
+                effectiveWorkingHours = null;
             } else {
+                const isFullDaySimple = sched.start_time === "00:00" && sched.end_time === "23:59";
+                effectiveWorkingHours = { start_time: sched.start_time, end_time: sched.end_time };
+                effectiveBreaks = sched.breaks || [];
                 const schedStartMin = parseTimeToMinutes(sched.start_time);
                 const schedEndMin = parseTimeToMinutes(sched.end_time);
-                if (reqStartMin < schedStartMin || reqEndMin > schedEndMin) {
+                if (!isFullDaySimple && (reqStartMin < schedStartMin || reqEndMin > schedEndMin)) {
                     dayIssues.push(
                         `Operator works ${formatTime12h(sched.start_time)} – ${formatTime12h(sched.end_time)} on ${dateStr}; requested ${formatTime12h(reqStartMin)} – ${formatTime12h(reqEndMin)} is outside working hours.`
                     );
                 }
-                for (const brk of sched.breaks) {
+                for (const brk of effectiveBreaks) {
                     const bStart = parseTimeToMinutes(brk.start_time);
                     const bEnd = parseTimeToMinutes(brk.end_time);
                     if (timesOverlap(reqStartMin, reqEndMin, bStart, bEnd)) {
@@ -408,6 +664,38 @@ function evaluateOperatorAvailability({
                     }
                 }
             }
+        } else if (hasWeeklySchedule) {
+            if (!weeklyDay || !weeklyDay.enabled) {
+                const capDay = dayKey ? dayKey.charAt(0).toUpperCase() + dayKey.slice(1) : dateStr;
+                dayIssues.push(`Operator is unavailable on ${capDay}s (${dateStr}) per weekly schedule.`);
+                effectiveWorkingHours = null;
+            } else {
+                effectiveWorkingHours = { start_time: weeklyDay.start_time, end_time: weeklyDay.end_time };
+                const wStartMin = parseTimeToMinutes(weeklyDay.start_time);
+                const wEndMin = parseTimeToMinutes(weeklyDay.end_time);
+                if (reqStartMin < wStartMin || reqEndMin > wEndMin) {
+                    dayIssues.push(
+                        `Operator works ${formatTime12h(weeklyDay.start_time)} – ${formatTime12h(weeklyDay.end_time)} on ${dateStr}; requested ${formatTime12h(reqStartMin)} – ${formatTime12h(reqEndMin)} is outside working hours.`
+                    );
+                }
+                if (weeklyDay.break_start && weeklyDay.break_end) {
+                    effectiveBreaks = [{
+                        start_time: weeklyDay.break_start,
+                        end_time: weeklyDay.break_end,
+                        label: "Scheduled Break"
+                    }];
+                    const bStart = parseTimeToMinutes(weeklyDay.break_start);
+                    const bEnd = parseTimeToMinutes(weeklyDay.break_end);
+                    if (timesOverlap(reqStartMin, reqEndMin, bStart, bEnd)) {
+                        dayIssues.push(
+                            `Operator is on scheduled break (${formatTime12h(weeklyDay.break_start)} – ${formatTime12h(weeklyDay.break_end)}) on ${dateStr}.`
+                        );
+                    }
+                }
+            }
+        } else if (hasCustomSchedule) {
+            effectiveWorkingHours = null;
+            dayIssues.push(`Operator unavailable on ${dateStr} (not selected as an available operator date).`);
         }
 
         const conflicts = parsedBookings.filter(b =>
@@ -424,20 +712,23 @@ function evaluateOperatorAvailability({
         dayIssues.forEach(msg => {
             if (!reasons.includes(msg)) reasons.push(msg);
         });
+        if (dayIssues.length === 0) {
+            availableDates.push(dateStr);
+        } else {
+            unavailableDates.push(dateStr);
+        }
 
         dailyBreakdown.push({
             date: dateStr,
+            weekday: dayKey,
             available: dayIssues.length === 0,
             reason: dayIssues[0] || "Operator available",
-            working_hours: sched && !sched.is_blocked
-                ? { start_time: sched.start_time, end_time: sched.end_time }
-                : hasCustomSchedule
-                    ? null
-                    : { start_time: DEFAULT_OPERATOR_START_TIME, end_time: DEFAULT_OPERATOR_END_TIME },
-            breaks: sched ? sched.breaks : [],
+            working_hours: effectiveWorkingHours,
+            breaks: effectiveBreaks,
             blocked_slots: sched ? sched.blocked_slots : [],
-            is_blocked: Boolean(sched && sched.is_blocked),
-            block_reason: sched ? sched.block_reason : null,
+            is_blocked: Boolean((sched && sched.is_blocked) || (hasWeeklySchedule && !sched && (!weeklyDay || !weeklyDay.enabled))),
+            block_reason: sched ? sched.block_reason : (hasWeeklySchedule && (!weeklyDay || !weeklyDay.enabled) ? "Weekly off-day" : null),
+            exception_type: sched ? sched.exception_type : (hasWeeklySchedule && (!weeklyDay || !weeklyDay.enabled) ? "blocked" : "available"),
             conflicting_bookings: conflicts.map(c => ({
                 id: c.id,
                 status: c.status,
@@ -448,15 +739,37 @@ function evaluateOperatorAvailability({
     }
 
     const available = reasons.length === 0;
+    const weeklySummary = hasWeeklySchedule ? summarizeWeeklySchedule(weeklySchedule) : null;
+    const allFullDaySimple = dailyBreakdown.length > 0 && dailyBreakdown.every(d =>
+        d.available &&
+        d.working_hours &&
+        d.working_hours.start_time === "00:00" &&
+        d.working_hours.end_time === "23:59" &&
+        (!d.breaks || d.breaks.length === 0)
+    );
+    const defaultSummary = allFullDaySimple
+        ? `Full day${dailyBreakdown.length === 1 ? "" : "s"} available (${dailyBreakdown.length} date${dailyBreakdown.length === 1 ? "" : "s"})`
+        : weeklySummary;
+    const combinedUnavailableReason = unavailableDates.length > 1
+        ? `Operator unavailable on ${unavailableDates.join(", ")} (${reasons.join(" ")}).`
+        : (reasons[0] || "Operator unavailable on selected dates.");
+
     return {
         available,
         operatorOffered: true,
         autoSelectWithOperator: available,
         reason: available
-            ? "Operator available for your selected dates and hours."
-            : reasons[0],
+            ? (allFullDaySimple
+                ? `Operator available across all ${dates.length} selected date${dates.length === 1 ? "" : "s"}.`
+                : "Operator available for your selected dates and hours.")
+            : combinedUnavailableReason,
         reasons,
+        availableDates,
+        unavailableDates,
         hasCustomSchedule,
+        hasWeeklySchedule,
+        weeklySchedule,
+        scheduleSummary: defaultSummary,
         dailyBreakdown,
         operatorPrice,
         operatorPriceUnit,
@@ -491,6 +804,13 @@ function buildBookingOperatorScheduleSnapshot({ evaluation, startTime, endTime, 
 module.exports = {
     DEFAULT_OPERATOR_START_TIME,
     DEFAULT_OPERATOR_END_TIME,
+    WEEKDAY_KEYS,
+    ORDERED_WEEKDAY_KEYS,
+    EXCEPTION_TYPES,
+    getWeekdayKey,
+    parseWeeklyScheduleObject,
+    validateAndNormalizeWeeklySchedule,
+    summarizeWeeklySchedule,
     normalizeDateString,
     parseTimeToMinutes,
     normalizeTimeHHMM,
@@ -499,6 +819,7 @@ module.exports = {
     enumerateDatesInclusive,
     normalizeTimeWindows,
     validateAndNormalizeOperatorSchedules,
+    buildSchedulesFromAvailableDates,
     serializeScheduleRow,
     evaluateOperatorAvailability,
     buildBookingOperatorScheduleSnapshot

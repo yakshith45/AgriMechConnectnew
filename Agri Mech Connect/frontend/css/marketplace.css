@@ -5746,25 +5746,34 @@ body.nearby-marketplace-page {
 .booking-operator-option {
     display: flex;
     align-items: center;
-    gap: 10px;
-    padding: 10px 12px;
+    gap: 11px;
+    padding: 12px 14px;
     background: #FFFFFF;
     border: 1.5px solid #CBD5E1;
-    border-radius: 10px;
+    border-radius: 12px;
     cursor: pointer;
-    transition: border-color 160ms ease, background 160ms ease;
+    transition: border-color 160ms ease, background 160ms ease, box-shadow 160ms ease, transform 140ms ease;
+    min-height: 64px;
 }
 
+.booking-operator-option:hover:not(.is-disabled) {
+    border-color: #087F5B;
+    box-shadow: 0 4px 12px rgba(8, 127, 91, 0.08);
+}
+
+.booking-operator-option.is-selected,
 .booking-operator-option:has(input:checked) {
     border-color: #087F5B;
     background: #ECFDF5;
+    box-shadow: 0 0 0 2px rgba(8, 127, 91, 0.16);
 }
 
 .booking-operator-option input[type="radio"] {
     accent-color: #087F5B;
-    width: 17px;
-    height: 17px;
+    width: 18px;
+    height: 18px;
     flex-shrink: 0;
+    cursor: pointer;
 }
 
 .booking-operator-option-copy {
@@ -5772,22 +5781,70 @@ body.nearby-marketplace-page {
     min-width: 0;
 }
 
+.booking-op-card-title-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
 .booking-operator-option-copy strong {
     display: block;
-    font-size: 0.85rem;
+    font-size: 0.88rem;
     color: #103D30;
 }
 
-.booking-operator-option-copy span {
+.booking-operator-option-copy span:not(.booking-op-card-pill) {
     display: block;
     font-size: 0.74rem;
     color: #64748B;
+    margin-top: 2px;
+}
+
+.booking-op-card-pill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 0.67rem;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+}
+
+.booking-op-card-pill.is-available {
+    background: #D1FAE5;
+    color: #065F46;
+}
+
+.booking-op-card-pill.is-unavailable {
+    background: #FEE2E2;
+    color: #991B1B;
+}
+
+.booking-op-card-pill.is-neutral {
+    background: #EEF2F0;
+    color: #24352F;
+}
+
+.booking-op-price-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+    text-align: right;
 }
 
 .booking-operator-option-price {
-    font-size: 0.84rem;
+    font-size: 0.88rem;
     font-weight: 800;
     color: #087F5B;
+    white-space: nowrap;
+}
+
+.booking-op-period-total {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: #52665a;
     white-space: nowrap;
 }
 
@@ -6037,6 +6094,98 @@ body.nearby-marketplace-page {
     color: #4A5A53;
     font-size: 0.8rem;
 }
+
+/* Booking Quantity Stepper + Stock Badges */
+.booking-quantity-section {
+    background: #F6F8F5;
+    border: 1px solid #D9E4DD;
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin: 12px 0;
+}
+
+.booking-stock-badge {
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    background: #E8F5EE;
+    color: #087F5B;
+}
+
+.booking-stock-badge.is-out {
+    background: #FEE2E2;
+    color: #B91C1C;
+}
+
+.booking-qty-controls {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    margin-top: 8px;
+}
+
+.booking-qty-stepper {
+    display: inline-flex;
+    align-items: center;
+    border: 1px solid #CBD8D0;
+    border-radius: 10px;
+    background: #FFFFFF;
+    overflow: hidden;
+}
+
+.booking-qty-btn {
+    width: 34px;
+    height: 34px;
+    border: 0;
+    background: #F0FAF4;
+    color: #103D30;
+    font-size: 1.1rem;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.booking-qty-btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.booking-qty-stepper input {
+    width: 54px;
+    height: 34px;
+    border: 0;
+    border-left: 1px solid #E3EAE5;
+    border-right: 1px solid #E3EAE5;
+    text-align: center;
+    font-weight: 700;
+    color: #103D30;
+}
+
+.booking-qty-help {
+    font-size: 0.8rem;
+    color: #556860;
+}
+
+.card-stock-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: #ECFDF5;
+    color: #087F5B;
+    border: 1px solid #A7F3D0;
+}
+
+.card-stock-pill.is-out {
+    background: #FEF2F2;
+    color: #B91C1C;
+    border-color: #FECACA;
+}
+
 
 
 

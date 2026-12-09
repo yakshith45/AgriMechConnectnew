@@ -685,7 +685,7 @@ router.get("/owner-requests", async (req, res) => {
     const search = searchTerm(req.query.search);
     try {
         const params = [];
-        const conditions = [];
+        const conditions = ["COALESCE(m.listing_status, 'published') = 'published'"];
         if (status !== "all") {
             params.push(status);
             conditions.push(`lower(r.status) = lower($${params.length})`);
@@ -984,7 +984,7 @@ router.get("/ai-verification", async (req, res) => {
         await refreshOverdueProcessingStatuses(pool);
 
         const params = [];
-        const conditions = [];
+        const conditions = ["COALESCE(m.listing_status, 'published') = 'published'"];
         if (search) {
             params.push(`%${search}%`);
             conditions.push(
@@ -1017,7 +1017,8 @@ router.get("/ai-verification", async (req, res) => {
                               AND EXTRACT(EPOCH FROM (NOW() - verification_started_at)) * 1000 >= $1
                         )::INT AS processing_over_60s,
                         COUNT(*) FILTER (WHERE verification_status = 'failed')::INT AS failed
-                 FROM machinery`,
+                 FROM machinery
+                 WHERE COALESCE(listing_status, 'published') = 'published'`,
                 [slaMs]
             ),
             pool.query(`SELECT COUNT(*)::INT AS total ${from} ${where}`, params),
@@ -1550,6 +1551,32 @@ router.patch("/bookings/:id/status", async (req, res) => {
             const booking = await client.query("SELECT id, status FROM bookings WHERE id = $1 FOR UPDATE", [req.params.id]);
             if (!booking.rows.length) return { missing: true };
             if (!["pending", "accepted"].includes(booking.rows[0].status)) return { conflict: true };
+            try {
+                const bkInv = await client.query(
+                    `SELECT machinery_id,
+                            GREATEST(COALESCE(quantity, 1), 1)::INT AS quantity,
+                            COALESCE(inventory_reserved, FALSE) AS inventory_reserved,
+                            COALESCE(inventory_restored, FALSE) AS inventory_restored
+                     FROM bookings WHERE id = $1`,
+                    [req.params.id]
+                );
+                const bkRow = bkInv.rows[0];
+                if (bkRow?.machinery_id != null && bkRow.inventory_reserved === true && bkRow.inventory_restored !== true) {
+                    await client.query("SELECT id FROM machinery WHERE id = $1 FOR UPDATE", [bkRow.machinery_id]);
+                    await client.query(
+                        `UPDATE machinery
+                         SET booked_quantity = GREATEST(0, COALESCE(booked_quantity, 0) - $1),
+                             available_quantity = LEAST(GREATEST(COALESCE(total_quantity, 1), 1), GREATEST(COALESCE(total_quantity, 1), 1) - GREATEST(0, COALESCE(booked_quantity, 0) - $1))
+                         WHERE id = $2`,
+                        [bkRow.quantity, bkRow.machinery_id]
+                    );
+                    await client.query("UPDATE bookings SET inventory_restored = TRUE WHERE id = $1", [req.params.id]);
+                }
+            } catch (invErr) {
+                if (!["42703", "42P01"].includes(invErr?.code) && !String(invErr?.message || "").includes("Unexpected")) {
+                    throw invErr;
+                }
+            }
             const update = await client.query(
                 "UPDATE bookings SET status = 'cancelled' WHERE id = $1 RETURNING id, status",
                 [req.params.id]

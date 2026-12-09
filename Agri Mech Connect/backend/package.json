@@ -23,7 +23,10 @@
     "migrate:ai-verification": "node migrate-ai-verification.js",
     "migrate:operator-service": "node migrate-operator-service.js",
     "migrate:operator-scheduling": "node migrate-operator-scheduling.js",
-    "migrate:delivery-pickup": "node migrate-delivery-pickup.js"
+    "migrate:delivery-pickup": "node migrate-delivery-pickup.js",
+    "migrate:quantity-inventory": "node migrate-quantity-inventory.js",
+    "migrate:weekly-operator-schedule": "node migrate-weekly-operator-schedule.js",
+    "migrate:wizard-fields": "node migrate-wizard-fields.js"
   },
   "keywords": [],
   "author": "",

@@ -1026,7 +1026,8 @@
             ` : ""}
 
             <div class="card-machine-header">
-                <h2 class="card-machine-title">${booking.machinery_name || "sprn"} • ${catLabel}</h2>
+                <h2 class="card-machine-title">${booking.machinery_name || "Machinery"} • ${catLabel}</h2>
+                <p class="card-machine-brand-model">${[booking.brand || booking.brand_snapshot, booking.model || booking.model_snapshot].filter(Boolean).join(" · ") || catLabel} · Qty: ${Math.max(1, Number(booking.quantity || 1))} unit${Number(booking.quantity || 1) === 1 ? "" : "s"}</p>
                 <div class="card-category-tag">
                     <span class="cat-tag-icon">🚜</span>
                     <span>${catLabel}</span>
@@ -1087,8 +1088,22 @@
                         <svg class="detail-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg>
                         <span>Operator Schedule</span>
                     </div>
-                    <div class="detail-value">${booking.operator_schedule_snapshot?.dates?.length ? (booking.operator_schedule_snapshot.dates.length === 1 ? `${booking.operator_schedule_snapshot.dates[0].date} (${String(booking.operator_schedule_snapshot.dates[0].working_hours?.start_time || booking.start_time || "").slice(0, 5)}–${String(booking.operator_schedule_snapshot.dates[0].working_hours?.end_time || booking.end_time || "").slice(0, 5)})` : `${booking.operator_schedule_snapshot.dates.length} scheduled days`) : timeDisplay}</div>
+                    <div class="detail-value">${(() => {
+                        const dates = booking.operator_schedule_snapshot?.dates || [];
+                        if (!dates.length) return timeDisplay;
+                        const allFull = dates.every(d => String(d.working_hours?.start_time || "").slice(0, 5) === "00:00" && String(d.working_hours?.end_time || "").slice(0, 5) === "23:59");
+                        if (allFull) return dates.length === 1 ? `${dates[0].date} (Full Day)` : `${dates.length} available dates`;
+                        return dates.length === 1 ? `${dates[0].date} (${String(dates[0].working_hours?.start_time || booking.start_time || "").slice(0, 5)}–${String(dates[0].working_hours?.end_time || booking.end_time || "").slice(0, 5)})` : `${dates.length} scheduled days`;
+                    })()}</div>
                 </div>` : ""}
+
+                <div class="card-detail-item">
+                    <div class="detail-label">
+                        <span class="detail-rupee-icon" aria-hidden="true">&#8377;</span>
+                        <span>Quantity &amp; Rate Snapshot</span>
+                    </div>
+                    <div class="detail-value">${Math.max(1, Number(booking.quantity || 1))} unit${Number(booking.quantity || 1) === 1 ? "" : "s"} @ ${formatRupees(booking.unit_price_snapshot ?? booking.rental_rate ?? booking.price ?? 0)}/${rateUnit}</div>
+                </div>
 
                 <div class="card-detail-item">
                     <div class="detail-label">
@@ -1370,7 +1385,13 @@
                 ${modalOpSelected ? `
                 <div class="details-spec-item">
                     <strong>Operator Schedule</strong>
-                    <span>${booking.operator_schedule_snapshot?.dates?.length ? (booking.operator_schedule_snapshot.dates.length === 1 ? `${booking.operator_schedule_snapshot.dates[0].date} (${String(booking.operator_schedule_snapshot.dates[0].working_hours?.start_time || booking.start_time || "").slice(0, 5)}–${String(booking.operator_schedule_snapshot.dates[0].working_hours?.end_time || booking.end_time || "").slice(0, 5)})` : `${booking.operator_schedule_snapshot.dates.length} scheduled days`) : `${String(booking.start_time || "").slice(0, 5)}–${String(booking.end_time || "").slice(0, 5)}`}</span>
+                    <span>${(() => {
+                        const dates = booking.operator_schedule_snapshot?.dates || [];
+                        if (!dates.length) return `${String(booking.start_time || "").slice(0, 5)}–${String(booking.end_time || "").slice(0, 5)}`;
+                        const allFull = dates.every(d => String(d.working_hours?.start_time || "").slice(0, 5) === "00:00" && String(d.working_hours?.end_time || "").slice(0, 5) === "23:59");
+                        if (allFull) return dates.length === 1 ? `${dates[0].date} (Full Day)` : `${dates.length} available dates`;
+                        return dates.length === 1 ? `${booking.operator_schedule_snapshot.dates[0].date} (${String(booking.operator_schedule_snapshot.dates[0].working_hours?.start_time || booking.start_time || "").slice(0, 5)}–${String(booking.operator_schedule_snapshot.dates[0].working_hours?.end_time || booking.end_time || "").slice(0, 5)})` : `${dates.length} scheduled days`;
+                    })()}</span>
                 </div>` : ""}
                 <div class="details-spec-item">
                     <strong>Machinery Rental Amount</strong>

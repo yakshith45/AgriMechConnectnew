@@ -71,6 +71,95 @@ function dateRangesOverlap(start1, end1, start2, end2) {
     return s1 <= e2 && e1 >= s2;
 }
 
+const VALID_BLOCK_TYPES = ["holiday", "personal", "blocked"];
+
+function normalizeBlockedDates(raw, { listingStartDate = null, listingEndDate = null } = {}) {
+    if (!raw) return [];
+    let arr = raw;
+    if (typeof raw === "string") {
+        try {
+            arr = JSON.parse(raw);
+        } catch {
+            return { error: "Blocked dates must be a valid JSON list." };
+        }
+    }
+    if (!Array.isArray(arr)) {
+        return { error: "Blocked dates must be an array of dates." };
+    }
+    if (arr.length > 366) {
+        return { error: "Cannot configure more than 366 blocked dates per listing." };
+    }
+    const dedup = new Map();
+    for (const item of arr) {
+        let dateStr = "";
+        let type = "blocked";
+        let reason = "";
+        if (typeof item === "string") {
+            dateStr = item.trim().slice(0, 10);
+        } else if (item && typeof item === "object") {
+            dateStr = String(item.date || item.blocked_date || item.available_date || "").trim().slice(0, 10);
+            const rawType = String(item.type || "blocked").trim().toLowerCase();
+            type = VALID_BLOCK_TYPES.includes(rawType) ? rawType : "blocked";
+            reason = String(item.reason || "").trim().slice(0, 200);
+        } else {
+            continue;
+        }
+        if (!isValidDateStr(dateStr)) {
+            return { error: `Blocked date "${dateStr || "(empty)"}" is not a valid YYYY-MM-DD date.` };
+        }
+        if (listingStartDate && dateStr < listingStartDate) {
+            return { error: `Blocked date ${dateStr} cannot be earlier than listing start date (${listingStartDate}).` };
+        }
+        if (listingEndDate && dateStr > listingEndDate) {
+            return { error: `Blocked date ${dateStr} cannot be after listing end date (${listingEndDate}).` };
+        }
+        if (!reason) {
+            reason = type === "holiday" ? "Holiday" : (type === "personal" ? "Personal use" : "Blocked by owner");
+        }
+        dedup.set(dateStr, { date: dateStr, type, reason });
+    }
+    return Array.from(dedup.values()).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function checkBlockedDatesOverlap(blockedDatesRaw, bookingDate, bookingEndDate) {
+    const parsed = normalizeBlockedDates(blockedDatesRaw);
+    if (!Array.isArray(parsed) || !parsed.length) return null;
+    const s = String(bookingDate || "").slice(0, 10);
+    const e = String(bookingEndDate || bookingDate || "").slice(0, 10);
+    if (!s || !e) return null;
+    for (const entry of parsed) {
+        if (entry.date >= s && entry.date <= e) {
+            return entry;
+        }
+    }
+    return null;
+}
+
+function subtractDatesFromRanges(ranges, dateStrings) {
+    if (!Array.isArray(ranges) || !ranges.length || !Array.isArray(dateStrings) || !dateStrings.length) {
+        return ranges;
+    }
+    const sortedDates = Array.from(new Set(dateStrings.filter(isValidDateStr))).sort();
+    let currentRanges = ranges.map(r => ({ start: r.start, end: r.end }));
+    for (const d of sortedDates) {
+        const nextRanges = [];
+        for (const r of currentRanges) {
+            if (d < r.start || d > r.end) {
+                nextRanges.push(r);
+                continue;
+            }
+            if (r.start < d) {
+                nextRanges.push({ start: r.start, end: addDays(d, -1) });
+            }
+            if (d < r.end) {
+                nextRanges.push({ start: addDays(d, 1), end: r.end });
+            }
+        }
+        currentRanges = nextRanges;
+    }
+    return currentRanges.filter(r => r.start <= r.end);
+}
+
 /**
  * Merges overlapping or contiguous booked date ranges into disjoint sorted intervals
  */
@@ -123,9 +212,38 @@ function mergeBookedDateRanges(bookingsList) {
  * - 'active': future dates are available for rent
  */
 function calculateListingAvailability(listing, acceptedBookings = [], todayStr = getIndiaToday()) {
-    const isExplicitlyInactive = listing.availability === false || listing.admin_active === false;
+    const isWizardDraft = String(listing.listing_status || "published").toLowerCase() === "draft";
+    const isPaused = listing.is_paused === true;
+    const isExplicitlyInactive = isWizardDraft || listing.availability === false || listing.admin_active === false;
+    const parsedBlockedRaw = normalizeBlockedDates(listing.blocked_dates);
+    const earlyBlockedDates = Array.isArray(parsedBlockedRaw) ? parsedBlockedRaw : [];
+    const totalQuantity = Math.max(1, Number.isFinite(Number(listing.total_quantity)) ? Math.floor(Number(listing.total_quantity)) : 1);
+    const explicitAvailableQuantity = listing.available_quantity !== undefined && listing.available_quantity !== null && Number.isFinite(Number(listing.available_quantity))
+        ? Math.max(0, Math.floor(Number(listing.available_quantity)))
+        : null;
+    const explicitBookedQuantity = listing.booked_quantity !== undefined && listing.booked_quantity !== null && Number.isFinite(Number(listing.booked_quantity))
+        ? Math.max(0, Math.floor(Number(listing.booked_quantity)))
+        : null;
     const availStart = listing.availability_start_date ? String(listing.availability_start_date).slice(0, 10) : null;
     const availEnd = listing.availability_end_date ? String(listing.availability_end_date).slice(0, 10) : null;
+
+    if (isWizardDraft) {
+        return {
+            status: "draft",
+            is_expired: false,
+            is_paused: false,
+            is_fully_booked: false,
+            total_quantity: totalQuantity,
+            booked_quantity: explicitBookedQuantity ?? 0,
+            available_quantity: explicitAvailableQuantity ?? Math.max(0, totalQuantity - (explicitBookedQuantity ?? 0)),
+            expired_date: null,
+            original_dates: { start: availStart, end: availEnd },
+            blocked_dates: earlyBlockedDates,
+            remaining_available_ranges: [],
+            booked_ranges: mergeBookedDateRanges(acceptedBookings).map(r => ({ start: r.start, end: r.end })),
+            total_available_days: 0
+        };
+    }
 
     // 1. Check expired state
     const isExpired = Boolean(availEnd && availEnd < todayStr);
@@ -134,9 +252,32 @@ function calculateListingAvailability(listing, acceptedBookings = [], todayStr =
         return {
             status: "expired",
             is_expired: true,
+            is_paused: isPaused,
             is_fully_booked: false,
+            total_quantity: totalQuantity,
+            booked_quantity: explicitBookedQuantity ?? 0,
+            available_quantity: explicitAvailableQuantity ?? Math.max(0, totalQuantity - (explicitBookedQuantity ?? 0)),
             expired_date: availEnd,
             original_dates: { start: availStart, end: availEnd },
+            blocked_dates: earlyBlockedDates,
+            remaining_available_ranges: [],
+            booked_ranges: mergeBookedDateRanges(acceptedBookings).map(r => ({ start: r.start, end: r.end })),
+            total_available_days: 0
+        };
+    }
+
+    if (isPaused) {
+        return {
+            status: "paused",
+            is_expired: false,
+            is_paused: true,
+            is_fully_booked: false,
+            total_quantity: totalQuantity,
+            booked_quantity: explicitBookedQuantity ?? 0,
+            available_quantity: explicitAvailableQuantity ?? Math.max(0, totalQuantity - (explicitBookedQuantity ?? 0)),
+            expired_date: null,
+            original_dates: { start: availStart, end: availEnd },
+            blocked_dates: earlyBlockedDates,
             remaining_available_ranges: [],
             booked_ranges: mergeBookedDateRanges(acceptedBookings).map(r => ({ start: r.start, end: r.end })),
             total_available_days: 0
@@ -147,9 +288,14 @@ function calculateListingAvailability(listing, acceptedBookings = [], todayStr =
         return {
             status: "draft",
             is_expired: false,
+            is_paused: false,
             is_fully_booked: false,
+            total_quantity: totalQuantity,
+            booked_quantity: explicitBookedQuantity ?? 0,
+            available_quantity: explicitAvailableQuantity ?? Math.max(0, totalQuantity - (explicitBookedQuantity ?? 0)),
             expired_date: null,
             original_dates: { start: availStart, end: availEnd },
+            blocked_dates: earlyBlockedDates,
             remaining_available_ranges: [],
             booked_ranges: mergeBookedDateRanges(acceptedBookings).map(r => ({ start: r.start, end: r.end })),
             total_available_days: 0
@@ -161,17 +307,56 @@ function calculateListingAvailability(listing, acceptedBookings = [], todayStr =
     // Window end (if null, defaults to 60 days in future for calculation purposes)
     const effectiveWindowEnd = availEnd || addDays(todayStr, 60);
 
-    const mergedBookings = mergeBookedDateRanges(acceptedBookings);
+    // Quantity-aware capacity calculation: dates only become saturated when booked units >= total_quantity
+    const validAccepted = (acceptedBookings || []).filter(b => {
+        const s = (b.booking_date || "").slice(0, 10);
+        const e = (b.booking_end_date || b.booking_date || "").slice(0, 10);
+        return /^\d{4}-\d{2}-\d{2}$/.test(s) && /^\d{4}-\d{2}-\d{2}$/.test(e) && s <= e;
+    });
+
+    const saturatedBookings = [];
+    if (totalQuantity <= 1) {
+        for (const b of validAccepted) saturatedBookings.push(b);
+    } else if (validAccepted.length > 0 && effectiveWindowStart <= effectiveWindowEnd) {
+        const boundarySet = new Set([effectiveWindowStart, addDays(effectiveWindowEnd, 1)]);
+        for (const b of validAccepted) {
+            const s = (b.booking_date || "").slice(0, 10);
+            const e = (b.booking_end_date || b.booking_date || "").slice(0, 10);
+            const clampedStart = s < effectiveWindowStart ? effectiveWindowStart : s;
+            const clampedEndNext = addDays(e > effectiveWindowEnd ? effectiveWindowEnd : e, 1);
+            if (clampedStart <= effectiveWindowEnd) {
+                boundarySet.add(clampedStart);
+                boundarySet.add(clampedEndNext);
+            }
+        }
+        const boundaries = Array.from(boundarySet).sort();
+        for (let i = 0; i < boundaries.length - 1; i++) {
+            const segStart = boundaries[i];
+            const segEnd = addDays(boundaries[i + 1], -1);
+            if (segStart > segEnd || segStart > effectiveWindowEnd || segEnd < effectiveWindowStart) continue;
+            let bookedSum = 0;
+            for (const b of validAccepted) {
+                const s = (b.booking_date || "").slice(0, 10);
+                const e = (b.booking_end_date || b.booking_date || "").slice(0, 10);
+                if (s <= segStart && e >= segEnd) {
+                    const qty = Math.max(1, Number.isFinite(Number(b.quantity)) ? Math.floor(Number(b.quantity)) : 1);
+                    bookedSum += qty;
+                }
+            }
+            if (bookedSum >= totalQuantity) {
+                saturatedBookings.push({ booking_date: segStart, booking_end_date: segEnd });
+            }
+        }
+    }
+
+    const mergedBookings = mergeBookedDateRanges(totalQuantity <= 1 ? acceptedBookings : saturatedBookings);
     const availableRanges = [];
     let cursor = effectiveWindowStart;
 
     for (const b of mergedBookings) {
-        // If booking is entirely before cursor, ignore
         if (b.end < cursor) continue;
-        // If booking starts after effectiveWindowEnd, break
         if (b.start > effectiveWindowEnd) break;
 
-        // If there is an available gap between cursor and b.start
         if (cursor < b.start) {
             const gapEnd = addDays(b.start, -1);
             if (gapEnd >= cursor) {
@@ -181,12 +366,10 @@ function calculateListingAvailability(listing, acceptedBookings = [], todayStr =
                 });
             }
         }
-        // Advance cursor past the end of this booking
         cursor = addDays(b.end, 1);
         if (cursor > effectiveWindowEnd) break;
     }
 
-    // Any remaining days between cursor and effectiveWindowEnd
     if (cursor <= effectiveWindowEnd) {
         availableRanges.push({
             start: cursor,
@@ -194,25 +377,41 @@ function calculateListingAvailability(listing, acceptedBookings = [], todayStr =
         });
     }
 
-    // Filter out invalid/empty ranges
-    const validAvailableRanges = availableRanges.filter(r => r.start <= r.end);
+    const stockZero = explicitAvailableQuantity !== null && explicitAvailableQuantity <= 0;
+    const parsedBlockedDates = normalizeBlockedDates(listing.blocked_dates);
+    const blockedList = Array.isArray(parsedBlockedDates) ? parsedBlockedDates : [];
+    const blockedDateStrings = blockedList.map(b => b.date);
+    const validAvailableRanges = stockZero
+        ? []
+        : subtractDatesFromRanges(availableRanges.filter(r => r.start <= r.end), blockedDateStrings);
 
     let totalAvailableDays = 0;
     for (const r of validAvailableRanges) {
         totalAvailableDays += daysBetweenInclusive(r.start, r.end);
     }
 
-    const isFullyBooked = validAvailableRanges.length === 0;
+    const isFullyBooked = stockZero || validAvailableRanges.length === 0;
     const computedStatus = isFullyBooked ? "fully_booked" : "active";
+    const computedBookedQty = explicitBookedQuantity !== null
+        ? explicitBookedQuantity
+        : (isFullyBooked ? totalQuantity : 0);
+    const computedAvailQty = explicitAvailableQuantity !== null
+        ? explicitAvailableQuantity
+        : Math.max(0, totalQuantity - computedBookedQty);
 
     return {
         status: computedStatus,
         is_expired: false,
+        is_paused: false,
         is_fully_booked: isFullyBooked,
+        total_quantity: totalQuantity,
+        booked_quantity: computedBookedQty,
+        available_quantity: computedAvailQty,
         expired_date: null,
         original_dates: { start: availStart, end: availEnd },
+        blocked_dates: blockedList,
         remaining_available_ranges: validAvailableRanges,
-        booked_ranges: mergedBookings.map(r => ({ start: r.start, end: r.end })),
+        booked_ranges: mergeBookedDateRanges(acceptedBookings).map(r => ({ start: r.start, end: r.end })),
         total_available_days: totalAvailableDays
     };
 }
@@ -225,5 +424,7 @@ module.exports = {
     daysBetweenInclusive,
     dateRangesOverlap,
     mergeBookedDateRanges,
+    normalizeBlockedDates,
+    checkBlockedDatesOverlap,
     calculateListingAvailability
 };

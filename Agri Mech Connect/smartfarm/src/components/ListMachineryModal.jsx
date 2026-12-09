@@ -5,11 +5,18 @@ import { classicPortalUrl, createMachineryListing, getSavedSession } from "../se
 
 const OWNER_TYPES = [
   "Tractor",
+  "Mini Tractor",
+  "Harvester",
+  "Rice Harvester",
+  "Tiller / Rotavator",
+  "Rotavator",
   "Power Tiller",
+  "Grass Cutter",
+  "Water Pump",
+  "Power Sprayer",
   "Adike (Arecanut) Sprayer",
   "Agricultural Drone",
-  "Harvester",
-  "Tiller / Rotavator",
+  "Seed Drill",
   "Trailer",
   "Other Machinery",
 ];
@@ -23,6 +30,9 @@ export default function ListMachineryModal({
 }) {
   const [name, setName] = useState("");
   const [type, setType] = useState("Tractor");
+  const [brand, setBrand] = useState("");
+  const [model, setModel] = useState("");
+  const [totalQuantity, setTotalQuantity] = useState("1");
   const [price, setPrice] = useState("1200");
   const [priceUnit, setPriceUnit] = useState("day");
   const [horsepower, setHorsepower] = useState("45");
@@ -100,9 +110,13 @@ export default function ListMachineryModal({
       }
       setSubmitting(true);
       try {
+        const qtyInt = Math.max(1, parseInt(totalQuantity || "1", 10) || 1);
         const res = await createMachineryListing(token, {
           name: name.trim(),
           type,
+          brand: brand.trim() || null,
+          model: model.trim() || null,
+          total_quantity: qtyInt,
           description:
             description.trim() ||
             `Well-maintained ${type} available for rent near ${selectedHub.name}.`,
@@ -419,6 +433,45 @@ export default function ListMachineryModal({
                 </select>
               </div>
 
+              <div>
+                <label className="block text-xs font-bold text-[#2B4A39] uppercase">
+                  Total Quantity *
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  step={1}
+                  required
+                  value={totalQuantity}
+                  onChange={(e) => setTotalQuantity(e.target.value)}
+                  className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-[#F7FAF7] px-3.5 py-2.5 text-sm font-bold text-[#072617] focus:border-[#16A34A] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[#2B4A39] uppercase">
+                  Brand / Model
+                </label>
+                <div className="mt-1 grid grid-cols-2 gap-2">
+                  <input
+                    type="text"
+                    placeholder="Brand"
+                    value={brand}
+                    onChange={(e) => setBrand(e.target.value)}
+                    className="w-full rounded-xl border border-emerald-900/15 bg-[#F7FAF7] px-2.5 py-2.5 text-xs font-medium text-[#072617] focus:border-[#16A34A] focus:outline-none"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Model"
+                    value={model}
+                    onChange={(e) => setModel(e.target.value)}
+                    className="w-full rounded-xl border border-emerald-900/15 bg-[#F7FAF7] px-2.5 py-2.5 text-xs font-medium text-[#072617] focus:border-[#16A34A] focus:outline-none"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div>
                 <label className="block text-xs font-bold text-[#2B4A39] uppercase">
                   Power (HP)

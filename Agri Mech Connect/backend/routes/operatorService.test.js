@@ -900,8 +900,10 @@ test("Frontend Markup, CSS Balance, Owner Booking Requests & Farmer Booking Hist
     assert.match(addHtml, /id="operatorServiceHeading"[^>]*>Operator Service<\/h3>/);
     assert.match(addHtml, /id="operatorAvailable"/);
     assert.match(addHtml, /id="operatorPrice"/);
-    assert.match(addHtml, /id="operatorPriceUnit"[\s\S]*value="hour"[\s\S]*value="day"[\s\S]*value="week"/);
+    assert.match(addHtml, /id="operatorPriceUnit"[^>]*value="day"/);
     assert.match(addHtml, /id="operatorDescription"/);
+    assert.match(addHtml, /id="operatorScheduleCalendarHost"/);
+    assert.doesNotMatch(addHtml, /id="operatorWeeklyScheduleHost"/);
     assert.match(ownerDashHtml, /id="operatorAvailable"/);
     assert.doesNotMatch(addHtml, /📝|🚜|⚙️|🏷️|🔢|🛡️|✨|📸|⏱️|💡|📍|🎯|📌|📅|💾|👁️/);
 

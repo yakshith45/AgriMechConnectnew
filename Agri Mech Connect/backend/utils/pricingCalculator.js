@@ -106,12 +106,17 @@ function calculateBookingPricing({
     bookingEndDate,
     startTime,
     endTime,
+    quantity = 1,
     operatorSelected = false,
     deliveryMethod = "self_pickup",
     deliveryAddress = null,
     deliveryLatitude = null,
     deliveryLongitude = null
 }) {
+    const parsedQuantity = quantity === undefined || quantity === null ? 1 : Number(quantity);
+    if (!Number.isInteger(parsedQuantity) || parsedQuantity < 1) {
+        return { error: "Quantity must be a positive whole number of at least 1.", statusCode: 400 };
+    }
     if (operatorSelected !== undefined && typeof operatorSelected !== "boolean") {
         return { error: "Operator selection must be true or false.", statusCode: 400 };
     }
@@ -218,16 +223,21 @@ function calculateBookingPricing({
         operatorCalc = calculateChargeForUnit(operatorPriceSnapshot, operatorPriceUnitSnapshot, duration);
     }
 
-    const machineryAmount = machineryCalc.amount;
+    const unitMachineryAmount = machineryCalc.amount;
+    const machineryAmount = roundCurrency(unitMachineryAmount * parsedQuantity);
     const operatorAmount = wantsOperator ? operatorCalc.amount : 0;
     const totalAmount = roundCurrency(machineryAmount + operatorAmount + deliveryChargeSnapshot);
 
     return {
+        quantity: parsedQuantity,
         duration,
         machineryRate: roundCurrency(listing?.price),
         machineryUnit,
+        unitMachineryAmount,
         machineryAmount,
-        machineryFormula: machineryCalc.formulaLabel,
+        machineryFormula: parsedQuantity > 1
+            ? `${machineryCalc.formulaLabel} × ${parsedQuantity} units`
+            : machineryCalc.formulaLabel,
         operatorSelected: wantsOperator,
         operatorPriceSnapshot,
         operatorPriceUnitSnapshot,

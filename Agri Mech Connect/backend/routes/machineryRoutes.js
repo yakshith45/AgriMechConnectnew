@@ -20,11 +20,17 @@ const HORSEPOWER_RANGES = {
 };
 const CATEGORY_TYPES = {
     tractor: ["tractor"],
+    "mini-tractor": ["mini tractor"],
     harvester: ["harvester"],
-    rotavator: ["tiller / rotavator"],
+    "rice-harvester": ["rice harvester"],
+    rotavator: ["tiller / rotavator", "rotavator"],
     "power-tiller": ["power tiller"],
+    "grass-cutter": ["grass cutter"],
+    "water-pump": ["water pump"],
+    "power-sprayer": ["power sprayer"],
     "adike-sprayer": ["adike (arecanut) sprayer"],
     drone: ["agricultural drone"],
+    "seed-drill": ["seed drill"],
     trailer: ["trailer"],
     other: ["other machinery", "other"]
 };
@@ -119,7 +125,14 @@ function parseMachinerySearchFilters(query = {}) {
     }
 
     const brand = query.brand ? String(query.brand).trim() : null;
+    const model = query.model ? String(query.model).trim() : null;
     const condition = query.condition ? String(query.condition).trim().toLowerCase() : null;
+    const requestedQuantity = query.quantity != null && query.quantity !== ""
+        ? Number.parseInt(query.quantity, 10)
+        : 1;
+    if (!Number.isInteger(requestedQuantity) || requestedQuantity < 1) {
+        return { error: "Quantity must be a positive whole number of at least 1." };
+    }
 
     const bookingDate = query.booking_date || null;
     const bookingEndDate = (bookingDate && query.booking_end_date)
@@ -152,7 +165,9 @@ function parseMachinerySearchFilters(query = {}) {
         horsepowerMax: horsepowerRange ? HORSEPOWER_RANGES[horsepowerRange][1] : null,
         availabilityMode,
         brand,
+        model,
         condition,
+        requestedQuantity,
         bookingDate,
         bookingEndDate,
         startTime,
@@ -184,12 +199,17 @@ function buildCatalogQueryParams(latitude, longitude, filters) {
         STANDARD_7_CATEGORY_TYPES,
         filters.brand,
         filters.condition,
-        filters.bookingEndDate
+        filters.bookingEndDate,
+        filters.requestedQuantity || 1,
+        filters.model || null
     ];
 }
 
 const SHARED_CATALOG_WHERE_SQL = `
                   m.availability = TRUE
+                  AND COALESCE(m.listing_status, 'published') = 'published'
+                  AND COALESCE(m.is_paused, FALSE) = FALSE
+                  AND GREATEST(COALESCE(m.available_quantity, 1), 0) > 0
                   AND COALESCE(m.admin_active, FALSE) = TRUE
                   AND COALESCE(m.verification_status, 'pending_review') = 'approved'
                   AND m.latitude IS NOT NULL
@@ -224,19 +244,22 @@ const SHARED_CATALOG_WHERE_SQL = `
                     ($4::TEXT != 'other' AND LOWER(TRIM(m.type)) = ANY($5::TEXT[]))
                   )
                   AND ($21::TEXT IS NULL OR LOWER(TRIM(COALESCE(m.brand, ''))) ILIKE '%' || LOWER(TRIM($21)) || '%')
+                  AND ($25::TEXT IS NULL OR LOWER(TRIM(COALESCE(m.model, ''))) ILIKE '%' || LOWER(TRIM($25)) || '%')
                   AND ($22::TEXT IS NULL OR LOWER(TRIM(COALESCE(m.specifications->>'condition', ''))) ILIKE '%' || LOWER(TRIM($22)) || '%')
                   AND ($6::NUMERIC IS NULL OR m.price >= $6)
                   AND ($7::NUMERIC IS NULL OR m.price <= $7)
                   AND (
-                    $8::DATE IS NULL OR NOT EXISTS (
-                        SELECT 1
-                        FROM bookings b
-                        WHERE b.machinery_id = m.id
-                          AND b.booking_date <= $23::DATE
-                          AND COALESCE(b.booking_end_date, b.booking_date) >= $8::DATE
-                          AND b.status = 'accepted'
-                          AND ($9::TIME IS NULL OR $10::TIME IS NULL OR (b.start_time < $10::TIME AND b.end_time > $9::TIME))
-                    )
+                    $8::DATE IS NULL OR (
+                        GREATEST(COALESCE(m.total_quantity, 1), 1) - COALESCE((
+                            SELECT SUM(GREATEST(COALESCE(b.quantity, 1), 1))::INT
+                            FROM bookings b
+                            WHERE b.machinery_id = m.id
+                              AND b.booking_date <= $23::DATE
+                              AND COALESCE(b.booking_end_date, b.booking_date) >= $8::DATE
+                              AND b.status = 'accepted'
+                              AND ($9::TIME IS NULL OR $10::TIME IS NULL OR (b.start_time < $10::TIME AND b.end_time > $9::TIME))
+                        ), 0)
+                    ) >= COALESCE($24::INT, 1)
                   )
                   AND (
                     $11::TEXT IS NULL OR LOWER(TRIM(COALESCE(
@@ -324,6 +347,11 @@ router.get("/public", async (req, res) => {
                 SELECT
                     m.id, m.owner_id, m.name, m.type, m.brand, m.model,
                     m.description, m.price, m.price_unit, m.specifications,
+                    GREATEST(COALESCE(m.total_quantity, 1), 1)::INT AS total_quantity,
+                    GREATEST(COALESCE(m.available_quantity, GREATEST(COALESCE(m.total_quantity, 1), 1)), 0)::INT AS available_quantity,
+                    GREATEST(COALESCE(m.booked_quantity, 0), 0)::INT AS booked_quantity,
+                    COALESCE(m.is_paused, FALSE) AS is_paused,
+                    m.operator_weekly_schedule,
                     COALESCE(m.operator_available, FALSE) AS operator_available,
                     m.operator_price, m.operator_price_unit, m.operator_description,
                     m.operator_experience,
@@ -331,6 +359,9 @@ router.get("/public", async (req, res) => {
                     m.delivery_price, m.delivery_service_area, m.delivery_max_distance_km,
                     COALESCE(m.pickup_location, m.location) AS pickup_location,
                     m.delivery_instructions,
+                    m.pickup_instructions,
+                    m.security_deposit,
+                    COALESCE(m.blocked_dates, '[]'::JSONB) AS blocked_dates,
                     m.location, m.latitude, m.longitude, m.image_url,
                     m.availability,
                     m.availability_start_date::TEXT AS availability_start_date,
@@ -348,6 +379,7 @@ router.get("/public", async (req, res) => {
                     ) AS completed_rentals_count,
                     (
                         SELECT COALESCE(json_agg(json_build_object(
+                            'quantity', GREATEST(COALESCE(b.quantity, 1), 1),
                             'booking_date', b.booking_date::TEXT,
                             'booking_end_date', COALESCE(b.booking_end_date, b.booking_date)::TEXT,
                             'start_time', b.start_time::TEXT,
@@ -403,8 +435,7 @@ router.get("/public", async (req, res) => {
             SELECT *
             FROM nearby_public
             WHERE distance_km <= $3
-            ORDER BY distance_km ASC, created_at DESC
-            LIMIT 60`,
+            ORDER BY distance_km ASC, created_at DESC`,
             buildCatalogQueryParams(centerLat, centerLng, filters)
         );
 
@@ -424,9 +455,13 @@ async function handleCheckOperatorAvailability(req, res) {
 
         const listingRes = await pool.query(
             `SELECT m.id, m.owner_id, m.name, m.availability,
+                    COALESCE(m.is_paused, FALSE) AS is_paused,
+                    GREATEST(COALESCE(m.total_quantity, 1), 1)::INT AS total_quantity,
+                    GREATEST(COALESCE(m.available_quantity, GREATEST(COALESCE(m.total_quantity, 1), 1)), 0)::INT AS available_quantity,
+                    GREATEST(COALESCE(m.booked_quantity, 0), 0)::INT AS booked_quantity,
                     COALESCE(m.operator_available, FALSE) AS operator_available,
                     m.operator_price, m.operator_price_unit, m.operator_description,
-                    m.operator_experience,
+                    m.operator_experience, m.operator_weekly_schedule,
                     m.availability_start_date::TEXT AS availability_start_date,
                     m.availability_end_date::TEXT AS availability_end_date,
                     m.availability_start_time::TEXT AS availability_start_time,
@@ -435,6 +470,8 @@ async function handleCheckOperatorAvailability(req, res) {
              JOIN users u ON u.id = m.owner_id
              WHERE m.id = $1
                AND m.availability = TRUE
+               AND COALESCE(m.listing_status, 'published') = 'published'
+               AND COALESCE(m.is_paused, FALSE) = FALSE
                AND COALESCE(m.admin_active, FALSE) = TRUE
                AND COALESCE(m.verification_status, 'pending_review') = 'approved'
                AND COALESCE(u.is_suspended, FALSE) = FALSE
@@ -452,7 +489,8 @@ async function handleCheckOperatorAvailability(req, res) {
                         available_date::TEXT AS available_date,
                         start_time::TEXT AS start_time,
                         end_time::TEXT AS end_time,
-                        breaks, blocked_slots, is_blocked, block_reason
+                        breaks, blocked_slots, is_blocked, block_reason,
+                        COALESCE(exception_type, CASE WHEN COALESCE(is_blocked, FALSE) THEN 'blocked' ELSE 'available' END) AS exception_type
                  FROM operator_schedules
                  WHERE machinery_id = $1
                  ORDER BY available_date ASC`,
@@ -496,6 +534,7 @@ async function handleCheckOperatorAvailability(req, res) {
             DEFAULT_OPERATOR_END_TIME
         ).slice(0, 5);
 
+        const requestedQuantity = Number.parseInt(req.query?.quantity ?? "1", 10);
         const evaluation = evaluateOperatorAvailability({
             listing,
             bookingDate,
@@ -508,6 +547,10 @@ async function handleCheckOperatorAvailability(req, res) {
 
         res.json({
             machinery_id: Number(listing.id),
+            total_quantity: Number(listing.total_quantity ?? 1),
+            available_quantity: Number(listing.available_quantity ?? listing.total_quantity ?? 1),
+            booked_quantity: Number(listing.booked_quantity ?? 0),
+            requested_quantity: Number.isInteger(requestedQuantity) && requestedQuantity > 0 ? requestedQuantity : 1,
             booking_date: bookingDate,
             booking_end_date: bookingEndDate,
             start_time: startTime,
@@ -534,6 +577,15 @@ router.get("/public/:id", async (req, res) => {
             `SELECT
                 m.id, m.owner_id, m.name, m.type, m.brand, m.model,
                 m.description, m.price, m.price_unit, m.specifications,
+                GREATEST(COALESCE(m.total_quantity, 1), 1)::INT AS total_quantity,
+                GREATEST(COALESCE(m.available_quantity, GREATEST(COALESCE(m.total_quantity, 1), 1)), 0)::INT AS available_quantity,
+                GREATEST(COALESCE(m.booked_quantity, 0), 0)::INT AS booked_quantity,
+                COALESCE(m.is_paused, FALSE) AS is_paused,
+                m.operator_weekly_schedule,
+                m.security_deposit,
+                COALESCE(m.blocked_dates, '[]'::JSONB) AS blocked_dates,
+                m.pickup_instructions,
+                m.submitted_images,
                 COALESCE(m.operator_available, FALSE) AS operator_available,
                 m.operator_price, m.operator_price_unit, m.operator_description,
                 m.operator_experience,
@@ -609,6 +661,7 @@ router.get("/public/:id", async (req, res) => {
              JOIN users u ON u.id = m.owner_id
              WHERE m.id = $1
                AND m.availability = TRUE
+               AND COALESCE(m.listing_status, 'published') = 'published'
                AND COALESCE(m.admin_active, FALSE) = TRUE
                AND COALESCE(m.verification_status, 'pending_review') = 'approved'
                AND COALESCE(u.is_suspended, FALSE) = FALSE
@@ -785,6 +838,11 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                 SELECT
                     m.id, m.owner_id, m.name, m.type, m.brand, m.model,
                     m.description, m.price, m.price_unit, m.specifications,
+                    GREATEST(COALESCE(m.total_quantity, 1), 1)::INT AS total_quantity,
+                    GREATEST(COALESCE(m.available_quantity, GREATEST(COALESCE(m.total_quantity, 1), 1)), 0)::INT AS available_quantity,
+                    GREATEST(COALESCE(m.booked_quantity, 0), 0)::INT AS booked_quantity,
+                    COALESCE(m.is_paused, FALSE) AS is_paused,
+                    m.operator_weekly_schedule,
                     COALESCE(m.operator_available, FALSE) AS operator_available,
                     m.operator_price, m.operator_price_unit, m.operator_description,
                     m.operator_experience,
@@ -792,6 +850,9 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                     m.delivery_price, m.delivery_service_area, m.delivery_max_distance_km,
                     COALESCE(m.pickup_location, m.location) AS pickup_location,
                     m.delivery_instructions,
+                    m.pickup_instructions,
+                    m.security_deposit,
+                    COALESCE(m.blocked_dates, '[]'::JSONB) AS blocked_dates,
                     m.location, m.latitude, m.longitude, m.image_url,
                     m.availability, m.availability_start_date::TEXT AS availability_start_date, m.availability_end_date::TEXT AS availability_end_date,
                     m.availability_start_time::TEXT AS availability_start_time, m.availability_end_time::TEXT AS availability_end_time, m.created_at,
@@ -799,6 +860,7 @@ router.get("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                     ${OWNER_COMPLETED_RENTALS_SQL},
                     (
                         SELECT COALESCE(json_agg(json_build_object(
+                            'quantity', GREATEST(COALESCE(b.quantity, 1), 1),
                             'booking_date', b.booking_date::TEXT,
                             'booking_end_date', COALESCE(b.booking_end_date, b.booking_date)::TEXT,
                             'start_time', b.start_time::TEXT,

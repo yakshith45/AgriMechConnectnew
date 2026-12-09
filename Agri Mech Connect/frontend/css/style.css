@@ -17884,3 +17884,67 @@ body.home-page .home-header::after,
         grid-template-columns: 1fr 1fr;
     }
 }
+
+.op-cal-simple-grid {
+    grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+    max-height: 360px;
+}
+
+.op-cal-date-card {
+    gap: 6px;
+    padding: 10px 12px;
+    user-select: none;
+}
+
+.op-cal-card-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+}
+
+.op-date-checkbox {
+    width: 17px;
+    height: 17px;
+    accent-color: #087F5B;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.op-cal-card-status {
+    font-size: 0.69rem;
+    font-weight: 800;
+    padding: 2px 7px;
+    border-radius: 999px;
+    letter-spacing: 0.01em;
+}
+
+.op-cal-card-status.is-available {
+    background: #D1FAE5;
+    color: #065F46;
+}
+
+.op-cal-card-status.is-blocked {
+    background: #FFE4E6;
+    color: #9F1239;
+}
+
+.op-cal-empty-prompt {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px;
+    border-radius: 10px;
+    background: #F6F8F5;
+    border: 1px dashed #CBD8D0;
+}
+
+@media (max-width: 600px) {
+    .op-cal-simple-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

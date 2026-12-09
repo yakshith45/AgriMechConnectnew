@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="description" content="Add and manage agricultural machinery on AgriMachConnect - Rent out tractors, harvesters, tillers, and drones to verified farmers near Sullia.">
+    <meta name="description" content="Add and manage agricultural machinery on AgriMachConnect — Six-step listing wizard for tractors, harvesters, tillers, sprayers, and drones near Sullia.">
     <title>Add New Machinery | Owner Portal | AgriMachConnect</title>
     <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
     <link rel="icon" type="image/png" sizes="64x64" href="images/favicon.png">
@@ -57,7 +57,7 @@
                     <svg class="amc-nav-icon owner-nav-icon" data-lucide="user-round" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/></svg>
                     <span data-i18n="nav.profile">Profile</span>
                 </a>
-                <a href="add-machinery.html" class="active btn btn-sm owner-add-nav-button" id="addMachineryButton">
+                <a href="add-machinery.html" class="active btn btn-sm owner-add-nav-button" id="addMachineryButton" aria-current="page">
                     <svg class="amc-nav-icon owner-nav-icon" data-lucide="plus-circle" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/><path d="M12 8v8"/></svg>
                     <span data-i18n="nav.addMachinery">Add Machinery</span>
                 </a>
@@ -69,16 +69,38 @@
         </nav>
     </header>
 
-    <main class="add-machinery-shell">
+    <main class="add-machinery-shell wizard-page-shell">
 
-        <!-- Breadcrumb Navigation -->
-        <nav class="listing-breadcrumb" aria-label="Breadcrumb">
-            <a href="owner-dashboard.html" data-i18n="nav.dashboard">Dashboard</a>
-            <span class="sep" aria-hidden="true">›</span>
-            <a href="owner-dashboard.html#myMachinery" data-i18n="nav.myMachinery">My Machinery</a>
-            <span class="sep" aria-hidden="true">›</span>
-            <span data-i18n="addMachinery.breadcrumb">Add New Machinery</span>
-        </nav>
+        <!-- Top Utility Bar: Breadcrumb + Save & Exit + Live Sync Status -->
+        <div class="wizard-utility-bar">
+            <nav class="listing-breadcrumb" aria-label="Breadcrumb">
+                <a href="owner-dashboard.html" data-i18n="nav.dashboard">Dashboard</a>
+                <span class="sep" aria-hidden="true">›</span>
+                <a href="owner-dashboard.html#myMachinery" data-i18n="nav.myMachinery">My Machinery</a>
+                <span class="sep" aria-hidden="true">›</span>
+                <span data-i18n="addMachinery.breadcrumb">Add New Machinery</span>
+            </nav>
+
+            <div class="wizard-utility-actions">
+                <span id="wizardDraftStatus" class="wizard-draft-status" role="status" aria-live="polite">
+                    <span class="status-dot" aria-hidden="true"></span>
+                    <span id="wizardDraftStatusText">Ready to create listing</span>
+                </span>
+                <button type="button" id="wizardSaveExitTopBtn" class="btn-utility-exit">
+                    <svg class="mach-svg-icon mach-svg-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                    <span>Save &amp; Exit</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Owner Authorization Guard Banner (shown if unauthenticated) -->
+        <div id="ownerAuthGuardBanner" class="wizard-auth-banner" hidden role="alert">
+            <div>
+                <strong>Owner Sign-In Required to Publish &amp; Sync Drafts</strong>
+                <span>Log in with a verified Machinery Owner account to save cloud drafts and publish listings live on AgriMachConnect.</span>
+            </div>
+            <a href="login.html?redirect=add-machinery.html" class="btn btn-sm btn-accent">Sign In as Owner</a>
+        </div>
 
         <!-- Draft Resume Notice Banner -->
         <div id="draftNoticeBanner" class="draft-notice-banner" hidden>
@@ -87,8 +109,8 @@
                     <svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path><polyline points="14 2 14 8 20 8"></polyline><line x1="16" y1="13" x2="8" y2="13"></line><line x1="16" y1="17" x2="8" y2="17"></line></svg>
                 </span>
                 <div>
-                    <strong>Unsaved draft found</strong>
-                    <span>You have an unpublished machinery draft saved from <span id="draftSavedTime">recently</span>. Would you like to restore it?</span>
+                    <strong id="draftBannerHeading">Saved machinery draft found</strong>
+                    <span id="draftBannerSubtext">You have an unpublished draft saved at <span id="draftSavedTime">recently</span>. Resume where you left off or discard it.</span>
                 </div>
             </div>
             <div class="draft-notice-actions">
@@ -97,696 +119,895 @@
             </div>
         </div>
 
-        <!-- Hero Card -->
-        <section class="listing-hero-card">
-            <div class="listing-hero-badge">
-                <span class="hero-badge-icon" aria-hidden="true">
-                    <svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"></path><path d="M17 8h3l2 3"></path></svg>
-                </span>
-                <span data-i18n="addMachinery.portalTitle">MACHINERY OWNER LISTING PORTAL</span>
-            </div>
-            <h1 class="listing-hero-title" id="formTitle" data-i18n="addMachinery.heroTitle">List Your Machinery for Rent</h1>
-            <p class="listing-hero-subtitle" data-i18n="addMachinery.heroSubtitle">
-                Connect with verified local farmers within 25 km of Sullia. Publish accurate specifications, transparent pricing, and instant availability.
-            </p>
-            <div class="listing-hero-features">
-                <span class="hero-feature-pill"><span class="pill-icon" aria-hidden="true"><svg class="mach-svg-icon mach-svg-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span> Direct Farmer Bookings</span>
-                <span class="hero-feature-pill"><span class="pill-icon" aria-hidden="true"><svg class="mach-svg-icon mach-svg-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span> 0% Hidden Platform Fee</span>
-                <span class="hero-feature-pill"><span class="pill-icon" aria-hidden="true"><svg class="mach-svg-icon mach-svg-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span> 25 km Sullia Taluk Radius</span>
-                <span class="hero-feature-pill"><span class="pill-icon" aria-hidden="true"><svg class="mach-svg-icon mach-svg-sm" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"></polyline></svg></span> Real-Time In-App Chat</span>
+        <!-- Compact Premium SaaS Header Banner -->
+        <section class="listing-hero-card wizard-hero-compact">
+            <div class="wizard-hero-row">
+                <div>
+                    <div class="listing-hero-badge">
+                        <span class="hero-badge-icon" aria-hidden="true">
+                            <svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"></path><path d="M17 8h3l2 3"></path></svg>
+                        </span>
+                        <span data-i18n="addMachinery.portalTitle">MACHINERY OWNER LISTING PORTAL</span>
+                    </div>
+                    <h1 class="listing-hero-title" id="formTitle" data-i18n="addMachinery.heroTitle">List Your Machinery for Rent</h1>
+                    <p class="listing-hero-subtitle" id="wizardHeroSubtitle" data-i18n="addMachinery.heroSubtitle">
+                        Complete six guided steps to publish verified equipment, quantity inventory, operator schedules, and Sullia pickup/delivery terms.
+                    </p>
+                </div>
+                <div class="wizard-hero-step-badge" aria-live="polite">
+                    <span class="wizard-hero-step-label">Current Progress</span>
+                    <strong id="wizardStepCounterLabel">Step 1 of 6</strong>
+                </div>
             </div>
         </section>
 
-        <!-- Step-by-Step Progress Bar (Sticky Stepper) -->
-        <nav class="listing-stepper" aria-label="Listing creation steps">
-            <a href="#step1Section" class="step-item is-active" id="step1NavItem">
-                <span class="step-circle">1</span>
-                <span>Basic Details</span>
-            </a>
-            <span class="step-divider" aria-hidden="true"></span>
-            <a href="#step2Section" class="step-item" id="step2NavItem">
-                <span class="step-circle">2</span>
-                <span>Specifications</span>
-            </a>
-            <span class="step-divider" aria-hidden="true"></span>
-            <a href="#step3Section" class="step-item" id="step3NavItem">
-                <span class="step-circle">3</span>
-                <span>Photos</span>
-            </a>
-            <span class="step-divider" aria-hidden="true"></span>
-            <a href="#step4Section" class="step-item" id="step4NavItem">
-                <span class="step-circle">4</span>
-                <span>Pricing</span>
-            </a>
-            <span class="step-divider" aria-hidden="true"></span>
-            <a href="#step5Section" class="step-item" id="step5NavItem">
-                <span class="step-circle">5</span>
-                <span>Location & Map</span>
-            </a>
-            <span class="step-divider" aria-hidden="true"></span>
-            <a href="#step6Section" class="step-item" id="step6NavItem">
-                <span class="step-circle">6</span>
-                <span>Availability</span>
-            </a>
+        <!-- Six-Step Horizontal Progress Stepper -->
+        <nav class="listing-stepper wizard-stepper" aria-label="Listing creation steps">
+            <div class="wizard-progress-track" aria-hidden="true">
+                <div id="wizardProgressFill" class="wizard-progress-fill" style="width: 16.67%;"></div>
+            </div>
+            <div class="wizard-steps-row" role="tablist" aria-label="Add machinery steps">
+                <a href="?step=1" class="step-item is-active" id="step1NavItem" data-step="1" role="tab" aria-selected="true" aria-controls="step1Section">
+                    <span class="step-circle">1</span>
+                    <span class="step-label-group">
+                        <span class="step-label">Machinery Details</span>
+                        <span class="step-sub">Photos &amp; Specs</span>
+                    </span>
+                </a>
+                <span class="step-divider" aria-hidden="true"></span>
+                <a href="?step=2" class="step-item" id="step2NavItem" data-step="2" role="tab" aria-selected="false" aria-controls="step2Section">
+                    <span class="step-circle">2</span>
+                    <span class="step-label-group">
+                        <span class="step-label">Quantity &amp; Pricing</span>
+                        <span class="step-sub">Units &amp; Rates</span>
+                    </span>
+                </a>
+                <span class="step-divider" aria-hidden="true"></span>
+                <a href="?step=3" class="step-item" id="step3NavItem" data-step="3" role="tab" aria-selected="false" aria-controls="step3Section">
+                    <span class="step-circle">3</span>
+                    <span class="step-label-group">
+                        <span class="step-label">Availability</span>
+                        <span class="step-sub">Dates &amp; Holidays</span>
+                    </span>
+                </a>
+                <span class="step-divider" aria-hidden="true"></span>
+                <a href="?step=4" class="step-item" id="step4NavItem" data-step="4" role="tab" aria-selected="false" aria-controls="step4Section">
+                    <span class="step-circle">4</span>
+                    <span class="step-label-group">
+                        <span class="step-label">Operator Details</span>
+                        <span class="step-sub">Shift &amp; Schedule</span>
+                    </span>
+                </a>
+                <span class="step-divider" aria-hidden="true"></span>
+                <a href="?step=5" class="step-item" id="step5NavItem" data-step="5" role="tab" aria-selected="false" aria-controls="step5Section">
+                    <span class="step-circle">5</span>
+                    <span class="step-label-group">
+                        <span class="step-label">Delivery &amp; Location</span>
+                        <span class="step-sub">25 km Sullia Map</span>
+                    </span>
+                </a>
+                <span class="step-divider" aria-hidden="true"></span>
+                <a href="?step=6" class="step-item" id="step6NavItem" data-step="6" role="tab" aria-selected="false" aria-controls="step6Section">
+                    <span class="step-circle">6</span>
+                    <span class="step-label-group">
+                        <span class="step-label">Review &amp; Publish</span>
+                        <span class="step-sub">Verify &amp; Launch</span>
+                    </span>
+                </a>
+            </div>
+            <!-- Compact Mobile Progress Bar -->
+            <div class="wizard-mobile-progress">
+                <div class="wizard-mobile-progress-head">
+                    <strong id="wizardMobileStepTitle">Step 1 of 6: Machinery Details</strong>
+                    <span id="wizardMobileStepPct">17%</span>
+                </div>
+                <div class="wizard-mobile-bar-track">
+                    <div id="wizardMobileBarFill" class="wizard-mobile-bar-fill" style="width: 17%;"></div>
+                </div>
+            </div>
         </nav>
 
-        <!-- Main Form -->
-        <form id="machineryForm" novalidate>
+        <!-- Two-Column Workspace: Left Form Wizard + Right Live Machinery Preview -->
+        <div class="wizard-workspace-grid">
 
-            <!-- STEP 1: Basic Machinery Details -->
-            <section id="step1Section" class="listing-section-card" aria-labelledby="sec1Heading">
-                <div class="section-card-header">
-                    <div class="section-number-badge">01</div>
-                    <div class="section-title-wrap">
-                        <h2 id="sec1Heading" data-i18n="addMachinery.sec1Title">Basic Machinery Details</h2>
-                        <p data-i18n="addMachinery.sec1Subtitle">Enter primary identification, category, and descriptive details of your equipment.</p>
-                    </div>
-                </div>
+            <div class="wizard-main-column">
+                <form id="machineryForm" class="wizard-form" novalidate>
 
-                <div class="form-grid-2">
-                    <div class="form-group-custom">
-                        <label for="name">
-                            <span>Machinery Name <span class="req">*</span></span>
-                            <span class="field-hint">e.g. Tractor, Rotavator</span>
-                        </label>
-                        <div class="input-with-icon">
-                            <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"></path><path d="M17 8h3l2 3"></path></svg></span>
-                            <input id="name" class="custom-input" maxlength="200" placeholder="e.g. Mahindra 575 DI Sarpanch Tractor" required>
+                    <!-- =========================================================
+                         STEP 1 — Machinery Details (Category, Brand, Photos, Specs)
+                         ========================================================= -->
+                    <section id="step1Section" class="listing-section-card wizard-step is-active" data-step-panel="1" aria-labelledby="sec1Heading">
+                        <div class="section-card-header">
+                            <div class="section-number-badge">01</div>
+                            <div class="section-title-wrap">
+                                <h2 id="sec1Heading" data-i18n="addMachinery.sec1Title">Machinery Details</h2>
+                                <p data-i18n="addMachinery.sec1Subtitle">Select your machinery category, add equipment identifiers, upload clear photos, and highlight key specifications.</p>
+                            </div>
                         </div>
-                        <span id="nameError" class="field-error-text">Please enter the machinery name.</span>
-                    </div>
 
-                    <div class="form-group-custom">
-                        <label for="type">
-                            <span>Category <span class="req">*</span></span>
-                            <span class="field-hint">Select standard equipment type</span>
-                        </label>
-                        <div class="input-with-icon">
-                            <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"></rect><rect x="14" y="3" width="7" height="7" rx="1.5"></rect><rect x="3" y="14" width="7" height="7" rx="1.5"></rect><rect x="14" y="14" width="7" height="7" rx="1.5"></rect></svg></span>
-                            <select id="type" class="custom-select" required>
+                        <!-- Category Cards Grid (Synced cleanly with #type select) -->
+                        <div class="form-group-custom">
+                            <label for="type">
+                                <span>Machinery Category <span class="req">*</span></span>
+                                <span class="field-hint">Choose an agricultural category below</span>
+                            </label>
+                            <div id="categoryCardsGrid" class="category-cards-grid" role="radiogroup" aria-label="Machinery category cards">
+                                <!-- Populated interactively by add-machinery.js with custom vector SVG icons -->
+                            </div>
+                            <select id="type" class="custom-select sr-only-select" required aria-hidden="true" tabindex="-1">
                                 <option value="" disabled selected>Choose a category</option>
                                 <option value="Tractor">Tractor</option>
+                                <option value="Mini Tractor">Mini Tractor</option>
                                 <option value="Harvester">Harvester</option>
+                                <option value="Rice Harvester">Rice Harvester</option>
                                 <option value="Tiller / Rotavator">Tiller / Rotavator</option>
+                                <option value="Rotavator">Rotavator</option>
                                 <option value="Power Tiller">Power Tiller</option>
+                                <option value="Grass Cutter">Grass Cutter</option>
+                                <option value="Water Pump">Water Pump</option>
+                                <option value="Power Sprayer">Power Sprayer</option>
                                 <option value="Adike (Arecanut) Sprayer">Adike (Arecanut) Sprayer</option>
                                 <option value="Agricultural Drone">Agricultural Drone</option>
+                                <option value="Seed Drill">Seed Drill</option>
                                 <option value="Trailer">Trailer</option>
                                 <option value="Other Machinery">Other Machinery</option>
                             </select>
+                            <span id="typeError" class="field-error-text">Please select a machinery category.</span>
                         </div>
-                        <span id="typeError" class="field-error-text">Please select a machinery category.</span>
-                    </div>
-                </div>
 
-                <div class="form-grid-2" style="margin-top: 18px;">
-                    <div class="form-group-custom">
-                        <label for="brand">
-                            <span>Brand / Manufacturer</span>
-                            <span class="field-hint">Optional</span>
-                        </label>
-                        <div class="input-with-icon">
-                            <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg></span>
-                            <input id="brand" class="custom-input" maxlength="100" placeholder="e.g. Mahindra, Kubota, VST, John Deere">
-                        </div>
-                    </div>
-
-                    <div class="form-group-custom">
-                        <label for="model">
-                            <span>Model Number</span>
-                            <span class="field-hint">Optional</span>
-                        </label>
-                        <div class="input-with-icon">
-                            <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><line x1="4" y1="9" x2="20" y2="9"></line><line x1="4" y1="15" x2="20" y2="15"></line><line x1="10" y1="3" x2="8" y2="21"></line><line x1="16" y1="3" x2="14" y2="21"></line></svg></span>
-                            <input id="model" class="custom-input" maxlength="100" placeholder="e.g. 575 DI XP Plus, B2741">
-                        </div>
-                    </div>
-                </div>
-
-                <div class="form-group-custom" style="margin-top: 18px;">
-                    <label for="description">
-                        <span>Description & Highlights</span>
-                        <span class="field-hint">Condition, attachments, driver availability</span>
-                    </label>
-                    <textarea id="description" class="custom-textarea" maxlength="2000" rows="4" placeholder="Detail your machinery's working condition, horsepower rating, included attachments (e.g. cultivator, trolley), operator availability, and any special guidelines for farmers."></textarea>
-                    <div class="char-count-wrap">
-                        <span id="descCharCount">0</span> / 2000 characters
-                    </div>
-                </div>
-            </section>
-
-            <!-- STEP 2: Specifications & Condition -->
-            <section id="step2Section" class="listing-section-card" aria-labelledby="sec2Heading">
-                <div class="section-card-header">
-                    <div class="section-number-badge">02</div>
-                    <div class="section-title-wrap">
-                        <h2 id="sec2Heading" data-i18n="addMachinery.sec2Title">Technical Specifications</h2>
-                        <p data-i18n="addMachinery.sec2Subtitle">Provide technical attributes to help farmers confirm compatibility with their crops.</p>
-                    </div>
-                </div>
-
-                <div class="form-grid-2">
-                    <div class="form-group-custom">
-                        <label for="condition">
-                            <span>Equipment Condition</span>
-                            <span class="field-hint">Current operational state</span>
-                        </label>
-                        <div class="input-with-icon">
-                            <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg></span>
-                            <input id="condition" class="custom-input" list="conditionSuggestions" maxlength="100" placeholder="e.g. Excellent Working Condition">
-                            <datalist id="conditionSuggestions">
-                                <option value="Like New (Under 1 Year)"></option>
-                                <option value="Excellent Working Condition"></option>
-                                <option value="Good Condition - Regularly Serviced"></option>
-                                <option value="Field-Tested & Ready"></option>
-                            </datalist>
-                        </div>
-                    </div>
-
-                    <div class="form-group-custom">
-                        <label for="supportedFeatures">
-                            <span>Key Features & Implements</span>
-                            <span class="field-hint">Comma-separated</span>
-                        </label>
-                        <div class="input-with-icon">
-                            <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg></span>
-                            <input id="supportedFeatures" class="custom-input" maxlength="600" placeholder="e.g. 4WD Drive, Power Steering, AC Cabin">
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Quick-Add Feature Chips -->
-                <div style="margin-top: 14px;">
-                    <span style="font-size: 0.82rem; font-weight: 700; color: var(--mach-text-muted); text-transform: uppercase; letter-spacing: 0.04em;">
-                        Quick-Add Features for Selected Category:
-                    </span>
-                    <div id="featureChipsContainer" class="feature-chips-container" role="group" aria-label="Quick add feature chips">
-                        <!-- Populated dynamically based on category -->
-                    </div>
-                </div>
-
-                <!-- Category Specification Fields (Dynamic via owner.js) -->
-                <div id="categorySpecificationWrapper" style="margin-top: 22px;">
-                    <div id="categorySpecificationFields" class="form-grid-2"></div>
-                </div>
-            </section>
-
-            <!-- STEP 3: Machinery Photos -->
-            <section id="step3Section" class="listing-section-card" aria-labelledby="sec3Heading">
-                <div class="section-card-header">
-                    <div class="section-number-badge">03</div>
-                    <div class="section-title-wrap">
-                        <h2 id="sec3Heading" data-i18n="addMachinery.sec3Title">Machinery Photos</h2>
-                        <p data-i18n="addMachinery.sec3Subtitle">Real, high-resolution equipment photos build farmer trust and receive 3x more bookings.</p>
-                    </div>
-                </div>
-
-                <div style="margin-bottom:14px;padding:10px 14px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;color:#065f46;font-size:0.86rem;line-height:1.45;">
-                    <strong>Strict Agricultural AI Verification:</strong> Only genuine agricultural machinery, farm implements, and farming equipment are allowed. Unrelated items (vehicles, phones, furniture, electronics) are automatically blocked or sent for Admin review.
-                </div>
-
-                <!-- Large Drag & Drop Upload Area with Prominent Green Button -->
-                <div id="photoDropzone" class="photo-dropzone" tabindex="0" role="button" aria-label="Upload machinery photos">
-                    <div class="dropzone-icon-circle" aria-hidden="true">
-                        <svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                            <polyline points="17 8 12 3 7 8"></polyline>
-                            <line x1="12" y1="3" x2="12" y2="15"></line>
-                        </svg>
-                    </div>
-                    <h3 class="dropzone-title">Drag & drop your equipment photos here</h3>
-                    <p class="dropzone-subtitle">or click the button below to browse photos from your device</p>
-
-                    <!-- Prominent Green Upload Photos Button -->
-                    <button type="button" id="uploadPhotosBtn" class="btn btn-accent btn-prominent-upload" aria-label="Upload photos from your device">
-                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                            <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                            <polyline points="21 15 16 10 5 21"></polyline>
-                        </svg>
-                        <span data-i18n="addMachinery.uploadPhotos">Upload Photos</span>
-                    </button>
-
-                    <div class="dropzone-specs-row">
-                        <span class="dropzone-spec-pill">Supports JPG, JPEG, PNG, WebP</span>
-                        <span class="dropzone-spec-pill">Up to 3 MB per image</span>
-                        <span class="dropzone-spec-pill">Multiple photos supported</span>
-                    </div>
-
-                    <!-- Native file input with accessible visually-hidden styling -->
-                    <input id="machinePhoto" type="file" multiple accept="image/jpeg,image/png,image/webp,image/jpg" class="visually-hidden-file-input" tabindex="-1" aria-hidden="true">
-                </div>
-
-                <!-- Validation and Error Notice Box -->
-                <div id="photoUploadError" class="photo-error-box" style="display: none;" role="alert"></div>
-
-                <!-- Upload Progress Indicator -->
-                <div id="uploadProgressBar" class="upload-progress-container" hidden>
-                    <div id="uploadProgressFill" class="upload-progress-fill"></div>
-                </div>
-
-                <!-- Photo Gallery Toolbar & Header (Image Count & Quick Actions) -->
-                <div id="photoGalleryHeader" class="photo-gallery-header" style="display: none;">
-                    <div class="photo-count-badge">
-                        <span class="photo-count-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg></span>
-                        <span id="photoCountText">0 Photos Uploaded</span>
-                    </div>
-                    <div class="photo-gallery-actions">
-                        <button type="button" id="addMorePhotosBtn" class="btn btn-sm btn-outline-emerald">
-                            <span>＋ Add More Photos</span>
-                        </button>
-                        <button type="button" id="clearAllPhotosBtn" class="btn btn-sm btn-outline-danger">
-                            <span>Clear All</span>
-                        </button>
-                    </div>
-                </div>
-
-                <!-- Multiple Photo Gallery Preview Grid -->
-                <div id="multiPhotoGrid" class="multi-photo-grid" hidden></div>
-
-                <!-- Single Primary / Category Preview Fallback -->
-                <div id="photoDefaultPlaceholderWrap" style="margin-top: 20px;">
-                    <div class="photo-preview-grid">
-                        <div class="photo-preview-card">
-                            <span class="photo-primary-badge">CATEGORY EXAMPLE</span>
-                            <div id="machineryPhotoPreview" style="width: 100%; height: 100%;">
-                                <!-- Dynamically filled with image or category placeholder -->
+                        <div class="form-grid-2" style="margin-top: 20px;">
+                            <div class="form-group-custom">
+                                <label for="name">
+                                    <span>Machinery Name <span class="req">*</span></span>
+                                    <span class="field-hint">Shown as headline in search</span>
+                                </label>
+                                <div class="input-with-icon">
+                                    <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M5 17h11a3 3 0 0 0 3-3v-3h-5l-2-4H8l-2 4H4a2 2 0 0 0-2 2v1a3 3 0 0 0 3 3Zm1-7h4l1 2H5l1-2Zm-2 7a2 2 0 1 1 0-4 2 2 0 0 1 0 4Zm13 0a2 2 0 1 1 0-4 2 2 0 0 1 0 4Z"></path><path d="M17 8h3l2 3"></path></svg></span>
+                                    <input id="name" class="custom-input" maxlength="200" placeholder="e.g. Mahindra 575 DI XP Plus Tractor" required>
+                                </div>
+                                <span id="nameError" class="field-error-text">Please enter a descriptive machinery name.</span>
                             </div>
-                            <button type="button" id="removeMachinePhoto" class="photo-remove-btn" aria-label="Remove uploaded photo" title="Remove photo" hidden>✕</button>
+
+                            <div class="form-group-custom">
+                                <label for="condition">
+                                    <span>Equipment Condition</span>
+                                    <span class="field-hint">Current operational state</span>
+                                </label>
+                                <div class="input-with-icon">
+                                    <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg></span>
+                                    <input id="condition" class="custom-input" list="conditionSuggestions" maxlength="100" placeholder="e.g. Excellent Working Condition">
+                                    <datalist id="conditionSuggestions">
+                                        <option value="Like New (Under 1 Year)"></option>
+                                        <option value="Excellent Working Condition"></option>
+                                        <option value="Good Condition - Regularly Serviced"></option>
+                                        <option value="Field-Tested &amp; Ready"></option>
+                                    </datalist>
+                                </div>
+                            </div>
                         </div>
-                    </div>
-                </div>
-            </section>
 
-            <!-- STEP 4: Rental Pricing -->
-            <section id="step4Section" class="listing-section-card" aria-labelledby="sec4Heading">
-                <div class="section-card-header">
-                    <div class="section-number-badge">04</div>
-                    <div class="section-title-wrap">
-                        <h2 id="sec4Heading" data-i18n="addMachinery.sec4Title">Rental Pricing</h2>
-                        <p data-i18n="addMachinery.sec4Subtitle">Set transparent, competitive rates for local farmers in Sullia taluk.</p>
-                    </div>
-                </div>
+                        <div class="form-grid-2" style="margin-top: 16px;">
+                            <div class="form-group-custom">
+                                <label for="brand">
+                                    <span>Brand / Manufacturer</span>
+                                    <span class="field-hint">Helps farmers filter by brand</span>
+                                </label>
+                                <div class="input-with-icon">
+                                    <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path><line x1="7" y1="7" x2="7.01" y2="7"></line></svg></span>
+                                    <input id="brand" class="custom-input" maxlength="100" placeholder="e.g. Mahindra, Kubota, VST, Honda">
+                                </div>
+                            </div>
 
-                <div class="form-grid-2">
-                    <div class="form-group-custom">
-                        <label for="price">
-                            <span>Rental Rate (₹) <span class="req">*</span></span>
-                            <span class="field-hint">Indian Rupees</span>
-                        </label>
-                        <div class="input-with-icon">
-                            <span class="field-icon" aria-hidden="true" style="font-weight: 800; color: #047857;">₹</span>
-                            <input id="price" class="custom-input" type="number" min="1" step="0.01" placeholder="e.g. 1200" required>
+                            <div class="form-group-custom">
+                                <label for="model">
+                                    <span>Model Number</span>
+                                    <span class="field-hint">Separate models = separate listings</span>
+                                </label>
+                                <div class="input-with-icon">
+                                    <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><line x1="4" y1="9" x2="20" y2="9"></line><line x1="4" y1="15" x2="20" y2="15"></line><line x1="10" y1="3" x2="8" y2="21"></line><line x1="16" y1="3" x2="14" y2="21"></line></svg></span>
+                                    <input id="model" class="custom-input" maxlength="100" placeholder="e.g. 575 DI XP Plus, B2741">
+                                </div>
+                            </div>
                         </div>
-                        <span id="priceError" class="field-error-text">Please enter a valid rental rate.</span>
-                    </div>
 
-                    <div class="form-group-custom">
-                        <label for="priceUnit">
-                            <span>Pricing Unit <span class="req">*</span></span>
-                            <span class="field-hint">Billing cycle</span>
-                        </label>
-                        <div class="input-with-icon">
-                            <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg></span>
-                            <select id="priceUnit" class="custom-select" required>
+                        <div class="form-group-custom" style="margin-top: 16px;">
+                            <label for="description">
+                                <span>Description &amp; Highlights</span>
+                                <span class="field-hint">Included implements, fuel terms, field suitability</span>
+                            </label>
+                            <textarea id="description" class="custom-textarea" maxlength="2000" rows="3" placeholder="Detail your machinery's working condition, crop suitability (paddy, arecanut, orchard), attachments included, and any operating tips."></textarea>
+                            <div class="char-count-wrap">
+                                <span id="descCharCount">0</span> / 2000 characters
+                            </div>
+                        </div>
+
+                        <!-- Supported Machinery Specifications -->
+                        <div class="wizard-subsection-block">
+                            <div class="wizard-subsection-head">
+                                <h3>Supported Specifications &amp; Implements</h3>
+                                <span>Select quick features or enter category specifications</span>
+                            </div>
+
+                            <div class="form-group-custom">
+                                <label for="supportedFeatures">
+                                    <span>Key Features &amp; Attachments</span>
+                                    <span class="field-hint">Comma-separated or click chips below</span>
+                                </label>
+                                <div class="input-with-icon">
+                                    <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><line x1="4" y1="21" x2="4" y2="14"></line><line x1="4" y1="10" x2="4" y2="3"></line><line x1="12" y1="21" x2="12" y2="12"></line><line x1="12" y1="8" x2="12" y2="3"></line><line x1="20" y1="21" x2="20" y2="16"></line><line x1="20" y1="12" x2="20" y2="3"></line><line x1="1" y1="14" x2="7" y2="14"></line><line x1="9" y1="8" x2="15" y2="8"></line><line x1="17" y1="16" x2="23" y2="16"></line></svg></span>
+                                    <input id="supportedFeatures" class="custom-input" maxlength="600" placeholder="e.g. 4WD Drive, Power Steering, Dual Clutch">
+                                </div>
+                            </div>
+
+                            <div id="featureChipsContainer" class="feature-chips-container" role="group" aria-label="Quick add feature chips" style="margin-top: 10px;"></div>
+
+                            <div id="categorySpecificationWrapper" style="margin-top: 16px;">
+                                <div id="categorySpecificationFields" class="form-grid-2"></div>
+                            </div>
+                        </div>
+
+                        <!-- Machinery Photographs (Drag & Drop + Reorder + Replace + Remove) -->
+                        <div class="wizard-subsection-block" id="photosBlock">
+                            <div class="wizard-subsection-head">
+                                <h3>Machinery Photographs <span class="req">*</span></h3>
+                                <span>Upload clear photos · Reorder cards so your best angle is first</span>
+                            </div>
+
+                            <div class="ai-verify-notice-box">
+                                <svg class="mach-svg-icon mach-svg-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path><polyline points="9 12 11 14 15 10"></polyline></svg>
+                                <span><strong>Agricultural AI Verification:</strong> Upload authentic photos of agricultural machinery. Non-agricultural items are rejected or routed to Admin review.</span>
+                            </div>
+
+                            <div id="photoDropzone" class="photo-dropzone" tabindex="0" role="button" aria-label="Upload machinery photos">
+                                <div class="dropzone-icon-circle" aria-hidden="true">
+                                    <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                        <polyline points="17 8 12 3 7 8"></polyline>
+                                        <line x1="12" y1="3" x2="12" y2="15"></line>
+                                    </svg>
+                                </div>
+                                <h3 class="dropzone-title">Drag &amp; drop equipment photos here</h3>
+                                <p class="dropzone-subtitle">or click to browse from your phone or computer</p>
+
+                                <button type="button" id="uploadPhotosBtn" class="btn btn-accent btn-prominent-upload" aria-label="Upload photos from your device">
+                                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                        <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                                        <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                                        <polyline points="21 15 16 10 5 21"></polyline>
+                                    </svg>
+                                    <span data-i18n="addMachinery.uploadPhotos">Upload Photos</span>
+                                </button>
+
+                                <div class="dropzone-specs-row">
+                                    <span class="dropzone-spec-pill">JPG, JPEG, PNG, WebP</span>
+                                    <span class="dropzone-spec-pill">Max 3 MB per image</span>
+                                    <span class="dropzone-spec-pill">Reorder &amp; set cover photo</span>
+                                </div>
+
+                                <input id="machinePhoto" type="file" multiple accept="image/jpeg,image/png,image/webp,image/jpg" class="visually-hidden-file-input" tabindex="-1" aria-hidden="true">
+                            </div>
+
+                            <div id="photoUploadError" class="photo-error-box" style="display: none;" role="alert"></div>
+
+                            <div id="uploadProgressBar" class="upload-progress-container" hidden>
+                                <div id="uploadProgressFill" class="upload-progress-fill"></div>
+                            </div>
+
+                            <div id="photoGalleryHeader" class="photo-gallery-header" style="display: none;">
+                                <div class="photo-count-badge">
+                                    <span class="photo-count-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg></span>
+                                    <span id="photoCountText">0 Photos Selected</span>
+                                </div>
+                                <div class="photo-gallery-actions">
+                                    <button type="button" id="addMorePhotosBtn" class="btn btn-sm btn-outline-emerald">＋ Add More</button>
+                                    <button type="button" id="clearAllPhotosBtn" class="btn btn-sm btn-outline-danger">Clear All</button>
+                                </div>
+                            </div>
+
+                            <div id="multiPhotoGrid" class="multi-photo-grid" hidden></div>
+
+                            <div id="photoDefaultPlaceholderWrap" style="margin-top: 16px;">
+                                <div class="photo-preview-grid">
+                                    <div class="photo-preview-card">
+                                        <span class="photo-primary-badge">CATEGORY EXAMPLE</span>
+                                        <div id="machineryPhotoPreview" style="width: 100%; height: 100%;"></div>
+                                        <button type="button" id="removeMachinePhoto" class="photo-remove-btn" aria-label="Remove uploaded photo" title="Remove photo" hidden>✕</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- =========================================================
+                         STEP 2 — Quantity & Pricing
+                         ========================================================= -->
+                    <section id="step2Section" class="listing-section-card wizard-step" data-step-panel="2" aria-labelledby="sec2Heading" hidden>
+                        <div class="section-card-header">
+                            <div class="section-number-badge">02</div>
+                            <div class="section-title-wrap">
+                                <h2 id="sec2Heading" data-i18n="addMachinery.sec4Title">Quantity &amp; Rental Pricing</h2>
+                                <p data-i18n="addMachinery.sec4Subtitle">Set how many identical units you offer and choose hourly, daily, or weekly billing rates.</p>
+                            </div>
+                        </div>
+
+                        <div class="wizard-unlimited-banner">
+                            <svg class="mach-svg-icon mach-svg-sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="m9 12 2 2 4-4"></path></svg>
+                            <span><strong>Unlimited Listings Enabled:</strong> Group identical machines under Quantity below. List different brands or models as separate listings.</span>
+                        </div>
+
+                        <!-- Quantity Stepper Block -->
+                        <div class="form-group-custom" style="margin-top: 18px;">
+                            <label for="totalQuantity">
+                                <span>Total Quantity (Identical Units) <span class="req">*</span></span>
+                                <span class="field-hint">Farmers can book 1 or multiple available units</span>
+                            </label>
+                            <div class="wizard-qty-stepper">
+                                <button type="button" id="qtyDecBtn" class="qty-step-btn" aria-label="Decrease quantity">−</button>
+                                <input id="totalQuantity" class="custom-input qty-step-input" type="number" min="1" max="10000" step="1" value="1" required>
+                                <button type="button" id="qtyIncBtn" class="qty-step-btn" aria-label="Increase quantity">+</button>
+                                <span class="qty-unit-caption" id="qtyUnitCaption">1 identical unit available in stock</span>
+                            </div>
+                            <span id="quantityError" class="field-error-text">Please enter a whole number quantity of at least 1 unit.</span>
+                        </div>
+
+                        <!-- Rental Rate & Pricing Unit -->
+                        <div class="form-grid-2" style="margin-top: 20px;">
+                            <div class="form-group-custom">
+                                <label for="price">
+                                    <span>Rental Rate (₹) <span class="req">*</span></span>
+                                    <span class="field-hint">Per machine unit</span>
+                                </label>
+                                <div class="input-with-icon">
+                                    <span class="field-icon" aria-hidden="true" style="font-weight: 800; color: #087F5B;">₹</span>
+                                    <input id="price" class="custom-input" type="number" min="1" step="0.01" placeholder="e.g. 1200" required>
+                                </div>
+                                <span id="priceError" class="field-error-text">Please enter a positive rental rate greater than ₹0.</span>
+                            </div>
+
+                            <div class="form-group-custom">
+                                <label for="securityDeposit">
+                                    <span>Refundable Security Deposit (₹)</span>
+                                    <span class="field-hint">Optional · Shown to farmers upfront</span>
+                                </label>
+                                <div class="input-with-icon">
+                                    <span class="field-icon" aria-hidden="true" style="font-weight: 800; color: #103D30;">₹</span>
+                                    <input id="securityDeposit" class="custom-input" type="number" min="0" step="0.01" placeholder="e.g. 1000 (optional)">
+                                </div>
+                                <span id="depositError" class="field-error-text">Security deposit must be ₹0 or a positive amount.</span>
+                            </div>
+                        </div>
+
+                        <div class="form-group-custom" style="margin-top: 18px;">
+                            <label for="priceUnit">
+                                <span>Billing Pricing Unit <span class="req">*</span></span>
+                                <span class="field-hint">Choose Hour, Day, or Week</span>
+                            </label>
+                            <div id="pricingUnitCards" class="pricing-unit-cards" role="radiogroup" aria-label="Pricing unit">
+                                <button type="button" class="pricing-unit-card" data-unit="hour" role="radio" aria-checked="false">
+                                    <strong>Per Hour</strong>
+                                    <span>Best for tillers, pumps, &amp; sprayers</span>
+                                </button>
+                                <button type="button" class="pricing-unit-card is-selected" data-unit="day" role="radio" aria-checked="true">
+                                    <span class="unit-badge-pop">Most Popular</span>
+                                    <strong>Per Day</strong>
+                                    <span>Full-day tractor &amp; harvester rate</span>
+                                </button>
+                                <button type="button" class="pricing-unit-card" data-unit="week" role="radio" aria-checked="false">
+                                    <strong>Per Week</strong>
+                                    <span>7-day seasonal farm contracts</span>
+                                </button>
+                            </div>
+                            <select id="priceUnit" class="custom-select sr-only-select" required aria-hidden="true" tabindex="-1">
                                 <option value="day" selected>Per day (Most popular)</option>
                                 <option value="hour">Per hour</option>
                                 <option value="week">Per week</option>
                             </select>
                         </div>
-                    </div>
-                </div>
 
-                <!-- Dynamic Pricing Insight Box -->
-                <div id="pricingInsightCard" class="pricing-insight-card">
-                    <span class="pricing-insight-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path></svg></span>
-                    <div class="pricing-insight-content">
-                        <strong>Pricing Guidance & Projections</strong>
-                        <p id="pricingInsightText">Enter your rental price to see estimated farmer bookings and standard revenue projections.</p>
-                    </div>
-                </div>
-
-                <!-- Optional Operator Service Section -->
-                <div class="operator-service-section" id="operatorServiceSection" aria-labelledby="operatorServiceHeading">
-                    <div class="operator-service-header">
-                        <div class="operator-service-title-wrap">
-                            <span class="operator-service-icon" aria-hidden="true">
-                                <svg class="mach-svg-icon" viewBox="0 0 24 24">
-                                    <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
-                                    <circle cx="9" cy="7" r="4"></circle>
-                                    <polyline points="16 11 18 13 22 9"></polyline>
-                                </svg>
-                            </span>
-                            <div>
-                                <h3 id="operatorServiceHeading" data-i18n="addMachinery.operatorServiceTitle">Operator Service</h3>
-                                <p>Optionally provide an experienced equipment operator alongside your machinery rental.</p>
+                        <!-- Live Pricing Summary -->
+                        <div id="pricingInsightCard" class="pricing-insight-card">
+                            <span class="pricing-insight-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M9 18h6"></path><path d="M10 22h4"></path><path d="M15.09 14c.18-.98.65-1.74 1.41-2.5A4.65 4.65 0 0 0 18 8 6 6 0 0 0 6 8c0 1 .23 2.23 1.5 3.5A4.61 4.61 0 0 1 8.91 14"></path></svg></span>
+                            <div class="pricing-insight-content">
+                                <strong>Live Pricing &amp; Fleet Earnings Summary</strong>
+                                <p id="pricingInsightText">Enter your rental rate to preview single-unit and multi-unit revenue projections.</p>
+                                <div id="livePricingSummaryBreakdown" class="wizard-pricing-breakdown"></div>
                             </div>
                         </div>
-                    </div>
+                    </section>
 
-                    <label class="operator-toggle-card" for="operatorAvailable">
-                        <div class="operator-toggle-copy">
-                            <strong>Operator Available</strong>
-                            <span id="operatorAvailabilityHint">No operator service offered. Farmers will book machinery only.</span>
+                    <!-- =========================================================
+                         STEP 3 — Machinery Availability & Blocked Dates Calendar
+                         ========================================================= -->
+                    <section id="step3Section" class="listing-section-card wizard-step" data-step-panel="3" aria-labelledby="sec3Heading" hidden>
+                        <div class="section-card-header">
+                            <div class="section-number-badge">03</div>
+                            <div class="section-title-wrap">
+                                <h2 id="sec3Heading" data-i18n="addMachinery.sec6Title">Machinery Availability &amp; Calendar</h2>
+                                <p data-i18n="addMachinery.sec6Subtitle">Define open rental dates, operating hours, and block holidays or personal-use dates separately from farmer bookings.</p>
+                            </div>
                         </div>
-                        <span class="operator-checkbox-control">
-                            <input id="operatorAvailable" type="checkbox">
-                            <span class="operator-checkbox-label">Offer Operator</span>
-                        </span>
-                    </label>
 
-                    <div id="operatorServiceFields" class="operator-service-fields" hidden>
                         <div class="form-grid-2">
                             <div class="form-group-custom">
-                                <label for="operatorPrice">
-                                    <span>Operator Charge (₹) <span class="req">*</span></span>
-                                    <span class="field-hint">Separate from machinery rate</span>
+                                <label for="availabilityStartDate">
+                                    <span>Available From Date</span>
+                                    <span class="field-hint">Optional window start</span>
                                 </label>
-                                <div class="input-with-icon">
-                                    <span class="field-icon" aria-hidden="true" style="font-weight: 800; color: #087F5B;">₹</span>
-                                    <input id="operatorPrice" class="custom-input" type="number" min="1" step="0.01" placeholder="e.g. 500">
-                                </div>
-                                <span id="operatorPriceError" class="field-error-text">Please enter a valid positive operator charge.</span>
+                                <input id="availabilityStartDate" class="custom-input" type="date">
                             </div>
 
                             <div class="form-group-custom">
-                                <label for="operatorPriceUnit">
-                                    <span>Pricing Type <span class="req">*</span></span>
-                                    <span class="field-hint">Operator billing unit</span>
+                                <label for="availabilityEndDate">
+                                    <span>Available Through Date</span>
+                                    <span class="field-hint">Optional window end</span>
                                 </label>
-                                <div class="input-with-icon">
-                                    <span class="field-icon" aria-hidden="true">
-                                        <svg class="mach-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg>
-                                    </span>
-                                    <select id="operatorPriceUnit" class="custom-select">
-                                        <option value="hour">Per Hour</option>
-                                        <option value="day" selected>Per Day</option>
-                                        <option value="week">Per Week</option>
+                                <input id="availabilityEndDate" class="custom-input" type="date">
+                            </div>
+                        </div>
+                        <span id="dateRangeError" class="field-error-text">Availability end date cannot be earlier than start date.</span>
+
+                        <div class="form-grid-2" style="margin-top: 16px;">
+                            <div class="form-group-custom">
+                                <label for="availabilityStartTime">
+                                    <span>Daily Operational Start</span>
+                                    <span class="field-hint">e.g. 07:00 AM</span>
+                                </label>
+                                <input id="availabilityStartTime" class="custom-input" type="time">
+                            </div>
+
+                            <div class="form-group-custom">
+                                <label for="availabilityEndTime">
+                                    <span>Daily Operational End</span>
+                                    <span class="field-hint">e.g. 07:00 PM</span>
+                                </label>
+                                <input id="availabilityEndTime" class="custom-input" type="time">
+                            </div>
+                        </div>
+                        <span id="timeRangeError" class="field-error-text">Daily operational end time must be later than start time.</span>
+
+                        <!-- Instant Availability Switch -->
+                        <div class="availability-toggle-card" style="margin-top: 18px;">
+                            <div class="toggle-info">
+                                <strong>Available for Instant Booking</strong>
+                                <span>When enabled, local farmers can discover and request bookings for available dates immediately.</span>
+                            </div>
+                            <label class="switch-ui" aria-label="Toggle machinery availability">
+                                <input id="availability" type="checkbox" checked>
+                                <span class="switch-slider"></span>
+                            </label>
+                        </div>
+
+                        <!-- Interactive Machinery Blocked-Dates Calendar -->
+                        <div class="wizard-calendar-card" style="margin-top: 18px;">
+                            <div class="wizard-calendar-header">
+                                <div>
+                                    <h3>Holiday &amp; Personal-Use Blocked Dates</h3>
+                                    <p>Click dates below to mark machinery unavailable for festivals, servicing, or personal farm work. Existing confirmed bookings are automatically protected.</p>
+                                </div>
+                                <div class="wizard-block-type-picker">
+                                    <label for="machineryBlockTypeSelect" class="sr-only-label">Block reason</label>
+                                    <select id="machineryBlockTypeSelect" class="custom-select custom-select-sm">
+                                        <option value="holiday">Holiday / Festival</option>
+                                        <option value="personal">Personal Farm Use</option>
+                                        <option value="blocked">Maintenance / Unavailable</option>
                                     </select>
+                                    <input id="machineryBlockReasonInput" type="text" class="custom-input custom-input-sm" maxlength="80" placeholder="Optional note (e.g. Temple festival)">
                                 </div>
                             </div>
-                        </div>
 
-                        <div class="form-group-custom" style="margin-top: 16px;">
-                            <label for="operatorExperience">
-                                <span>Operator Experience (optional)</span>
-                                <span class="field-hint">Years of field work or certifications</span>
-                            </label>
-                            <input id="operatorExperience" class="custom-input" type="text" maxlength="200" placeholder="e.g. 6+ years tractor &amp; rotavator experience">
-                        </div>
+                            <div id="machineryBlockedCalendarHost" class="wizard-machinery-calendar"></div>
 
-                        <div class="form-group-custom" style="margin-top: 16px;">
-                            <label for="operatorDescription">
-                                <span>Operator Description</span>
-                                <span class="field-hint">Optional experience or shift notes</span>
-                            </label>
-                            <textarea id="operatorDescription" class="custom-textarea" maxlength="1000" rows="3" placeholder="e.g. Trained operator with 5+ years of paddy and arecanut field experience (daytime shifts)."></textarea>
-                        </div>
-
-                        <div class="operator-calendar-block" style="margin-top: 18px;">
-                            <div class="operator-calendar-head">
-                                <strong>Operator Availability Calendar &amp; Working Schedule</strong>
-                                <span class="field-hint">Select working days, shift hours, breaks, and blocked dates within machinery availability</span>
-                            </div>
-                            <div id="operatorScheduleCalendarHost"></div>
-                        </div>
-
-                        <div id="operatorPricingInsight" class="operator-pricing-insight">
-                            Operator charges apply only when the farmer selects With Operator. Weekly operator pricing uses a 7-day period.
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- STEP 5: Pickup Location & Interactive Map -->
-            <section id="step5Section" class="listing-section-card" aria-labelledby="sec5Heading">
-                <div class="section-card-header">
-                    <div class="section-number-badge">05</div>
-                    <div class="section-title-wrap">
-                        <h2 id="sec5Heading" data-i18n="addMachinery.sec5Title">Pickup Location & Interactive Map</h2>
-                        <p data-i18n="addMachinery.sec5Subtitle">Pinpoint where the machinery will be collected or delivered. Must be within 25 km of Sullia.</p>
-                    </div>
-                </div>
-
-                <!-- Search Input Row -->
-                <div class="location-search-bar">
-                    <div class="input-with-icon" style="flex: 1;">
-                        <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg></span>
-                        <input id="location" class="custom-input" maxlength="200" placeholder="Search village, Gram Panchayat or address near Sullia" autocomplete="off" aria-describedby="pickupSearchHelp" required>
-                    </div>
-                    <button type="button" class="btn-current-location" id="useCurrentPickupLocation">
-                        <span class="mach-btn-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path><circle cx="12" cy="12" r="8"></circle></svg></span>
-                        <span>Use My Location</span>
-                    </button>
-                </div>
-                <span id="locationError" class="field-error-text">Please search or click on the map to set your pickup location.</span>
-
-                <p id="pickupSearchHelp" style="font-size: 0.84rem; color: #64748b; margin: 4px 0 12px;">
-                    Search for a village, Gram Panchayat or address near Sullia, or click and drag the green pin on the map.
-                </p>
-
-                <!-- Search Suggestions Dropdown -->
-                <div id="pickupSearchResults" class="location-search-results" role="listbox" aria-label="Pickup location search results" hidden></div>
-
-                <!-- Interactive Leaflet Map (Default OpenStreetMap View) -->
-                <div class="map-wrapper" style="position: relative;">
-                    <!-- Map Container -->
-                    <div id="ownerPickupMap" class="owner-pickup-map" style="height: 420px; min-height: 420px;" role="application" aria-label="Machinery pickup location map"></div>
-
-                    <!-- Loading State Overlay -->
-                    <div id="mapLoadingOverlay" class="map-loading-overlay is-hidden">
-                        <div class="map-spinner"></div>
-                        <span>Loading OpenStreetMap tiles…</span>
-                    </div>
-
-                    <!-- Live Coordinate & Radius Status Bar -->
-                    <div class="location-status-bar">
-                        <div class="location-address-summary">
-                            <span class="mach-inline-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg></span>
-                            <span id="pickupLocationMessage" role="status" aria-live="polite">Map centered on Sullia, Karnataka (25 km service circle).</span>
-                        </div>
-                        <span id="radiusStatusBadge" class="radius-badge valid">
-                            <span aria-hidden="true">✓</span> Within 25 km of Sullia
-                        </span>
-                    </div>
-                </div>
-
-                <!-- Dedicated Location Summary Card -->
-                <div id="locationSummaryCard" class="location-summary-card">
-                    <div class="location-summary-header">
-                        <div class="location-summary-title">
-                            <span class="mach-inline-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg></span>
-                            <span>Confirmed Pickup Summary</span>
-                        </div>
-                        <span style="font-size: 0.8rem; font-weight: 600; color: #047857;">OpenStreetMap Verified</span>
-                    </div>
-                    <div class="location-summary-grid">
-                        <div class="summary-stat-box">
-                            <span class="summary-stat-label">Confirmed Address</span>
-                            <span id="selectedAddressDisplay" class="summary-stat-value">Sullia Town, Dakshina Kannada, Karnataka</span>
-                        </div>
-                        <div class="summary-stat-box">
-                            <span class="summary-stat-label">Coordinates</span>
-                            <span id="selectedCoordinatesDisplay" class="summary-stat-value">12.56100° N, 75.38700° E</span>
-                        </div>
-                        <div class="summary-stat-box">
-                            <span class="summary-stat-label">Distance from Sullia</span>
-                            <span id="selectedDistanceDisplay" class="summary-stat-value">0.0 km (Center)</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Hidden Coordinate Inputs for Backend Compatibility -->
-                <input id="latitude" type="hidden" value="12.561000" required>
-                <input id="longitude" type="hidden" value="75.387000" required>
-
-                <!-- Delivery and Pickup Options -->
-                <div class="operator-service-section delivery-options-section" id="deliveryPickupSection" aria-labelledby="deliveryPickupHeading" style="margin-top: 22px;">
-                    <div class="operator-service-header">
-                        <div class="operator-service-title-wrap">
-                            <span class="operator-service-icon" aria-hidden="true">
-                                <svg class="mach-svg-icon" viewBox="0 0 24 24">
-                                    <rect x="1" y="3" width="15" height="13" rx="2"></rect>
-                                    <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
-                                    <circle cx="5.5" cy="18.5" r="2.5"></circle>
-                                    <circle cx="18.5" cy="18.5" r="2.5"></circle>
-                                </svg>
-                            </span>
-                            <div>
-                                <h3 id="deliveryPickupHeading">Delivery and Pickup Options</h3>
-                                <p>Offer optional machinery delivery to farmers or set clear self-pickup instructions.</p>
-                            </div>
-                        </div>
-                        <span id="deliveryModeBadge" class="booking-operator-badge is-unavailable">Self-Pickup Only</span>
-                    </div>
-
-                    <label class="operator-toggle-card" for="deliveryAvailable">
-                        <div class="operator-toggle-copy">
-                            <strong>Delivery Available</strong>
-                            <span id="deliveryAvailabilityHint">Self-Pickup Only. Farmers must collect machinery from your pickup location.</span>
-                        </div>
-                        <span class="operator-checkbox-control">
-                            <input id="deliveryAvailable" type="checkbox">
-                            <span class="operator-checkbox-label">Offer Delivery</span>
-                        </span>
-                    </label>
-
-                    <div id="deliveryServiceFields" class="operator-service-fields" hidden>
-                        <div class="form-grid-2">
-                            <div class="form-group-custom">
-                                <label for="deliveryPrice">
-                                    <span>Delivery Charge (₹) <span class="req">*</span></span>
-                                    <span class="field-hint">Flat delivery fee added when farmer chooses Delivery</span>
-                                </label>
-                                <div class="input-with-icon">
-                                    <span class="field-icon" aria-hidden="true" style="font-weight: 800; color: #087F5B;">₹</span>
-                                    <input id="deliveryPrice" class="custom-input" type="number" min="0" step="0.01" placeholder="e.g. 300">
-                                </div>
-                                <span id="deliveryPriceError" class="field-error-text">Please enter a valid non-negative delivery charge.</span>
+                            <div class="wizard-calendar-legend" aria-label="Calendar legend">
+                                <span class="legend-chip"><span class="legend-dot dot-avail"></span> Available</span>
+                                <span class="legend-chip"><span class="legend-dot dot-blocked"></span> Owner Blocked (Holiday / Personal)</span>
+                                <span class="legend-chip"><span class="legend-dot dot-booked"></span> Confirmed Farmer Booking</span>
+                                <span class="legend-chip"><span class="legend-dot dot-out"></span> Outside Window</span>
                             </div>
 
-                            <div class="form-group-custom">
-                                <label for="deliveryMaxDistanceKm">
-                                    <span>Delivery Service Distance (km)</span>
-                                    <span class="field-hint">Max distance from pickup point (up to 25 km)</span>
-                                </label>
-                                <div class="input-with-icon">
-                                    <span class="field-icon" aria-hidden="true">
-                                        <svg class="mach-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4l3 2"></path></svg>
+                            <div id="blockedDatesSummaryList" class="wizard-blocked-pills"></div>
+                        </div>
+
+                        <div class="availability-summary-card" style="margin-top: 16px;">
+                            <span class="mach-inline-icon availability-cal-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg></span>
+                            <div id="availabilitySummaryText">
+                                <strong>Status:</strong> <span style="color:#087F5B;">Available for Instant Booking</span> · <strong>Hours:</strong> Standard Daytime Operations
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- =========================================================
+                         STEP 4 — Operator Details & Weekly / Date Schedule
+                         ========================================================= -->
+                    <section id="step4Section" class="listing-section-card wizard-step" data-step-panel="4" aria-labelledby="sec4Heading" hidden>
+                        <div class="section-card-header">
+                            <div class="section-number-badge">04</div>
+                            <div class="section-title-wrap">
+                                <h2 id="sec4Heading">Operator Details</h2>
+                                <p>Optionally offer a trained operator for a per-day charge and pick the exact dates within your listing period when the operator is available.</p>
+                            </div>
+                        </div>
+
+                        <div class="operator-service-section" id="operatorServiceSection" aria-labelledby="operatorServiceHeading">
+                            <div class="operator-service-header">
+                                <div class="operator-service-title-wrap">
+                                    <span class="operator-service-icon" aria-hidden="true">
+                                        <svg class="mach-svg-icon" viewBox="0 0 24 24">
+                                            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                                            <circle cx="9" cy="7" r="4"></circle>
+                                            <polyline points="16 11 18 13 22 9"></polyline>
+                                        </svg>
                                     </span>
-                                    <input id="deliveryMaxDistanceKm" class="custom-input" type="number" min="1" max="25" step="0.5" placeholder="e.g. 15">
+                                    <div>
+                                        <h3 id="operatorServiceHeading" data-i18n="addMachinery.operatorServiceTitle">Operator Service</h3>
+                                        <p>Farmers can choose With Operator only on your selected dates, or book machinery Without Operator anytime.</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <label class="operator-toggle-card" for="operatorAvailable">
+                                <div class="operator-toggle-copy">
+                                    <strong>Operator Available</strong>
+                                    <span id="operatorAvailabilityHint">No, machinery only. Enable to set a daily operator charge and choose available dates.</span>
+                                </div>
+                                <span class="operator-checkbox-control">
+                                    <input id="operatorAvailable" type="checkbox">
+                                    <span class="operator-checkbox-label">Yes, Operator Available</span>
+                                </span>
+                            </label>
+
+                            <div id="operatorServiceFields" class="operator-service-fields" hidden>
+                                <input id="operatorPriceUnit" type="hidden" value="day">
+                                <div class="form-grid-2">
+                                    <div class="form-group-custom">
+                                        <label for="operatorPrice">
+                                            <span>Operator Rental Charge Per Day (₹) <span class="req">*</span></span>
+                                            <span class="field-hint">Billed per inclusive booking day when With Operator is selected</span>
+                                        </label>
+                                        <div class="input-with-icon input-with-unit-suffix">
+                                            <span class="field-icon" aria-hidden="true" style="font-weight: 800; color: #087F5B;">₹</span>
+                                            <input id="operatorPrice" class="custom-input" type="number" min="1" step="0.01" placeholder="e.g. 500">
+                                            <span class="input-unit-pill">/ day</span>
+                                        </div>
+                                        <span id="operatorPriceError" class="field-error-text">Please enter a valid positive operator daily charge greater than ₹0.</span>
+                                    </div>
+
+                                    <div class="form-group-custom">
+                                        <label for="operatorExperience">
+                                            <span>Operator Experience (optional)</span>
+                                            <span class="field-hint">Years or equipment specializations</span>
+                                        </label>
+                                        <input id="operatorExperience" class="custom-input" type="text" maxlength="200" placeholder="e.g. 6+ years tractor &amp; rotavator experience">
+                                    </div>
+                                </div>
+
+                                <div class="form-group-custom" style="margin-top: 14px;">
+                                    <label for="operatorDescription">
+                                        <span>Operator Notes / Description (optional)</span>
+                                        <span class="field-hint">Helpful details for farmers choosing With Operator</span>
+                                    </label>
+                                    <input id="operatorDescription" class="custom-input" type="text" maxlength="1000" placeholder="e.g. Experienced operator for paddy &amp; hilly areca terrain">
+                                </div>
+
+                                <div class="operator-calendar-block" style="margin-top: 18px;">
+                                    <div class="operator-calendar-head">
+                                        <strong>Select Operator-Available Dates</strong>
+                                        <span class="field-hint">Check the full dates within your listing period when the operator is available</span>
+                                    </div>
+                                    <span id="operatorScheduleError" class="field-error-text"></span>
+                                    <div id="operatorScheduleCalendarHost"></div>
+                                </div>
+
+                                <div id="operatorPricingInsight" class="operator-pricing-insight">
+                                    Operator charges apply only on dates you mark available and when the farmer selects With Operator.
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- =========================================================
+                         STEP 5 — Delivery & Location (Sullia 25 km Map + Options)
+                         ========================================================= -->
+                    <section id="step5Section" class="listing-section-card wizard-step" data-step-panel="5" aria-labelledby="sec5Heading" hidden>
+                        <div class="section-card-header">
+                            <div class="section-number-badge">05</div>
+                            <div class="section-title-wrap">
+                                <h2 id="sec5Heading" data-i18n="addMachinery.sec5Title">Delivery &amp; Pickup Location</h2>
+                                <p data-i18n="addMachinery.sec5Subtitle">Set your machinery pickup point within 25 km of Sullia and configure optional owner delivery or self-pickup details.</p>
+                            </div>
+                        </div>
+
+                        <!-- Location Search & Interactive Sullia 25 km Map -->
+                        <div class="location-search-bar">
+                            <div class="input-with-icon" style="flex: 1;">
+                                <span class="field-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg></span>
+                                <input id="location" class="custom-input" maxlength="200" placeholder="Search village, Gram Panchayat or address near Sullia" autocomplete="off" aria-describedby="pickupSearchHelp" required>
+                            </div>
+                            <button type="button" class="btn-current-location" id="useCurrentPickupLocation">
+                                <span class="mach-btn-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path><circle cx="12" cy="12" r="8"></circle></svg></span>
+                                <span>Use My Location</span>
+                            </button>
+                        </div>
+                        <span id="locationError" class="field-error-text">Please choose a pickup location within 25 km of Sullia.</span>
+
+                        <p id="pickupSearchHelp" style="font-size: 0.84rem; color: #52665a; margin: 4px 0 12px;">
+                            Search a village near Sullia, use browser GPS, or click/drag the emerald pin on the map.
+                        </p>
+
+                        <div id="pickupSearchResults" class="location-search-results" role="listbox" aria-label="Pickup location search results" hidden></div>
+
+                        <div class="map-wrapper" style="position: relative;">
+                            <div id="ownerPickupMap" class="owner-pickup-map" style="height: 360px; min-height: 360px;" role="application" aria-label="Machinery pickup location map"></div>
+                            <div id="mapLoadingOverlay" class="map-loading-overlay is-hidden">
+                                <div class="map-spinner"></div>
+                                <span>Loading OpenStreetMap tiles…</span>
+                            </div>
+                            <div class="location-status-bar">
+                                <div class="location-address-summary">
+                                    <span class="mach-inline-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg></span>
+                                    <span id="pickupLocationMessage" role="status" aria-live="polite">Map centered on Sullia, Karnataka (25 km service radius).</span>
+                                </div>
+                                <span id="radiusStatusBadge" class="radius-badge valid">
+                                    <span aria-hidden="true">✓</span> Within 25 km of Sullia
+                                </span>
+                            </div>
+                        </div>
+
+                        <div id="locationSummaryCard" class="location-summary-card">
+                            <div class="location-summary-header">
+                                <div class="location-summary-title">
+                                    <span class="mach-inline-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg></span>
+                                    <span>Confirmed Pickup Coordinates</span>
+                                </div>
+                                <span style="font-size: 0.8rem; font-weight: 700; color: #087F5B;">OpenStreetMap Verified</span>
+                            </div>
+                            <div class="location-summary-grid">
+                                <div class="summary-stat-box">
+                                    <span class="summary-stat-label">Selected Area</span>
+                                    <span id="selectedAddressDisplay" class="summary-stat-value">Sullia Town, Dakshina Kannada, Karnataka</span>
+                                </div>
+                                <div class="summary-stat-box">
+                                    <span class="summary-stat-label">GPS Coordinates</span>
+                                    <span id="selectedCoordinatesDisplay" class="summary-stat-value">12.56100° N, 75.38700° E</span>
+                                </div>
+                                <div class="summary-stat-box">
+                                    <span class="summary-stat-label">Distance from Sullia</span>
+                                    <span id="selectedDistanceDisplay" class="summary-stat-value">0.0 km from Center</span>
                                 </div>
                             </div>
                         </div>
 
-                        <div class="form-group-custom" style="margin-top: 14px;">
-                            <label for="deliveryServiceArea">
-                                <span>Delivery Service Area / Villages</span>
-                                <span class="field-hint">Optional landmarks, panchayats, or radius description</span>
+                        <input id="latitude" type="hidden" value="12.561000" required>
+                        <input id="longitude" type="hidden" value="75.387000" required>
+
+                        <!-- Delivery and Pickup Options -->
+                        <div class="operator-service-section delivery-options-section" id="deliveryPickupSection" aria-labelledby="deliveryPickupHeading" style="margin-top: 22px;">
+                            <div class="operator-service-header">
+                                <div class="operator-service-title-wrap">
+                                    <span class="operator-service-icon" aria-hidden="true">
+                                        <svg class="mach-svg-icon" viewBox="0 0 24 24">
+                                            <rect x="1" y="3" width="15" height="13" rx="2"></rect>
+                                            <polygon points="16 8 20 8 23 11 23 16 16 16 16 8"></polygon>
+                                            <circle cx="5.5" cy="18.5" r="2.5"></circle>
+                                            <circle cx="18.5" cy="18.5" r="2.5"></circle>
+                                        </svg>
+                                    </span>
+                                    <div>
+                                        <h3 id="deliveryPickupHeading">Delivery and Pickup Options</h3>
+                                        <p>Offer farm-gate delivery or limit this listing to Self-Pickup Only.</p>
+                                    </div>
+                                </div>
+                                <span id="deliveryModeBadge" class="booking-operator-badge is-unavailable">Self-Pickup Only</span>
+                            </div>
+
+                            <label class="operator-toggle-card" for="deliveryAvailable">
+                                <div class="operator-toggle-copy">
+                                    <strong>Delivery Available</strong>
+                                    <span id="deliveryAvailabilityHint">Self-Pickup Only. Farmers must collect machinery from your pickup location.</span>
+                                </div>
+                                <span class="operator-checkbox-control">
+                                    <input id="deliveryAvailable" type="checkbox">
+                                    <span class="operator-checkbox-label">Offer Delivery</span>
+                                </span>
                             </label>
-                            <input id="deliveryServiceArea" class="custom-input" type="text" maxlength="200" placeholder="e.g. Within 15 km of Sullia, Bellare, Jalsoor">
+
+                            <div id="deliveryServiceFields" class="operator-service-fields" hidden>
+                                <div class="form-grid-2">
+                                    <div class="form-group-custom">
+                                        <label for="deliveryPrice">
+                                            <span>Delivery Charge (₹) <span class="req">*</span></span>
+                                            <span class="field-hint">Flat transport fee in ₹</span>
+                                        </label>
+                                        <div class="input-with-icon">
+                                            <span class="field-icon" aria-hidden="true" style="font-weight: 800; color: #087F5B;">₹</span>
+                                            <input id="deliveryPrice" class="custom-input" type="number" min="0" step="0.01" placeholder="e.g. 300">
+                                        </div>
+                                        <span id="deliveryPriceError" class="field-error-text">Please enter a valid non-negative delivery charge.</span>
+                                    </div>
+
+                                    <div class="form-group-custom">
+                                        <label for="deliveryMaxDistanceKm">
+                                            <span>Max Delivery Distance (km)</span>
+                                            <span class="field-hint">Up to 25 km Sullia limit</span>
+                                        </label>
+                                        <div class="input-with-icon">
+                                            <span class="field-icon" aria-hidden="true">
+                                                <svg class="mach-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 8v4l3 2"></path></svg>
+                                            </span>
+                                            <input id="deliveryMaxDistanceKm" class="custom-input" type="number" min="1" max="25" step="0.5" placeholder="e.g. 15">
+                                        </div>
+                                        <span id="deliveryDistError" class="field-error-text">Maximum delivery distance must be between 1 and 25 km.</span>
+                                    </div>
+                                </div>
+
+                                <div class="form-group-custom" style="margin-top: 14px;">
+                                    <label for="deliveryServiceArea">
+                                        <span>Delivery Service Area / Villages</span>
+                                        <span class="field-hint">e.g. Sullia Town, Bellare, Jalsoor</span>
+                                    </label>
+                                    <input id="deliveryServiceArea" class="custom-input" type="text" maxlength="200" placeholder="e.g. Within 15 km of Sullia, Bellare, Jalsoor">
+                                </div>
+
+                                <div class="form-group-custom" style="margin-top: 14px;">
+                                    <label for="deliveryInstructions">
+                                        <span>Delivery Instructions</span>
+                                        <span class="field-hint">Optional unloading &amp; morning delivery notes</span>
+                                    </label>
+                                    <textarea id="deliveryInstructions" class="custom-textarea" maxlength="1000" rows="2" placeholder="e.g. Farm road must allow tractor trailer access; morning drops 8 AM – 10 AM."></textarea>
+                                </div>
+                            </div>
+
+                            <div class="form-grid-2" style="margin-top: 16px;">
+                                <div class="form-group-custom">
+                                    <label for="pickupLocation">
+                                        <span>Owner Pickup Address / Yard</span>
+                                        <span class="field-hint">Shown to self-pickup farmers</span>
+                                    </label>
+                                    <input id="pickupLocation" class="custom-input" type="text" maxlength="200" placeholder="e.g. Main Agri Shed, Near KSRTC Stand, Sullia">
+                                </div>
+
+                                <div class="form-group-custom">
+                                    <label for="pickupInstructions">
+                                        <span>Pickup Instructions</span>
+                                        <span class="field-hint">Timing, ID, or trailer ramp directions</span>
+                                    </label>
+                                    <input id="pickupInstructions" class="custom-input" type="text" maxlength="1000" placeholder="e.g. Call 30 mins before arriving at gate">
+                                </div>
+                            </div>
+                        </div>
+                    </section>
+
+                    <!-- =========================================================
+                         STEP 6 — Review & Publish
+                         ========================================================= -->
+                    <section id="step6Section" class="listing-section-card wizard-step" data-step-panel="6" aria-labelledby="sec6Heading" hidden>
+                        <div class="section-card-header">
+                            <div class="section-number-badge">06</div>
+                            <div class="section-title-wrap">
+                                <h2 id="sec6Heading">Review &amp; Publish Listing</h2>
+                                <p>Review every detail below or click Edit on any section before publishing your machinery to local farmers.</p>
+                            </div>
+                        </div>
+
+                        <div id="wizardReviewSummaryHost" class="wizard-review-grid">
+                            <!-- Dynamically populated cleanly on Step 6 entry -->
+                        </div>
+
+                        <!-- Final Publish Confirmation Checkbox -->
+                        <label class="wizard-confirm-card" for="publishConfirmCheck">
+                            <input type="checkbox" id="publishConfirmCheck">
+                            <div>
+                                <strong>Final Publishing Confirmation <span class="req">*</span></strong>
+                                <span>I confirm that the machinery photos, rental pricing, unit quantity, availability schedule, and 25 km Sullia location details are accurate for farmers.</span>
+                            </div>
+                        </label>
+                        <span id="publishConfirmError" class="field-error-text">Please tick the final confirmation box above before publishing.</span>
+                    </section>
+
+                    <!-- Form Status / Error Message -->
+                    <p id="machineMessage" class="form-feedback" role="status" aria-live="polite"></p>
+                    <div id="ownerFormToast" class="owner-form-toast" role="status" aria-live="polite" hidden></div>
+
+                    <!-- Sticky Bottom Wizard Navigation Bar -->
+                    <div class="listing-action-bar wizard-action-bar">
+                        <div class="action-bar-left">
+                            <button type="button" id="wizardPrevBtn" class="btn-wizard-back" hidden>
+                                <svg class="mach-svg-icon mach-svg-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="12 19 5 12 12 5"></polyline></svg>
+                                <span>Back</span>
+                            </button>
+                            <button type="button" id="saveDraftBtn" class="btn-draft">
+                                <span class="mach-btn-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg></span>
+                                <span>Save Draft</span>
+                            </button>
+                            <button type="button" id="wizardSaveExitBtn" class="btn btn-outline btn-sm-wizard">
+                                <span>Save &amp; Exit</span>
+                            </button>
+                            <button type="button" id="cancelEdit" class="btn btn-outline" hidden>Cancel Edit</button>
+                        </div>
+                        <div class="action-bar-right">
+                            <button type="button" id="previewListingBtn" class="btn-preview" hidden>
+                                <span class="mach-btn-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></span>
+                                <span>Card Preview</span>
+                            </button>
+                            <button type="button" id="wizardNextBtn" class="btn-publish btn-wizard-continue">
+                                <span>Continue</span>
+                                <svg class="mach-svg-icon mach-svg-sm" viewBox="0 0 24 24" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"></line><polyline points="12 5 19 12 12 19"></polyline></svg>
+                            </button>
+                            <button type="submit" id="submitListing" class="btn-publish" hidden>
+                                <span class="mach-btn-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 2.5 2.5L16 9"></path></svg></span>
+                                <span>Publish Machinery Listing</span>
+                            </button>
                         </div>
                     </div>
 
-                    <div class="form-group-custom" style="margin-top: 14px;">
-                        <label for="pickupLocation">
-                            <span>Owner Pickup Location</span>
-                            <span class="field-hint">Shown to farmers choosing Self-Pickup (defaults to your pickup address above)</span>
-                        </label>
-                        <input id="pickupLocation" class="custom-input" type="text" maxlength="200" placeholder="e.g. Main Agri Shed, Near KSRTC Bus Stand, Sullia">
-                    </div>
-
-                    <div class="form-group-custom" style="margin-top: 14px;">
-                        <label for="deliveryInstructions">
-                            <span>Optional Delivery &amp; Pickup Instructions</span>
-                            <span class="field-hint">Collection timing, tractor ramp access, or delivery notes</span>
-                        </label>
-                        <textarea id="deliveryInstructions" class="custom-textarea" maxlength="1000" rows="2" placeholder="e.g. Delivery morning 8 AM–10 AM, or pickup at Bellare farm yard gate."></textarea>
-                    </div>
-                </div>
-            </section>
-
-            <!-- STEP 6: Availability Window & Switch -->
-            <section id="step6Section" class="listing-section-card" aria-labelledby="sec6Heading">
-                <div class="section-card-header">
-                    <div class="section-number-badge">06</div>
-                    <div class="section-title-wrap">
-                        <h2 id="sec6Heading" data-i18n="addMachinery.sec6Title">Availability Window</h2>
-                        <p data-i18n="addMachinery.sec6Subtitle">Optionally limit the dates or hours during which farmers can schedule rental requests.</p>
-                    </div>
-                </div>
-
-                <div class="form-grid-2">
-                    <div class="form-group-custom">
-                        <label for="availabilityStartDate">
-                            <span>Available From Date</span>
-                            <span class="field-hint">Optional</span>
-                        </label>
-                        <input id="availabilityStartDate" class="custom-input" type="date">
-                    </div>
-
-                    <div class="form-group-custom">
-                        <label for="availabilityEndDate">
-                            <span>Available Through Date</span>
-                            <span class="field-hint">Optional</span>
-                        </label>
-                        <input id="availabilityEndDate" class="custom-input" type="date">
-                    </div>
-                </div>
-
-                <div class="form-grid-2" style="margin-top: 16px;">
-                    <div class="form-group-custom">
-                        <label for="availabilityStartTime">
-                            <span>Daily Operational Start</span>
-                            <span class="field-hint">e.g. 07:00 AM</span>
-                        </label>
-                        <input id="availabilityStartTime" class="custom-input" type="time">
-                    </div>
-
-                    <div class="form-group-custom">
-                        <label for="availabilityEndTime">
-                            <span>Daily Operational End</span>
-                            <span class="field-hint">e.g. 07:00 PM</span>
-                        </label>
-                        <input id="availabilityEndTime" class="custom-input" type="time">
-                    </div>
-                </div>
-
-                <!-- Modern Availability Switch -->
-                <div class="availability-toggle-card">
-                    <div class="toggle-info">
-                        <strong>Available for Instant Booking</strong>
-                        <span>When enabled, your machinery appears in local search results and farmers can request rentals immediately.</span>
-                    </div>
-                    <label class="switch-ui" aria-label="Toggle machinery availability">
-                        <input id="availability" type="checkbox" checked>
-                        <span class="switch-slider"></span>
-                    </label>
-                </div>
-
-                <!-- Availability Live Summary -->
-                <div class="availability-summary-card">
-                    <span class="mach-inline-icon availability-cal-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M16 2v4M8 2v4M3 10h18"></path></svg></span>
-                    <div id="availabilitySummaryText">
-                        <strong>Status:</strong> <span style="color:#059669;">Available for Instant Booking</span> · <strong>Hours:</strong> Standard Daytime Operations
-                    </div>
-                </div>
-            </section>
-
-            <!-- Form Status / Error Message -->
-            <p id="machineMessage" class="form-feedback" role="status" aria-live="polite"></p>
-            <div id="ownerFormToast" class="owner-form-toast" role="status" aria-live="polite" hidden></div>
-
-            <!-- Sticky Bottom Action Bar -->
-            <div class="listing-action-bar">
-                <div class="action-bar-left">
-                    <button type="button" id="saveDraftBtn" class="btn-draft">
-                        <span class="mach-btn-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg></span>
-                        <span>Save as Draft</span>
-                    </button>
-                    <button type="button" id="cancelEdit" class="btn btn-outline" hidden>Cancel Edit</button>
-                </div>
-                <div class="action-bar-right">
-                    <button type="button" id="previewListingBtn" class="btn-preview">
-                        <span class="mach-btn-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg></span>
-                        <span>Preview Listing</span>
-                    </button>
-                    <button type="submit" id="submitListing" class="btn-publish">
-                        <span class="mach-btn-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="m8 12 2.5 2.5L16 9"></path></svg></span>
-                        <span>Publish Machinery Listing</span>
-                    </button>
-                </div>
+                </form>
             </div>
 
-        </form>
+            <!-- Right Desktop Panel: Live Marketplace Card Preview -->
+            <aside class="wizard-live-preview-aside" aria-label="Live machinery card preview">
+                <div class="wizard-aside-card">
+                    <div class="wizard-aside-header">
+                        <span class="aside-badge-live">LIVE PREVIEW</span>
+                        <span>How Farmers See It</span>
+                    </div>
 
-        <!-- Existing Published Machinery Section -->
-        <section id="ownerListingsSection" style="margin-top: 48px;" aria-labelledby="ownerListingsTitle">
-            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px;">
-                <div>
-                    <h2 id="ownerListingsTitle" style="font-size: 1.4rem; color: var(--mach-forest-dark); margin: 0;">Your Published Machinery</h2>
-                    <p style="font-size: 0.9rem; color: var(--mach-text-muted); margin: 4px 0 0;">Manage your active equipment, update pricing, or change availability status.</p>
+                    <div class="live-preview-photo-box">
+                        <img id="asidePreviewImage" src="images/All Machinery_ Modern Farm Lineup.png" alt="Live machinery preview" class="aside-preview-img">
+                        <div class="aside-photo-badges">
+                            <span id="asidePreviewCategoryBadge" class="aside-cat-pill">Select Category</span>
+                            <span id="asidePreviewQtyBadge" class="aside-qty-pill">1 Unit</span>
+                        </div>
+                    </div>
+
+                    <div class="aside-preview-body">
+                        <div class="aside-title-price-row">
+                            <div>
+                                <h3 id="asidePreviewTitle">Untitled Machinery</h3>
+                                <p id="asidePreviewBrandModel">Brand · Model</p>
+                            </div>
+                            <div class="aside-price-block">
+                                <strong id="asidePreviewPrice">₹0</strong>
+                                <span id="asidePreviewPriceUnit">/day</span>
+                            </div>
+                        </div>
+
+                        <p id="asidePreviewDesc" class="aside-preview-desc">Enter a description and key specifications to attract local farmers.</p>
+
+                        <div class="aside-meta-pills">
+                            <span id="asidePreviewAvailPill" class="aside-meta-chip is-emerald">Instant Booking On</span>
+                            <span id="asidePreviewOpPill" class="aside-meta-chip">No Operator</span>
+                            <span id="asidePreviewDelivPill" class="aside-meta-chip">Self-Pickup Only</span>
+                            <span id="asidePreviewDepositPill" class="aside-meta-chip" hidden>Deposit ₹0</span>
+                        </div>
+
+                        <div class="aside-location-line">
+                            <svg class="mach-svg-icon mach-svg-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg>
+                            <span id="asidePreviewLocation">Sullia, Karnataka (Within 25 km)</span>
+                        </div>
+                    </div>
+
+                    <div class="wizard-aside-checklist">
+                        <strong>Completion Checklist</strong>
+                        <ul id="asideChecklistItems">
+                            <li data-check-step="1">1. Category, Name &amp; Photos</li>
+                            <li data-check-step="2">2. Quantity &amp; Positive Rate</li>
+                            <li data-check-step="3">3. Valid Availability Dates</li>
+                            <li data-check-step="4">4. Operator Setup (Optional)</li>
+                            <li data-check-step="5">5. 25 km Sullia Location</li>
+                        </ul>
+                    </div>
                 </div>
+            </aside>
+
+        </div>
+
+        <!-- Existing Published Machinery & Saved Drafts Section -->
+        <section id="ownerListingsSection" style="margin-top: 44px;" aria-labelledby="ownerListingsTitle">
+            <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; flex-wrap: wrap; gap: 12px;">
+                <div>
+                    <h2 id="ownerListingsTitle" style="font-size: 1.35rem; color: #103D30; margin: 0;">Your Machinery &amp; Saved Drafts</h2>
+                    <p style="font-size: 0.9rem; color: #52665a; margin: 4px 0 0;">Resume saved drafts in the wizard or manage your published machinery.</p>
+                </div>
+                <a href="owner-dashboard.html#myMachinery" class="btn btn-sm btn-outline">Open Full Owner Dashboard</a>
             </div>
             <div id="ownerListingStatus" class="form-feedback" role="status" aria-live="polite"></div>
             <div id="ownerListings" class="machinery-grid"></div>
@@ -802,41 +1023,41 @@
                 <button type="button" id="closePreviewModalBtn" class="mach-modal-close" aria-label="Close preview modal">✕</button>
             </div>
             <div class="mach-modal-body">
-                <p style="font-size: 0.88rem; color: #64748b; margin-top: 0;">
-                    This is an exact preview of how local farmers will see your equipment card on their marketplace:
+                <p style="font-size: 0.88rem; color: #52665a; margin-top: 0;">
+                    Exact preview of how verified local farmers see your machinery card:
                 </p>
 
-                <!-- Simulated Farmer Marketplace Card -->
-                <div class="machinery-card" style="box-shadow: 0 4px 16px rgba(0,0,0,0.1); border-radius: 14px; overflow: hidden; border: 1.5px solid #d1fae5;">
-                    <div style="height: 220px; overflow: hidden; position: relative; background: #f0fdf4;">
+                <div class="machinery-card" style="box-shadow: 0 4px 16px rgba(0,0,0,0.08); border-radius: 14px; overflow: hidden; border: 1.5px solid #d1fae5;">
+                    <div style="height: 220px; overflow: hidden; position: relative; background: #F6F8F5;">
                         <img id="previewCardImage" src="images/All Machinery_ Modern Farm Lineup.png" alt="Machinery Preview" style="width: 100%; height: 100%; object-fit: cover;">
                         <div style="position: absolute; top: 12px; left: 12px; display: flex; gap: 8px;">
-                            <span id="previewCardCategoryBadge" style="background: rgba(6,40,23,0.85); color: #ffc928; font-weight: 700; font-size: 0.76rem; padding: 4px 10px; border-radius: 6px;">Tractor</span>
-                            <span id="previewCardConditionBadge" style="background: #10b981; color: white; font-weight: 600; font-size: 0.76rem; padding: 4px 10px; border-radius: 6px;">Good Condition</span>
+                            <span id="previewCardCategoryBadge" style="background: rgba(16,61,48,0.9); color: #F2C14E; font-weight: 700; font-size: 0.76rem; padding: 4px 10px; border-radius: 6px;">Tractor</span>
+                            <span id="previewCardConditionBadge" style="background: #087F5B; color: white; font-weight: 600; font-size: 0.76rem; padding: 4px 10px; border-radius: 6px;">Good Condition</span>
                         </div>
                     </div>
                     <div style="padding: 20px;">
                         <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;">
                             <div>
-                                <h3 id="previewCardTitle" style="margin: 0; font-size: 1.25rem; color: #062817;">Mahindra 575 DI Sarpanch</h3>
-                                <p id="previewCardSubtitle" style="margin: 4px 0 0; font-size: 0.9rem; color: #059669; font-weight: 600;">Mahindra · 575 DI</p>
+                                <h3 id="previewCardTitle" style="margin: 0; font-size: 1.25rem; color: #103D30;">Mahindra 575 DI XP Plus</h3>
+                                <p id="previewCardSubtitle" style="margin: 4px 0 0; font-size: 0.9rem; color: #087F5B; font-weight: 600;">Mahindra · 575 DI</p>
                             </div>
                             <div style="text-align: right;">
-                                <strong id="previewCardPrice" style="font-size: 1.4rem; color: #047857;">₹1,200</strong>
-                                <span id="previewCardPriceUnit" style="font-size: 0.86rem; color: #64748b;">/day</span>
+                                <strong id="previewCardPrice" style="font-size: 1.4rem; color: #087F5B;">₹1,200</strong>
+                                <span id="previewCardPriceUnit" style="font-size: 0.86rem; color: #52665a;">/day</span>
                             </div>
                         </div>
 
                         <div class="preview-location-row">
                             <span class="mach-inline-icon" aria-hidden="true"><svg class="mach-svg-icon" viewBox="0 0 24 24"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path><circle cx="12" cy="10" r="3"></circle></svg></span>
-                            <p id="previewCardLocation" style="font-size: 0.86rem; color: #475569; margin: 0;">Sullia Town, Dakshina Kannada</p>
+                            <p id="previewCardLocation" style="font-size: 0.86rem; color: #24352F; margin: 0;">Sullia Town, Dakshina Kannada</p>
+                            <span id="previewCardQuantity" class="hero-feature-pill" style="margin-left:auto;background:#e0f2fe;color:#0369a1;">1 unit available</span>
                         </div>
 
-                        <p id="previewCardDesc" style="font-size: 0.88rem; color: #334155; line-height: 1.5; margin: 8px 0 16px; border-top: 1px solid #f1f5f9; padding-top: 12px;">
-                            Field-ready tractor with rotavator attachment. Available for local paddy and areca farming.
+                        <p id="previewCardDesc" style="font-size: 0.88rem; color: #24352F; line-height: 1.5; margin: 8px 0 16px; border-top: 1px solid #f1f5f9; padding-top: 12px;">
+                            Field-ready tractor available for local farming.
                         </p>
 
-                        <div id="previewCardOperatorRow" class="preview-operator-row" style="margin: 0 0 12px; padding: 8px 12px; border-radius: 8px; background: #F6F8F5; border: 1px solid #d1fae5; font-size: 0.84rem; color: #103D30; font-weight: 600;">
+                        <div id="previewCardOperatorRow" class="preview-operator-row" style="margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: #F6F8F5; border: 1px solid #d1fae5; font-size: 0.84rem; color: #103D30; font-weight: 600;">
                             Operator Service: <span id="previewCardOperatorInfo">Operator Not Available</span>
                         </div>
 
@@ -846,9 +1067,9 @@
 
                         <div id="previewCardFeatures" style="display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px;"></div>
 
-                        <div style="background: #ecfdf5; border: 1px dashed #34d399; border-radius: 8px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between;">
-                            <span style="font-size: 0.82rem; font-weight: 600; color: #065f46;">Verified Owner Listing</span>
-                            <span style="font-size: 0.82rem; color: #047857; font-weight: 700;">Within 25 km Service Area</span>
+                        <div style="background: #ecfdf5; border: 1px dashed #087F5B; border-radius: 8px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between;">
+                            <span style="font-size: 0.82rem; font-weight: 600; color: #103D30;">Verified Owner Listing</span>
+                            <span style="font-size: 0.82rem; color: #087F5B; font-weight: 700;">Within 25 km Sullia Area</span>
                         </div>
                     </div>
                 </div>
@@ -861,34 +1082,35 @@
         </div>
     </div>
 
-    <!-- SUCCESS CELEBRATION MODAL -->
+    <!-- SUCCESS SCREEN MODAL -->
     <div id="publishSuccessModal" class="mach-modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="successModalTitle">
-        <div class="mach-modal-card" style="max-width: 540px;">
+        <div class="mach-modal-card" style="max-width: 560px;">
             <div class="success-modal-content">
                 <div class="success-check-circle" aria-hidden="true">✓</div>
-                <h3 id="successModalTitle" style="font-size: 1.5rem; color: #062817; margin: 0 0 8px;">Machinery Published Successfully!</h3>
-                <p style="font-size: 0.95rem; color: #475569; margin: 0 0 20px; line-height: 1.55;">
-                    <strong id="successModalMachineryName">Your machinery</strong> is now active on AgriMachConnect and discoverable by local farmers across Sullia taluk.
+                <h3 id="successModalTitle" style="font-size: 1.5rem; color: #103D30; margin: 0 0 8px;">Machinery Published Successfully!</h3>
+                <p style="font-size: 0.95rem; color: #24352F; margin: 0 0 20px; line-height: 1.55;">
+                    <strong id="successModalMachineryName">Your machinery</strong> has been submitted on AgriMachConnect.
                 </p>
 
-                <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 16px; text-align: left; margin-bottom: 24px;">
+                <div style="background: #F6F8F5; border: 1px solid #bbf7d0; border-radius: 12px; padding: 16px; text-align: left; margin-bottom: 24px;">
                     <div style="display: flex; gap: 10px; margin-bottom: 8px;">
-                        <span style="color: #059669; font-weight: 700;">•</span>
-                        <span style="font-size: 0.88rem; color: #064e3b;">Farmers in your area can now send booking requests.</span>
+                        <span style="color: #087F5B; font-weight: 700;">•</span>
+                        <span style="font-size: 0.88rem; color: #103D30;">Farmers in your area can discover and book available units once verified.</span>
                     </div>
                     <div style="display: flex; gap: 10px; margin-bottom: 8px;">
-                        <span style="color: #059669; font-weight: 700;">•</span>
-                        <span style="font-size: 0.88rem; color: #064e3b;">You will receive in-app messages and notifications when farmers enquire.</span>
+                        <span style="color: #087F5B; font-weight: 700;">•</span>
+                        <span style="font-size: 0.88rem; color: #103D30;">You receive instant in-app booking notifications and chat inquiries.</span>
                     </div>
                     <div style="display: flex; gap: 10px;">
-                        <span style="color: #059669; font-weight: 700;">•</span>
-                        <span style="font-size: 0.88rem; color: #064e3b;">You can update rates and availability at any time from your dashboard.</span>
+                        <span style="color: #087F5B; font-weight: 700;">•</span>
+                        <span style="font-size: 0.88rem; color: #103D30;">Rates, quantity stock, blocked dates, and schedules can be updated anytime.</span>
                     </div>
                 </div>
 
                 <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+                    <button type="button" id="successViewListingBtn" class="btn-publish" style="padding: 11px 24px;">View Listing</button>
+                    <button type="button" id="successViewMyMachineryBtn" class="btn btn-outline" style="padding: 11px 22px; font-weight: 600;">View My Machinery</button>
                     <button type="button" id="successAddAnotherBtn" class="btn btn-outline" style="padding: 11px 22px; font-weight: 600;">+ List Another Machine</button>
-                    <button type="button" id="successViewMyMachineryBtn" class="btn-publish" style="padding: 11px 24px;">View My Machinery</button>
                 </div>
             </div>
         </div>

@@ -10,7 +10,8 @@ const router = express.Router();
 const {
     getIndiaToday,
     daysBetweenInclusive,
-    dateRangesOverlap
+    dateRangesOverlap,
+    checkBlockedDatesOverlap
 } = require("../utils/dateAvailability");
 const {
     calculateChargeForUnit,
@@ -120,6 +121,14 @@ function formatAvailabilityMismatchMessage(listing) {
     return message;
 }
 
+function attachBookingRentalType(row) {
+    if (!row || typeof row !== "object") return row;
+    return {
+        ...row,
+        rental_type: row.operator_selected ? "with_operator" : "without_operator"
+    };
+}
+
 router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
     const {
         machinery_id: machineryId,
@@ -127,12 +136,34 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
         booking_end_date: bookingEndDateRaw,
         start_time: startTime,
         end_time: endTime,
+        quantity: quantityRaw,
         operator_selected: operatorSelectedRaw,
+        rental_type: rentalTypeRaw,
         delivery_method: deliveryMethodRaw,
         delivery_address: deliveryAddressRaw,
         delivery_latitude: deliveryLatitudeRaw,
         delivery_longitude: deliveryLongitudeRaw
     } = req.body;
+
+    let resolvedOperatorSelected = operatorSelectedRaw;
+    if (rentalTypeRaw !== undefined && rentalTypeRaw !== null && rentalTypeRaw !== "") {
+        const normalizedRentalType = String(rentalTypeRaw).trim().toLowerCase();
+        if (!["with_operator", "without_operator"].includes(normalizedRentalType)) {
+            return res.status(400).json({ message: "Rental type must be with_operator or without_operator." });
+        }
+        const expectedBool = normalizedRentalType === "with_operator";
+        if (operatorSelectedRaw !== undefined && typeof operatorSelectedRaw === "boolean" && operatorSelectedRaw !== expectedBool) {
+            return res.status(400).json({ message: "rental_type conflicts with operator_selected." });
+        }
+        resolvedOperatorSelected = expectedBool;
+    }
+
+    const requestedQuantity = quantityRaw === undefined || quantityRaw === null || quantityRaw === ""
+        ? 1
+        : Number(quantityRaw);
+    if (!Number.isInteger(requestedQuantity) || requestedQuantity < 1) {
+        return res.status(400).json({ message: "Quantity must be a positive whole number of at least 1." });
+    }
 
     const bookingEndDate = (bookingEndDateRaw && String(bookingEndDateRaw).trim())
         ? String(bookingEndDateRaw).trim()
@@ -157,12 +188,21 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
 
         const listingResult = await client.query(
             `SELECT id, availability, admin_active, owner_id, verification_status, price, price_unit,
+                    name, brand, model,
+                    GREATEST(COALESCE(total_quantity, 1), 1)::INT AS total_quantity,
+                    GREATEST(COALESCE(available_quantity, GREATEST(COALESCE(total_quantity, 1), 1)), 0)::INT AS available_quantity,
+                    GREATEST(COALESCE(booked_quantity, 0), 0)::INT AS booked_quantity,
+                    COALESCE(is_paused, FALSE) AS is_paused,
                     location, latitude, longitude,
                     COALESCE(pickup_location, location) AS pickup_location,
                     COALESCE(delivery_available, FALSE) AS delivery_available,
                     delivery_price, delivery_service_area, delivery_max_distance_km, delivery_instructions,
+                    pickup_instructions, security_deposit,
+                    COALESCE(blocked_dates, '[]'::JSONB) AS blocked_dates,
+                    COALESCE(listing_status, 'published') AS listing_status,
                     COALESCE(operator_available, FALSE) AS operator_available,
                     operator_price, operator_price_unit, operator_description, operator_experience,
+                    operator_weekly_schedule,
                     availability_start_date::TEXT, availability_end_date::TEXT,
                     availability_start_time::TEXT, availability_end_time::TEXT
              FROM machinery
@@ -173,6 +213,8 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
         if (
             !listingResult.rows.length ||
             !listingResult.rows[0].availability ||
+            listingResult.rows[0].is_paused === true ||
+            listingResult.rows[0].listing_status === "draft" ||
             !listingResult.rows[0].admin_active ||
             (listingResult.rows[0].verification_status && listingResult.rows[0].verification_status !== "approved")
         ) {
@@ -181,14 +223,43 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
             return res.status(404).json({ message: "Machinery is not currently available." });
         }
         const listing = listingResult.rows[0];
+        const totalQty = Math.max(1, Number(listing.total_quantity ?? 1));
+        const availQty = Math.max(0, Number(listing.available_quantity ?? totalQty));
+        if (availQty <= 0) {
+            await client.query("ROLLBACK");
+            transactionOpen = false;
+            return res.status(409).json({
+                code: "OUT_OF_STOCK",
+                message: "This machinery listing is currently fully booked / out of stock."
+            });
+        }
+        if (requestedQuantity > availQty) {
+            await client.query("ROLLBACK");
+            transactionOpen = false;
+            return res.status(409).json({
+                code: "INSUFFICIENT_QUANTITY",
+                message: `Only ${availQty} unit${availQty === 1 ? "" : "s"} currently available for booking.`
+            });
+        }
         if (!withinListingAvailability(listing, bookingDate, bookingEndDate, startTime, endTime)) {
             await client.query("ROLLBACK");
             transactionOpen = false;
             return res.status(409).json({ message: formatAvailabilityMismatchMessage(listing) });
         }
+        const blockedConflict = checkBlockedDatesOverlap(listing.blocked_dates, bookingDate, bookingEndDate);
+        if (blockedConflict) {
+            await client.query("ROLLBACK");
+            transactionOpen = false;
+            return res.status(409).json({
+                code: "MACHINERY_DATE_BLOCKED",
+                message: `This machinery is unavailable on ${blockedConflict.date} (${blockedConflict.reason || "Blocked by owner"}).`
+            });
+        }
 
         const overlap = await client.query(
-            `SELECT id, status, booking_date::TEXT, COALESCE(booking_end_date, booking_date)::TEXT AS booking_end_date
+            `SELECT id, status,
+                    GREATEST(COALESCE(quantity, 1), 1)::INT AS quantity,
+                    booking_date::TEXT, COALESCE(booking_end_date, booking_date)::TEXT AS booking_end_date
              FROM bookings
              WHERE machinery_id = $1
                AND booking_date <= $3::DATE
@@ -196,11 +267,10 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                AND (
                  status = 'accepted'
                  OR (status = 'pending' AND start_time < $5::TIME AND end_time > $4::TIME)
-               )
-             LIMIT 1`,
+               )`,
             [machineryId, bookingDate, bookingEndDate, startTime, endTime]
         );
-        if (overlap.rows.length) {
+        if (totalQty <= 1 && overlap.rows.length) {
             await client.query("ROLLBACK");
             transactionOpen = false;
             const conflict = overlap.rows[0];
@@ -208,6 +278,22 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                 ? `This machinery is already confirmed booked from ${conflict.booking_date} to ${conflict.booking_end_date}. Confirmed bookings cannot be double-booked.`
                 : "This machinery has a pending booking that overlaps this date range and time. Choose another date or time.";
             return res.status(409).json({ message: msg });
+        }
+        if (totalQty > 1) {
+            const overlappingAcceptedUnits = overlap.rows
+                .filter(row => row.status === "accepted")
+                .reduce((sum, row) => sum + Math.max(1, Number(row.quantity || 1)), 0);
+            const remainingUnitsForDates = Math.max(0, totalQty - overlappingAcceptedUnits);
+            if (requestedQuantity > remainingUnitsForDates) {
+                await client.query("ROLLBACK");
+                transactionOpen = false;
+                return res.status(409).json({
+                    code: "INSUFFICIENT_QUANTITY",
+                    message: remainingUnitsForDates <= 0
+                        ? "All units of this machinery are already confirmed booked for your selected dates."
+                        : `Only ${remainingUnitsForDates} unit${remainingUnitsForDates === 1 ? "" : "s"} available for your selected dates.`
+                });
+            }
         }
 
         let resolvedDeliveryLat = deliveryLatitudeRaw;
@@ -235,7 +321,8 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
             bookingEndDate,
             startTime,
             endTime,
-            operatorSelected: operatorSelectedRaw === undefined ? false : operatorSelectedRaw,
+            quantity: requestedQuantity,
+            operatorSelected: resolvedOperatorSelected === undefined ? false : resolvedOperatorSelected,
             deliveryMethod: deliveryMethodRaw === undefined ? "self_pickup" : deliveryMethodRaw,
             deliveryAddress: deliveryAddressRaw ?? null,
             deliveryLatitude: resolvedDeliveryLat ?? null,
@@ -255,7 +342,8 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                             available_date::TEXT AS available_date,
                             start_time::TEXT AS start_time,
                             end_time::TEXT AS end_time,
-                            breaks, blocked_slots, is_blocked, block_reason
+                            breaks, blocked_slots, is_blocked, block_reason,
+                            COALESCE(exception_type, CASE WHEN COALESCE(is_blocked, FALSE) THEN 'blocked' ELSE 'available' END) AS exception_type
                      FROM operator_schedules
                      WHERE machinery_id = $1
                      ORDER BY available_date ASC
@@ -313,10 +401,17 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                  operator_selected, operator_price_snapshot, operator_price_unit_snapshot,
                  operator_amount, machinery_amount, total_amount, operator_schedule_snapshot,
                  delivery_method, delivery_address, delivery_latitude, delivery_longitude,
-                 delivery_charge_snapshot, delivery_status, status)
+                 delivery_charge_snapshot, delivery_status, status,
+                 quantity, unit_price_snapshot, brand_snapshot, model_snapshot, inventory_reserved, inventory_restored)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16::JSONB,
-                     $17, $18, $19, $20, $21, $22, 'pending')
+                     $17, $18, $19, $20, $21, $22, 'pending',
+                     $23, $24, $25, $26, $27, $28)
              RETURNING id, farmer_id, machinery_id,
+                 GREATEST(COALESCE(quantity, 1), 1)::INT AS quantity,
+                 COALESCE(unit_price_snapshot, rental_rate) AS unit_price_snapshot,
+                 brand_snapshot, model_snapshot,
+                 COALESCE(inventory_reserved, FALSE) AS inventory_reserved,
+                 COALESCE(inventory_restored, FALSE) AS inventory_restored,
                  booking_date::TEXT AS booking_date,
                  COALESCE(booking_end_date, booking_date)::TEXT AS booking_end_date,
                  start_time::TEXT AS start_time,
@@ -355,14 +450,20 @@ router.post("/", authenticateToken, requireRole("farmer"), async (req, res) => {
                 pricing.deliveryLatitude,
                 pricing.deliveryLongitude,
                 pricing.deliveryChargeSnapshot,
-                pricing.deliveryStatus
+                pricing.deliveryStatus,
+                pricing.quantity,
+                pricing.machineryRate,
+                listing.brand ?? null,
+                listing.model ?? null,
+                false,
+                false
             ]
         );
         await client.query("COMMIT");
         transactionOpen = false;
         res.status(201).json({
             message: "Booking request sent. The machinery owner will review it.",
-            booking: result.rows[0],
+            booking: attachBookingRentalType(result.rows[0]),
             billing_breakdown: pricing
         });
     } catch (error) {
@@ -407,6 +508,13 @@ router.get("/farmer", authenticateToken, requireRole("farmer"), async (req, res)
                     b.status, b.created_at,
                     (b.created_at + INTERVAL '2 hours') AS cancellation_deadline,
                     (b.created_at > NOW() - INTERVAL '2 hours') AS cancellation_allowed,
+                    GREATEST(COALESCE(b.quantity, 1), 1)::INT AS quantity,
+                    COALESCE(b.unit_price_snapshot, b.rental_rate, m.price)::NUMERIC AS unit_price_snapshot,
+                    COALESCE(b.brand_snapshot, m.brand) AS brand,
+                    COALESCE(b.model_snapshot, m.model) AS model,
+                    GREATEST(COALESCE(m.total_quantity, 1), 1)::INT AS total_quantity,
+                    GREATEST(COALESCE(m.available_quantity, GREATEST(COALESCE(m.total_quantity, 1), 1)), 0)::INT AS available_quantity,
+                    m.operator_weekly_schedule,
                     m.name AS machinery_name, m.type AS machinery_type,
                     m.location, COALESCE(m.pickup_location, m.location) AS pickup_location,
                     COALESCE(m.delivery_available, FALSE) AS delivery_available,
@@ -428,7 +536,7 @@ router.get("/farmer", authenticateToken, requireRole("farmer"), async (req, res)
              ORDER BY b.created_at DESC`,
             [req.user.id]
         );
-        res.json(result.rows);
+        res.json((result.rows || []).map(attachBookingRentalType));
     } catch (error) {
         console.error("Farmer booking fetch failed:", error.message);
         res.status(500).json({ message: "Failed to fetch bookings" });
@@ -460,6 +568,13 @@ router.get("/owner", authenticateToken, requireRole("owner"), async (req, res) =
                     COALESCE(b.delivery_charge_snapshot, 0)::NUMERIC AS delivery_charge_snapshot,
                     COALESCE(b.delivery_status, CASE WHEN COALESCE(b.delivery_method, 'self_pickup') = 'delivery' THEN 'pending' ELSE 'self_pickup' END) AS delivery_status,
                     b.status, b.created_at,
+                    GREATEST(COALESCE(b.quantity, 1), 1)::INT AS quantity,
+                    COALESCE(b.unit_price_snapshot, b.rental_rate, m.price)::NUMERIC AS unit_price_snapshot,
+                    COALESCE(b.brand_snapshot, m.brand) AS brand,
+                    COALESCE(b.model_snapshot, m.model) AS model,
+                    GREATEST(COALESCE(m.total_quantity, 1), 1)::INT AS total_quantity,
+                    GREATEST(COALESCE(m.available_quantity, GREATEST(COALESCE(m.total_quantity, 1), 1)), 0)::INT AS available_quantity,
+                    m.operator_weekly_schedule,
                     m.name AS machinery_name, m.type AS machinery_type,
                     m.location, COALESCE(m.pickup_location, m.location) AS pickup_location,
                     COALESCE(m.delivery_available, FALSE) AS delivery_available,
@@ -483,7 +598,7 @@ router.get("/owner", authenticateToken, requireRole("owner"), async (req, res) =
              ORDER BY b.created_at DESC`,
             [req.user.id]
         );
-        res.json(result.rows);
+        res.json((result.rows || []).map(attachBookingRentalType));
     } catch (error) {
         console.error("Owner booking fetch failed:", error.message);
         res.status(500).json({ message: "Failed to fetch requests" });
@@ -524,10 +639,12 @@ const handleBookingStatusUpdate = async (req, res) => {
         }
 
         const machineryResult = await client.query(
-            `SELECT id
-             FROM machinery
-             WHERE id = $1
-             FOR UPDATE`,
+            `SELECT id,
+                    GREATEST(COALESCE(total_quantity, 1), 1)::INT AS total_quantity,
+                    GREATEST(COALESCE(available_quantity, GREATEST(COALESCE(total_quantity, 1), 1)), 0)::INT AS available_quantity,
+                    GREATEST(COALESCE(booked_quantity, 0), 0)::INT AS booked_quantity,
+                    COALESCE(is_paused, FALSE) AS is_paused
+             FROM machinery WHERE id = $1 FOR UPDATE`,
             [referenceResult.rows[0].machinery_id]
         );
         if (!machineryResult.rows.length) {
@@ -535,9 +652,15 @@ const handleBookingStatusUpdate = async (req, res) => {
             transactionOpen = false;
             return res.status(404).json({ message: "Machinery listing not found." });
         }
+        const machineryLockRow = machineryResult.rows[0];
+        const hasInventorySchema = Object.prototype.hasOwnProperty.call(machineryLockRow, "total_quantity");
 
         const bookingResult = await client.query(
                 `SELECT b.id, b.farmer_id, b.machinery_id,
+                    GREATEST(COALESCE(b.quantity, 1), 1)::INT AS quantity,
+                    COALESCE(b.operator_selected, FALSE) AS operator_selected,
+                    COALESCE(b.inventory_reserved, FALSE) AS inventory_reserved,
+                    COALESCE(b.inventory_restored, FALSE) AS inventory_restored,
                     b.booking_date::TEXT AS booking_date,
                     COALESCE(b.booking_end_date, b.booking_date)::TEXT AS booking_end_date,
                     b.start_time::TEXT AS start_time,
@@ -546,6 +669,10 @@ const handleBookingStatusUpdate = async (req, res) => {
                     COALESCE(b.delivery_method, 'self_pickup') AS delivery_method,
                     COALESCE(b.delivery_status, 'self_pickup') AS delivery_status,
                     m.owner_id, m.availability,
+                    COALESCE(m.blocked_dates, '[]'::JSONB) AS blocked_dates,
+                    COALESCE(m.operator_available, FALSE) AS operator_available,
+                    m.operator_price, m.operator_price_unit, m.operator_description, m.operator_experience,
+                    m.operator_weekly_schedule,
                     (b.created_at > NOW() - INTERVAL '2 hours') AS cancellation_allowed,
                     (b.created_at + INTERVAL '2 hours') AS cancellation_deadline,
                     m.availability_start_date::TEXT, m.availability_end_date::TEXT,
@@ -603,23 +730,113 @@ const handleBookingStatusUpdate = async (req, res) => {
         }
 
         if (isOwner && status === "accepted") {
+            const blockedConflictOnAccept = checkBlockedDatesOverlap(
+                booking.blocked_dates,
+                booking.booking_date,
+                booking.booking_end_date
+            );
+            if (blockedConflictOnAccept) {
+                await client.query("ROLLBACK");
+                transactionOpen = false;
+                return res.status(409).json({
+                    code: "MACHINERY_DATE_BLOCKED",
+                    message: `Cannot accept booking because ${blockedConflictOnAccept.date} is marked unavailable (${blockedConflictOnAccept.reason || "Blocked by owner"}).`
+                });
+            }
+        }
+        const bookingQty = Math.max(1, Number(booking.quantity ?? 1));
+        const totalQty = hasInventorySchema ? Math.max(1, Number(machineryLockRow.total_quantity ?? 1)) : 1;
+        const availQty = hasInventorySchema ? Math.max(0, Number(machineryLockRow.available_quantity ?? totalQty)) : 1;
+
+        if (isOwner && status === "accepted") {
+            if (hasInventorySchema && availQty < bookingQty) {
+                await client.query("ROLLBACK");
+                transactionOpen = false;
+                return res.status(409).json({
+                    code: "INSUFFICIENT_QUANTITY",
+                    message: availQty <= 0
+                        ? "All units of this machinery are currently booked."
+                        : `Only ${availQty} unit(s) available; cannot confirm ${bookingQty} unit(s).`
+                });
+            }
+
             const conflict = await client.query(
-                `SELECT id, booking_date::TEXT, COALESCE(booking_end_date, booking_date)::TEXT AS booking_end_date
+                `SELECT id, booking_date::TEXT, COALESCE(booking_end_date, booking_date)::TEXT AS booking_end_date,
+                        GREATEST(COALESCE(quantity, 1), 1)::INT AS quantity
                  FROM bookings
                  WHERE machinery_id = $1
                    AND id <> $2
                    AND booking_date <= $4::DATE
                    AND COALESCE(booking_end_date, booking_date) >= $3::DATE
-                   AND status = 'accepted'
-                 LIMIT 1`,
+                   AND status = 'accepted'`,
                 [booking.machinery_id, booking.id, booking.booking_date, booking.booking_end_date]
             );
-            if (conflict.rows.length) {
+            const overlappingUnits = (conflict.rows || []).reduce(
+                (sum, row) => sum + Math.max(1, Number(row.quantity || 1)),
+                0
+            );
+            if ((totalQty <= 1 && conflict.rows.length) || (totalQty > 1 && overlappingUnits + bookingQty > totalQty)) {
                 await client.query("ROLLBACK");
                 transactionOpen = false;
                 return res.status(409).json({
-                    message: "Another booking for this machinery has already been accepted for an overlapping date range."
+                    message: totalQty <= 1
+                        ? "Another booking for this machinery has already been accepted for an overlapping date range."
+                        : `Only ${Math.max(0, totalQty - overlappingUnits)} unit(s) available for those dates.`
                 });
+            }
+
+            if (hasInventorySchema && booking.operator_selected === true) {
+                const [opSchedRes, acceptedOpRes] = await Promise.all([
+                    client.query(
+                        `SELECT id, machinery_id, owner_id, available_date::TEXT AS available_date,
+                                start_time::TEXT AS start_time, end_time::TEXT AS end_time,
+                                breaks, blocked_slots, is_blocked, block_reason,
+                                COALESCE(exception_type, 'available') AS exception_type
+                         FROM operator_schedules
+                         WHERE machinery_id = $1`,
+                        [booking.machinery_id]
+                    ),
+                    client.query(
+                        `SELECT id, booking_date::TEXT AS booking_date,
+                                COALESCE(booking_end_date, booking_date)::TEXT AS booking_end_date,
+                                start_time::TEXT AS start_time, end_time::TEXT AS end_time,
+                                status, COALESCE(operator_selected, FALSE) AS operator_selected
+                         FROM bookings
+                         WHERE machinery_id = $1
+                           AND id <> $2
+                           AND COALESCE(operator_selected, FALSE) = TRUE
+                           AND status = 'accepted'
+                         FOR UPDATE`,
+                        [booking.machinery_id, booking.id]
+                    )
+                ]);
+                const opConfirmEval = evaluateOperatorAvailability({
+                    listing: {
+                        operator_available: booking.operator_available !== false,
+                        operator_price: booking.operator_price,
+                        operator_price_unit: booking.operator_price_unit,
+                        operator_description: booking.operator_description,
+                        operator_experience: booking.operator_experience,
+                        operator_weekly_schedule: booking.operator_weekly_schedule,
+                        availability_start_date: booking.availability_start_date,
+                        availability_end_date: booking.availability_end_date
+                    },
+                    bookingDate: booking.booking_date,
+                    bookingEndDate: booking.booking_end_date,
+                    startTime: booking.start_time,
+                    endTime: booking.end_time,
+                    schedules: opSchedRes.rows || [],
+                    activeOperatorBookings: acceptedOpRes.rows || [],
+                    excludeBookingId: booking.id
+                });
+                if (!opConfirmEval.available) {
+                    await client.query("ROLLBACK");
+                    transactionOpen = false;
+                    return res.status(409).json({
+                        code: "OPERATOR_UNAVAILABLE",
+                        message: opConfirmEval.reason || "Operator is no longer available for this booking slot."
+                    });
+                }
             }
         }
 
@@ -646,6 +863,42 @@ const handleBookingStatusUpdate = async (req, res) => {
                  status, created_at`,
             [status, booking.id]
         );
+        if (hasInventorySchema) {
+            if (status === "accepted" && booking.inventory_reserved !== true) {
+                await client.query(
+                    `UPDATE machinery
+                     SET booked_quantity = LEAST(total_quantity, booked_quantity + $1),
+                         available_quantity = GREATEST(0, total_quantity - LEAST(total_quantity, booked_quantity + $1))
+                     WHERE id = $2`,
+                    [bookingQty, booking.machinery_id]
+                );
+                await client.query(
+                    `UPDATE bookings SET inventory_reserved = TRUE, inventory_restored = FALSE WHERE id = $1`,
+                    [booking.id]
+                );
+                if (updated.rows[0]) {
+                    updated.rows[0].quantity = bookingQty;
+                    updated.rows[0].inventory_reserved = true;
+                    updated.rows[0].inventory_restored = false;
+                }
+            } else if (["cancelled", "completed"].includes(status) && booking.inventory_reserved === true && booking.inventory_restored !== true) {
+                await client.query(
+                    `UPDATE machinery
+                     SET booked_quantity = GREATEST(0, booked_quantity - $1),
+                         available_quantity = LEAST(total_quantity, total_quantity - GREATEST(0, booked_quantity - $1))
+                     WHERE id = $2`,
+                    [bookingQty, booking.machinery_id]
+                );
+                await client.query(
+                    `UPDATE bookings SET inventory_restored = TRUE WHERE id = $1`,
+                    [booking.id]
+                );
+                if (updated.rows[0]) {
+                    updated.rows[0].quantity = bookingQty;
+                    updated.rows[0].inventory_restored = true;
+                }
+            }
+        }
         if (booking.delivery_method === "delivery") {
             const nextDeliveryStatus = status === "accepted"
                 ? "scheduled"
@@ -664,7 +917,7 @@ const handleBookingStatusUpdate = async (req, res) => {
             message: status === "accepted"
                 ? "Booking Successfully Accepted"
                 : `Booking ${status}.`,
-            booking: updated.rows[0]
+            booking: attachBookingRentalType(updated.rows[0])
         });
     } catch (error) {
         if (transactionOpen) {

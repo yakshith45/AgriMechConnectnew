@@ -379,6 +379,9 @@ export default function MachineryExplorer({
                       <Clock className="h-3.5 w-3.5 text-[#D97706]" />
                       {machine.operatingHours}
                     </span>
+                    <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-[#087F5B]">
+                      {machine.availableQuantity ?? machine.totalQuantity ?? 1}/{machine.totalQuantity ?? 1} avail
+                    </span>
                   </div>
 
                   {/* Specs Highlights */}

@@ -40,6 +40,7 @@ export default function MachineryDetailModal({
   const [endDate, setEndDate] = useState(today);
   const [startTime, setStartTime] = useState("08:00");
   const [endTime, setEndTime] = useState("17:00");
+  const [quantity, setQuantity] = useState(1);
   const [operatorSelected, setOperatorSelected] = useState(false);
   const [operatorSlotAvailable, setOperatorSlotAvailable] = useState(true);
   const [operatorUnavailReason, setOperatorUnavailReason] = useState("");
@@ -55,6 +56,7 @@ export default function MachineryDetailModal({
   useEffect(() => {
     setStartDate(today);
     setEndDate(today);
+    setQuantity(1);
     setOperatorSelected(false);
     setDeliveryMethod("self_pickup");
     setDeliveryAddress(currentUser?.selected_location || currentUser?.farm_location || "");
@@ -159,7 +161,9 @@ export default function MachineryDetailModal({
       if (unit === "week") return Math.round(r * (daysCount / 7) * 100) / 100;
       return Math.round(r * daysCount * 100) / 100;
     };
-    const machineryAmount = calcUnit(machine.price, machine.priceUnit || "day");
+    const availStock = machine?.availableQuantity != null ? Math.max(0, Number(machine.availableQuantity)) : 1;
+    const safeQty = availStock <= 0 ? 0 : Math.max(1, Math.min(availStock, Math.floor(Number(quantity) || 1)));
+    const machineryAmount = Math.round(calcUnit(machine.price, machine.priceUnit || "day") * Math.max(1, safeQty) * 100) / 100;
     const useOp = operatorAvailable && operatorSlotAvailable && operatorSelected;
     const operatorAmount = useOp ? calcUnit(machine.operatorPrice, operatorUnit) : 0;
     const useDelivery = deliveryAvailable && deliveryMethod === "delivery";
@@ -170,7 +174,7 @@ export default function MachineryDetailModal({
       deliveryAmount,
       totalAmount: Math.round((machineryAmount + operatorAmount + deliveryAmount) * 100) / 100,
     };
-  }, [machine, daysCount, startTime, endTime, operatorAvailable, operatorSelected, operatorUnit, deliveryAvailable, deliveryMethod]);
+  }, [machine, daysCount, quantity, startTime, endTime, operatorAvailable, operatorSelected, operatorUnit, deliveryAvailable, deliveryMethod]);
 
   const estimateTotal = pricingBreakdown.totalAmount;
 
@@ -215,6 +219,7 @@ export default function MachineryDetailModal({
           booking_end_date: endDate >= startDate ? endDate : startDate,
           start_time: startTime,
           end_time: endTime,
+          quantity: Math.max(1, Math.floor(Number(quantity) || 1)),
           operator_selected: operatorAvailable && operatorSelected,
           delivery_method: deliveryAvailable && deliveryMethod === "delivery" ? "delivery" : "self_pickup",
           ...(deliveryAvailable && deliveryMethod === "delivery" ? { delivery_address: deliveryAddress.trim() } : {}),
@@ -438,6 +443,33 @@ export default function MachineryDetailModal({
                       className="mt-1 w-full rounded-xl border border-emerald-900/15 bg-[#F7FAF7] px-3 py-2 text-sm font-semibold text-[#072617] focus:border-[#16A34A] focus:outline-none"
                     />
                   </div>
+                </div>
+
+                {/* Booking Quantity */}
+                <div className="rounded-2xl border border-emerald-900/15 bg-[#F6F8F5] p-3.5 flex items-center justify-between gap-3">
+                  <div>
+                    <span className="text-xs font-extrabold uppercase tracking-wider text-[#103D30]">
+                      Quantity
+                    </span>
+                    <p className="text-xs text-[#425E4E]">
+                      {(machine.availableQuantity ?? 1) <= 0
+                        ? "Fully Booked / Out of Stock"
+                        : `${machine.availableQuantity ?? machine.totalQuantity ?? 1} of ${machine.totalQuantity ?? 1} available`}
+                    </p>
+                  </div>
+                  <input
+                    type="number"
+                    min={(machine.availableQuantity ?? 1) <= 0 ? 0 : 1}
+                    max={Math.max(1, machine.availableQuantity ?? 1)}
+                    disabled={(machine.availableQuantity ?? 1) <= 0}
+                    value={quantity}
+                    onChange={(e) => {
+                      const mx = Math.max(1, machine.availableQuantity ?? 1);
+                      const v = Math.max(1, Math.min(mx, parseInt(e.target.value || "1", 10) || 1));
+                      setQuantity(v);
+                    }}
+                    className="w-20 rounded-xl border border-emerald-900/15 bg-white px-3 py-1.5 text-center text-sm font-bold text-[#072617]"
+                  />
                 </div>
 
                 {/* Operator Service Selection */}

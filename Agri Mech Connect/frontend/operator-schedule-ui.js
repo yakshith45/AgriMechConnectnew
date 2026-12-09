@@ -1,6 +1,8 @@
 (function () {
     "use strict";
 
+    const MAX_CALENDAR_DAYS = 366;
+
     function getIndiaTodayStr() {
         return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
     }
@@ -12,11 +14,12 @@
         return dt.toISOString().slice(0, 10);
     }
 
-    function enumerateDates(startIso, endIso, maxDays = 90) {
+    function enumerateDates(startIso, endIso, maxDays = MAX_CALENDAR_DAYS) {
         if (!startIso || !endIso || endIso < startIso) return [];
         const dates = [];
-        let cursor = startIso;
-        for (let i = 0; i < maxDays && cursor <= endIso; i += 1) {
+        let cursor = String(startIso).slice(0, 10);
+        const endStr = String(endIso).slice(0, 10);
+        for (let i = 0; i < maxDays && cursor <= endStr; i += 1) {
             dates.push(cursor);
             cursor = addDaysIso(cursor, 1);
         }
@@ -35,20 +38,6 @@
         });
     }
 
-    function formatTimeLabel(hhmm) {
-        if (!hhmm) return "";
-        const [hRaw, mRaw] = String(hhmm).slice(0, 5).split(":").map(Number);
-        if (!Number.isFinite(hRaw)) return String(hhmm).slice(0, 5);
-        const suffix = hRaw >= 12 ? "PM" : "AM";
-        const h12 = hRaw % 12 || 12;
-        return `${h12}:${String(mRaw || 0).padStart(2, "0")} ${suffix}`;
-    }
-
-    function escapeText(el, text) {
-        el.textContent = text == null ? "" : String(text);
-        return el;
-    }
-
     function notifyUser(message, isError = false, fallbackEl = null) {
         if (typeof window.showOwnerFormToast === "function") {
             window.showOwnerFormToast(message, isError);
@@ -62,52 +51,40 @@
     function getFormListingBounds() {
         const startEl = document.getElementById("availabilityStartDate");
         const endEl = document.getElementById("availabilityEndDate");
-        const startTimeEl = document.getElementById("availabilityStartTime");
-        const endTimeEl = document.getElementById("availabilityEndTime");
-        const today = getIndiaTodayStr();
         const rawStart = startEl?.value ? String(startEl.value).slice(0, 10) : "";
         const rawEnd = endEl?.value ? String(endEl.value).slice(0, 10) : "";
-        const hasExplicitDates = Boolean(rawStart && rawEnd && rawEnd >= rawStart);
-        const effectiveStart = hasExplicitDates ? rawStart : (rawStart || today);
-        const effectiveEnd = hasExplicitDates ? rawEnd : addDaysIso(effectiveStart, 13);
-        const defaultStartTime = startTimeEl?.value ? String(startTimeEl.value).slice(0, 5) : "08:00";
-        const defaultEndTime = endTimeEl?.value ? String(endTimeEl.value).slice(0, 5) : "18:00";
+        const hasExplicitDates = Boolean(
+            rawStart &&
+            rawEnd &&
+            /^\d{4}-\d{2}-\d{2}$/.test(rawStart) &&
+            /^\d{4}-\d{2}-\d{2}$/.test(rawEnd) &&
+            rawEnd >= rawStart
+        );
         return {
             hasExplicitDates,
-            startDate: effectiveStart,
-            endDate: effectiveEnd >= effectiveStart ? effectiveEnd : effectiveStart,
-            defaultStartTime: defaultEndTime > defaultStartTime ? defaultStartTime : "08:00",
-            defaultEndTime: defaultEndTime > defaultStartTime ? defaultEndTime : "18:00"
+            startDate: hasExplicitDates ? rawStart : "",
+            endDate: hasExplicitDates ? rawEnd : ""
         };
     }
 
-    function cloneScheduleEntry(entry) {
+    function cloneSimpleScheduleEntry(entry) {
+        const dateStr = String(entry.available_date || entry.date || "").slice(0, 10);
+        const isBlocked = entry.is_blocked === true || entry.isBlocked === true || entry.available === false;
         return {
-            available_date: entry.available_date,
-            start_time: String(entry.start_time || "08:00").slice(0, 5),
-            end_time: String(entry.end_time || "18:00").slice(0, 5),
-            breaks: Array.isArray(entry.breaks)
-                ? entry.breaks.map(b => ({
-                    start_time: String(b.start_time || "13:00").slice(0, 5),
-                    end_time: String(b.end_time || "14:00").slice(0, 5),
-                    label: String(b.label || "Lunch break").trim()
-                }))
-                : [],
-            blocked_slots: Array.isArray(entry.blocked_slots)
-                ? entry.blocked_slots.map(s => ({
-                    start_time: String(s.start_time || "15:00").slice(0, 5),
-                    end_time: String(s.end_time || "16:00").slice(0, 5),
-                    reason: String(s.reason || "Personal work").trim()
-                }))
-                : [],
-            is_blocked: Boolean(entry.is_blocked),
-            block_reason: entry.block_reason || ""
+            available_date: dateStr,
+            start_time: "00:00",
+            end_time: "23:59",
+            breaks: [],
+            blocked_slots: [],
+            is_blocked: isBlocked,
+            block_reason: isBlocked ? (entry.block_reason || "Operator unavailable on this date") : null,
+            exception_type: isBlocked ? "blocked" : "available"
         };
     }
 
     /**
-     * Reusable calendar + per-date editor mounted into any container.
-     * Supports both Owner Add/Edit Machinery form mode and Live Dashboard API mode.
+     * Simple date-checkbox calendar scoped strictly to the machinery listing availability period.
+     * Supports both the Add/Edit Machinery form and the Owner Dashboard management panel.
      */
     function createScheduleCalendarWidget(container, options = {}) {
         if (!container) return null;
@@ -116,13 +93,12 @@
             bounds: options.bounds || getFormListingBounds(),
             entriesByDate: new Map(),
             bookedRanges: Array.isArray(options.bookedRanges) ? options.bookedRanges : [],
-            selectedDate: null,
             initializedDates: false,
             onChange: typeof options.onChange === "function" ? options.onChange : null
         };
 
         container.replaceChildren();
-        container.classList.add("op-cal-widget");
+        container.className = "op-cal-widget";
 
         const headerBar = document.createElement("div");
         headerBar.className = "op-cal-toolbar";
@@ -133,460 +109,247 @@
         const actionBtns = document.createElement("div");
         actionBtns.className = "op-cal-quick-actions";
 
-        const markAllBtn = document.createElement("button");
-        markAllBtn.type = "button";
-        markAllBtn.className = "btn btn-sm btn-outline op-cal-btn";
-        markAllBtn.textContent = "Mark All Dates Available";
+        const selectAllBtn = document.createElement("button");
+        selectAllBtn.type = "button";
+        selectAllBtn.id = options.selectAllBtnId || "opCalSelectAllBtn";
+        selectAllBtn.className = "btn btn-sm btn-outline op-cal-btn op-cal-select-all";
+        selectAllBtn.textContent = "Select All";
 
         const clearAllBtn = document.createElement("button");
         clearAllBtn.type = "button";
-        clearAllBtn.className = "btn btn-sm btn-outline op-cal-btn";
-        clearAllBtn.textContent = "Mark All Unavailable";
+        clearAllBtn.id = options.clearAllBtnId || "opCalClearAllBtn";
+        clearAllBtn.className = "btn btn-sm btn-outline op-cal-btn op-cal-clear-all";
+        clearAllBtn.textContent = "Clear All";
 
-        const defaultHoursWrap = document.createElement("div");
-        defaultHoursWrap.className = "op-cal-default-hours";
-        defaultHoursWrap.innerHTML = `
-            <label>Default Start <input type="time" class="op-cal-def-start" value="08:00"></label>
-            <label>End <input type="time" class="op-cal-def-end" value="18:00"></label>
-            <button type="button" class="btn btn-sm btn-outline op-cal-apply-hours">Apply Hours to All</button>
-        `;
-
-        actionBtns.append(markAllBtn, clearAllBtn);
+        actionBtns.append(selectAllBtn, clearAllBtn);
         headerBar.append(boundsBadge, actionBtns);
 
         const legendBar = document.createElement("div");
         legendBar.className = "op-cal-legend";
         legendBar.innerHTML = `
-            <span class="op-leg-item"><i class="op-leg-dot is-available"></i> Available</span>
-            <span class="op-leg-item"><i class="op-leg-dot is-blocked"></i> Blocked / Unavailable</span>
-            <span class="op-leg-item"><i class="op-leg-dot is-booked"></i> Operator Booked</span>
-            <span class="op-leg-item"><i class="op-leg-dot is-outside"></i> Outside Listing Dates</span>
+            <span class="op-leg-item"><i class="op-leg-dot is-available"></i> Operator Available (Full Day)</span>
+            <span class="op-leg-item"><i class="op-leg-dot is-blocked"></i> Operator Unavailable</span>
+            <span class="op-leg-item"><i class="op-leg-dot is-booked"></i> Confirmed Booking</span>
         `;
 
-        const layoutWrap = document.createElement("div");
-        layoutWrap.className = "op-cal-layout";
-
         const gridWrap = document.createElement("div");
-        gridWrap.className = "op-cal-grid";
-        gridWrap.setAttribute("role", "grid");
+        gridWrap.className = "op-cal-grid op-cal-simple-grid";
+        gridWrap.setAttribute("role", "group");
+        gridWrap.setAttribute("aria-label", "Select available operator dates");
 
-        const detailCard = document.createElement("div");
-        detailCard.className = "op-cal-detail-card";
-
-        layoutWrap.append(gridWrap, detailCard);
-        container.append(headerBar, defaultHoursWrap, legendBar, layoutWrap);
-
-        const defStartInput = defaultHoursWrap.querySelector(".op-cal-def-start");
-        const defEndInput = defaultHoursWrap.querySelector(".op-cal-def-end");
-        const applyHoursBtn = defaultHoursWrap.querySelector(".op-cal-apply-hours");
+        container.append(headerBar, legendBar, gridWrap);
 
         function getBookedForDate(dateStr) {
             return state.bookedRanges.filter(b => {
-                if (!b) return false;
+                if (!b || b.operator_selected === false) return false;
+                const st = String(b.status || "").toLowerCase();
+                if (!["pending", "accepted"].includes(st)) return false;
                 const s = String(b.booking_date || "").slice(0, 10);
                 const e = String(b.booking_end_date || s).slice(0, 10);
-                return (b.operator_selected !== false) &&
-                    ["pending", "accepted"].includes(String(b.status || "").toLowerCase()) &&
-                    s <= dateStr && e >= dateStr;
+                return s <= dateStr && e >= dateStr;
             });
         }
 
-        function ensureInRangeEntries({ fillAvailable = false } = {}) {
-            const dates = enumerateDates(state.bounds.startDate, state.bounds.endDate, 90);
+        function ensureInRangeEntries({ defaultAvailable = true } = {}) {
+            if (!state.bounds?.hasExplicitDates) {
+                state.entriesByDate.clear();
+                return [];
+            }
+            const dates = enumerateDates(state.bounds.startDate, state.bounds.endDate, MAX_CALENDAR_DAYS);
             const validSet = new Set(dates);
-            // Prune strictly outside machinery listing bounds
             for (const key of Array.from(state.entriesByDate.keys())) {
                 if (!validSet.has(key)) {
                     state.entriesByDate.delete(key);
                 }
             }
-            if (!state.initializedDates || fillAvailable) {
-                const startT = defStartInput.value || state.bounds.defaultStartTime || "08:00";
-                const endT = defEndInput.value > startT ? defEndInput.value : "18:00";
-                for (const d of dates) {
-                    if (!state.entriesByDate.has(d)) {
-                        state.entriesByDate.set(d, {
-                            available_date: d,
-                            start_time: startT,
-                            end_time: endT,
-                            breaks: [],
-                            blocked_slots: [],
-                            is_blocked: false,
-                            block_reason: ""
-                        });
-                    }
+            for (const d of dates) {
+                if (!state.entriesByDate.has(d)) {
+                    state.entriesByDate.set(d, cloneSimpleScheduleEntry({
+                        available_date: d,
+                        is_blocked: !defaultAvailable
+                    }));
                 }
-                state.initializedDates = true;
             }
-            if (!state.selectedDate || !validSet.has(state.selectedDate)) {
-                state.selectedDate = dates[0] || null;
-            }
-        }
-
-        function renderDetailPanel() {
-            detailCard.replaceChildren();
-            const dateStr = state.selectedDate;
-            if (!dateStr) {
-                const p = document.createElement("p");
-                p.className = "op-cal-empty-note";
-                p.textContent = "Set machinery listing start and end dates to configure operator working days.";
-                detailCard.append(p);
-                return;
-            }
-
-            const existing = state.entriesByDate.get(dateStr);
-            const entry = existing || {
-                available_date: dateStr,
-                start_time: defStartInput.value || "08:00",
-                end_time: defEndInput.value || "18:00",
-                breaks: [],
-                blocked_slots: [],
-                is_blocked: true,
-                block_reason: ""
-            };
-            if (!existing) {
-                state.entriesByDate.set(dateStr, entry);
-            }
-
-            const title = document.createElement("div");
-            title.className = "op-cal-detail-header";
-            const heading = document.createElement("h4");
-            escapeText(heading, formatShortDateLabel(dateStr) + ` (${dateStr})`);
-            const statusPill = document.createElement("span");
-            statusPill.className = `op-cal-day-status ${entry.is_blocked ? "is-blocked" : "is-available"}`;
-            statusPill.textContent = entry.is_blocked ? "Unavailable / Blocked" : "Available";
-            title.append(heading, statusPill);
-
-            const bookedToday = getBookedForDate(dateStr);
-            const bookedBox = document.createElement("div");
-            if (bookedToday.length) {
-                bookedBox.className = "op-cal-booked-list";
-                const bHead = document.createElement("strong");
-                bHead.textContent = "Scheduled Operator Bookings:";
-                bookedBox.append(bHead);
-                bookedToday.forEach(b => {
-                    const row = document.createElement("div");
-                    row.className = "op-cal-booked-row";
-                    row.textContent = `${formatTimeLabel(b.start_time)} – ${formatTimeLabel(b.end_time)} · ${b.farmer_name || "Farmer"} (${b.status})`;
-                    bookedBox.append(row);
-                });
-            }
-
-            const toggleLabel = document.createElement("label");
-            toggleLabel.className = "op-cal-day-toggle";
-            const dayCheckbox = document.createElement("input");
-            dayCheckbox.type = "checkbox";
-            dayCheckbox.checked = !entry.is_blocked;
-            const dayToggleText = document.createElement("span");
-            dayToggleText.textContent = "Operator Available on this Date";
-            toggleLabel.append(dayCheckbox, dayToggleText);
-
-            const controlsWrap = document.createElement("div");
-            controlsWrap.className = "op-cal-day-controls";
-
-            const blockReasonLabel = document.createElement("label");
-            blockReasonLabel.className = "op-cal-field";
-            blockReasonLabel.hidden = !entry.is_blocked;
-            blockReasonLabel.innerHTML = "<span>Block Reason (optional, e.g. Holiday / Personal work)</span>";
-            const blockReasonInput = document.createElement("input");
-            blockReasonInput.type = "text";
-            blockReasonInput.maxLength = 250;
-            blockReasonInput.placeholder = "e.g. Village festival or personal leave";
-            blockReasonInput.value = entry.block_reason || "";
-            blockReasonLabel.append(blockReasonInput);
-
-            const hoursGrid = document.createElement("div");
-            hoursGrid.className = "op-cal-hours-row";
-            hoursGrid.hidden = Boolean(entry.is_blocked);
-
-            const startField = document.createElement("label");
-            startField.className = "op-cal-field";
-            startField.innerHTML = "<span>Working Start</span>";
-            const startInput = document.createElement("input");
-            startInput.type = "time";
-            startInput.value = entry.start_time || "08:00";
-            startField.append(startInput);
-
-            const endField = document.createElement("label");
-            endField.className = "op-cal-field";
-            endField.innerHTML = "<span>Working End</span>";
-            const endInput = document.createElement("input");
-            endInput.type = "time";
-            endInput.value = entry.end_time || "18:00";
-            endField.append(endInput);
-            hoursGrid.append(startField, endField);
-
-            // Breaks Editor
-            const breaksSection = document.createElement("div");
-            breaksSection.className = "op-cal-sublist";
-            breaksSection.hidden = Boolean(entry.is_blocked);
-            const breaksHeader = document.createElement("div");
-            breaksHeader.className = "op-cal-sublist-head";
-            breaksHeader.innerHTML = "<span>Break Windows (e.g. Lunch)</span>";
-            const addBreakBtn = document.createElement("button");
-            addBreakBtn.type = "button";
-            addBreakBtn.className = "btn btn-sm btn-outline";
-            addBreakBtn.textContent = "+ Add Break";
-            breaksHeader.append(addBreakBtn);
-
-            const breaksRows = document.createElement("div");
-            breaksRows.className = "op-cal-windows-list";
-
-            function renderBreakRows() {
-                breaksRows.replaceChildren();
-                entry.breaks.forEach((brk, idx) => {
-                    const row = document.createElement("div");
-                    row.className = "op-cal-window-row";
-                    const bStart = document.createElement("input");
-                    bStart.type = "time";
-                    bStart.value = brk.start_time || "13:00";
-                    const bEnd = document.createElement("input");
-                    bEnd.type = "time";
-                    bEnd.value = brk.end_time || "14:00";
-                    const bLbl = document.createElement("input");
-                    bLbl.type = "text";
-                    bLbl.placeholder = "Lunch break";
-                    bLbl.value = brk.label || "";
-                    const remBtn = document.createElement("button");
-                    remBtn.type = "button";
-                    remBtn.className = "op-cal-remove-btn";
-                    remBtn.textContent = "Remove";
-
-                    bStart.addEventListener("change", () => { brk.start_time = bStart.value; emitChange(); });
-                    bEnd.addEventListener("change", () => { brk.end_time = bEnd.value; emitChange(); });
-                    bLbl.addEventListener("input", () => { brk.label = bLbl.value; emitChange(); });
-                    remBtn.addEventListener("click", () => {
-                        entry.breaks.splice(idx, 1);
-                        renderBreakRows();
-                        renderCalendarGrid();
-                        emitChange();
-                    });
-                    row.append(bStart, bEnd, bLbl, remBtn);
-                    breaksRows.append(row);
-                });
-            }
-            addBreakBtn.addEventListener("click", () => {
-                entry.breaks.push({ start_time: "13:00", end_time: "14:00", label: "Lunch Break" });
-                renderBreakRows();
-                renderCalendarGrid();
-                emitChange();
-            });
-            renderBreakRows();
-            breaksSection.append(breaksHeader, breaksRows);
-
-            // Blocked Time Slots Editor
-            const slotsSection = document.createElement("div");
-            slotsSection.className = "op-cal-sublist";
-            slotsSection.hidden = Boolean(entry.is_blocked);
-            const slotsHeader = document.createElement("div");
-            slotsHeader.className = "op-cal-sublist-head";
-            slotsHeader.innerHTML = "<span>Blocked Time Slots (Partial Day)</span>";
-            const addSlotBtn = document.createElement("button");
-            addSlotBtn.type = "button";
-            addSlotBtn.className = "btn btn-sm btn-outline";
-            addSlotBtn.textContent = "+ Block Time Window";
-            slotsHeader.append(addSlotBtn);
-
-            const slotsRows = document.createElement("div");
-            slotsRows.className = "op-cal-windows-list";
-
-            function renderSlotRows() {
-                slotsRows.replaceChildren();
-                entry.blocked_slots.forEach((slot, idx) => {
-                    const row = document.createElement("div");
-                    row.className = "op-cal-window-row";
-                    const sStart = document.createElement("input");
-                    sStart.type = "time";
-                    sStart.value = slot.start_time || "15:00";
-                    const sEnd = document.createElement("input");
-                    sEnd.type = "time";
-                    sEnd.value = slot.end_time || "16:30";
-                    const sReason = document.createElement("input");
-                    sReason.type = "text";
-                    sReason.placeholder = "Personal work";
-                    sReason.value = slot.reason || "";
-                    const remBtn = document.createElement("button");
-                    remBtn.type = "button";
-                    remBtn.className = "op-cal-remove-btn";
-                    remBtn.textContent = "Remove";
-
-                    sStart.addEventListener("change", () => { slot.start_time = sStart.value; emitChange(); });
-                    sEnd.addEventListener("change", () => { slot.end_time = sEnd.value; emitChange(); });
-                    sReason.addEventListener("input", () => { slot.reason = sReason.value; emitChange(); });
-                    remBtn.addEventListener("click", () => {
-                        entry.blocked_slots.splice(idx, 1);
-                        renderSlotRows();
-                        renderCalendarGrid();
-                        emitChange();
-                    });
-                    row.append(sStart, sEnd, sReason, remBtn);
-                    slotsRows.append(row);
-                });
-            }
-            addSlotBtn.addEventListener("click", () => {
-                entry.blocked_slots.push({ start_time: "15:00", end_time: "17:00", reason: "Personal work" });
-                renderSlotRows();
-                renderCalendarGrid();
-                emitChange();
-            });
-            renderSlotRows();
-            slotsSection.append(slotsHeader, slotsRows);
-
-            dayCheckbox.addEventListener("change", () => {
-                entry.is_blocked = !dayCheckbox.checked;
-                renderCalendarGrid();
-                renderDetailPanel();
-                emitChange();
-            });
-            blockReasonInput.addEventListener("input", () => {
-                entry.block_reason = blockReasonInput.value;
-                emitChange();
-            });
-            startInput.addEventListener("change", () => {
-                entry.start_time = startInput.value || "08:00";
-                renderCalendarGrid();
-                emitChange();
-            });
-            endInput.addEventListener("change", () => {
-                entry.end_time = endInput.value || "18:00";
-                renderCalendarGrid();
-                emitChange();
-            });
-
-            controlsWrap.append(toggleLabel, blockReasonLabel, hoursGrid, breaksSection, slotsSection);
-            detailCard.append(title);
-            if (bookedToday.length) detailCard.append(bookedBox);
-            detailCard.append(controlsWrap);
+            state.initializedDates = true;
+            return dates;
         }
 
         function emitChange() {
             if (state.onChange) {
-                state.onChange(getSchedulesArray());
+                state.onChange(getSchedulesArray(), getAvailableDates());
             }
         }
 
         function renderCalendarGrid() {
-            const dates = enumerateDates(state.bounds.startDate, state.bounds.endDate, 90);
-            boundsBadge.textContent = state.bounds.hasExplicitDates
-                ? `Listing Window: ${state.bounds.startDate} to ${state.bounds.endDate} (Operator dates constrained inside this window)`
-                : `Schedule Window: ${state.bounds.startDate} to ${state.bounds.endDate} (Set Machinery From/Through dates in Availability to lock dates)`;
-
             gridWrap.replaceChildren();
+
+            if (!state.bounds?.hasExplicitDates) {
+                boundsBadge.textContent = "Enter listing Start Date & End Date to generate operator calendar";
+                selectAllBtn.disabled = true;
+                clearAllBtn.disabled = true;
+
+                const promptBox = document.createElement("div");
+                promptBox.className = "op-cal-empty-prompt";
+                const msg = document.createElement("p");
+                msg.className = "op-cal-empty-note";
+                msg.textContent = "Set your machinery listing Start Date and End Date first. Only dates inside that listing window will appear here for operator selection.";
+                promptBox.append(msg);
+
+                const step3Btn = document.querySelector('[data-step-nav="3"], [data-jump-step="3"]');
+                if (step3Btn) {
+                    const jumpBtn = document.createElement("button");
+                    jumpBtn.type = "button";
+                    jumpBtn.className = "btn btn-sm btn-outline";
+                    jumpBtn.textContent = "Set Listing Dates";
+                    jumpBtn.addEventListener("click", () => step3Btn.click());
+                    promptBox.append(jumpBtn);
+                }
+                gridWrap.append(promptBox);
+                return;
+            }
+
+            const dates = enumerateDates(state.bounds.startDate, state.bounds.endDate, MAX_CALENDAR_DAYS);
+            selectAllBtn.disabled = dates.length === 0;
+            clearAllBtn.disabled = dates.length === 0;
+
+            const availableCount = dates.filter(d => {
+                const entry = state.entriesByDate.get(d);
+                return entry && !entry.is_blocked;
+            }).length;
+
+            boundsBadge.textContent = `Listing Dates: ${state.bounds.startDate} to ${state.bounds.endDate} · ${availableCount} of ${dates.length} date${dates.length === 1 ? "" : "s"} selected`;
+
             if (!dates.length) {
                 const empty = document.createElement("p");
                 empty.className = "op-cal-empty-note";
-                empty.textContent = "Listing dates appear invalid (end date before start date).";
+                empty.textContent = "Machinery listing end date cannot be earlier than start date.";
                 gridWrap.append(empty);
                 return;
             }
 
             dates.forEach(dateStr => {
-                const entry = state.entriesByDate.get(dateStr);
-                const booked = getBookedForDate(dateStr);
-                const isAvailable = Boolean(entry && !entry.is_blocked);
-                const isSelected = state.selectedDate === dateStr;
+                const entry = state.entriesByDate.get(dateStr) || cloneSimpleScheduleEntry({ available_date: dateStr, is_blocked: false });
+                state.entriesByDate.set(dateStr, entry);
 
-                const cell = document.createElement("button");
-                cell.type = "button";
+                const booked = getBookedForDate(dateStr);
+                const confirmedBookings = booked.filter(b => String(b.status || "").toLowerCase() === "accepted");
+                const pendingBookings = booked.filter(b => String(b.status || "").toLowerCase() === "pending");
+                const isAvailable = !entry.is_blocked;
+                const isConfirmedLocked = confirmedBookings.length > 0 && isAvailable;
+
+                const cell = document.createElement("label");
                 cell.dataset.date = dateStr;
                 cell.className = [
                     "op-cal-day",
+                    "op-cal-date-card",
                     isAvailable ? "is-available" : "is-blocked",
-                    booked.length ? "is-booked" : "",
-                    isSelected ? "is-selected" : ""
+                    confirmedBookings.length ? "is-booked" : "",
+                    (!confirmedBookings.length && pendingBookings.length) ? "is-pending" : ""
                 ].filter(Boolean).join(" ");
+
+                const topRow = document.createElement("div");
+                topRow.className = "op-cal-card-top";
+
+                const cb = document.createElement("input");
+                cb.type = "checkbox";
+                cb.className = "op-date-checkbox";
+                cb.dataset.date = dateStr;
+                cb.checked = isAvailable;
+                cb.setAttribute("aria-label", `Operator available on ${dateStr}`);
+
+                const statusTag = document.createElement("span");
+                statusTag.className = `op-cal-card-status ${isAvailable ? "is-available" : "is-blocked"}`;
+                if (confirmedBookings.length) {
+                    statusTag.textContent = `Booked (${confirmedBookings.length})`;
+                } else if (pendingBookings.length) {
+                    statusTag.textContent = `Pending (${pendingBookings.length})`;
+                } else {
+                    statusTag.textContent = isAvailable ? "Available" : "Unavailable";
+                }
+
+                topRow.append(cb, statusTag);
 
                 const dateLabel = document.createElement("span");
                 dateLabel.className = "op-cal-day-date";
                 dateLabel.textContent = formatShortDateLabel(dateStr);
 
-                const subLabel = document.createElement("span");
-                subLabel.className = "op-cal-day-meta";
-                if (booked.length) {
-                    subLabel.textContent = `${booked.length} booking${booked.length > 1 ? "s" : ""}`;
-                } else if (isAvailable) {
-                    const brkCount = (entry.breaks || []).length;
-                    const blkCount = (entry.blocked_slots || []).length;
-                    const suffix = brkCount || blkCount ? ` · ${brkCount + blkCount} pause` : "";
-                    subLabel.textContent = `${entry.start_time}–${entry.end_time}${suffix}`;
-                } else {
-                    subLabel.textContent = entry?.block_reason ? entry.block_reason.slice(0, 18) : "Unavailable";
-                }
+                const isoLabel = document.createElement("span");
+                isoLabel.className = "op-cal-day-meta";
+                isoLabel.textContent = dateStr;
 
-                cell.append(dateLabel, subLabel);
-                cell.addEventListener("click", () => {
-                    state.selectedDate = dateStr;
+                cb.addEventListener("change", () => {
+                    if (isConfirmedLocked && !cb.checked) {
+                        cb.checked = true;
+                        notifyUser(`Cannot remove ${dateStr}: an accepted operator booking already exists on this date.`, true);
+                        return;
+                    }
+                    const nextAvailable = Boolean(cb.checked);
+                    state.entriesByDate.set(dateStr, cloneSimpleScheduleEntry({
+                        available_date: dateStr,
+                        is_blocked: !nextAvailable
+                    }));
                     renderCalendarGrid();
-                    renderDetailPanel();
+                    emitChange();
                 });
+
+                cell.append(topRow, dateLabel, isoLabel);
                 gridWrap.append(cell);
             });
         }
 
-        markAllBtn.addEventListener("click", () => {
-            const dates = enumerateDates(state.bounds.startDate, state.bounds.endDate, 90);
-            const startT = defStartInput.value || state.bounds.defaultStartTime || "08:00";
-            const endT = defEndInput.value > startT ? defEndInput.value : "18:00";
+        selectAllBtn.addEventListener("click", () => {
+            if (!state.bounds?.hasExplicitDates) return;
+            const dates = enumerateDates(state.bounds.startDate, state.bounds.endDate, MAX_CALENDAR_DAYS);
             dates.forEach(d => {
-                const cur = state.entriesByDate.get(d);
-                state.entriesByDate.set(d, {
+                state.entriesByDate.set(d, cloneSimpleScheduleEntry({
                     available_date: d,
-                    start_time: cur?.start_time || startT,
-                    end_time: cur?.end_time || endT,
-                    breaks: cur?.breaks || [],
-                    blocked_slots: cur?.blocked_slots || [],
-                    is_blocked: false,
-                    block_reason: ""
-                });
+                    is_blocked: false
+                }));
             });
             state.initializedDates = true;
             renderCalendarGrid();
-            renderDetailPanel();
             emitChange();
         });
 
         clearAllBtn.addEventListener("click", () => {
-            const dates = enumerateDates(state.bounds.startDate, state.bounds.endDate, 90);
+            if (!state.bounds?.hasExplicitDates) return;
+            const dates = enumerateDates(state.bounds.startDate, state.bounds.endDate, MAX_CALENDAR_DAYS);
+            let skippedConfirmed = 0;
             dates.forEach(d => {
-                const cur = state.entriesByDate.get(d);
-                state.entriesByDate.set(d, {
+                const confirmed = getBookedForDate(d).some(b => String(b.status || "").toLowerCase() === "accepted");
+                if (confirmed) {
+                    skippedConfirmed += 1;
+                    return;
+                }
+                state.entriesByDate.set(d, cloneSimpleScheduleEntry({
                     available_date: d,
-                    start_time: cur?.start_time || defStartInput.value || "08:00",
-                    end_time: cur?.end_time || defEndInput.value || "18:00",
-                    breaks: cur?.breaks || [],
-                    blocked_slots: cur?.blocked_slots || [],
-                    is_blocked: true,
-                    block_reason: cur?.block_reason || "Marked unavailable"
-                });
+                    is_blocked: true
+                }));
             });
             state.initializedDates = true;
             renderCalendarGrid();
-            renderDetailPanel();
             emitChange();
+            if (skippedConfirmed > 0) {
+                notifyUser(`Kept ${skippedConfirmed} date(s) with confirmed bookings selected.`, false);
+            }
         });
 
-        applyHoursBtn.addEventListener("click", () => {
-            const startT = defStartInput.value || "08:00";
-            const endT = defEndInput.value || "18:00";
-            if (endT <= startT) {
-                notifyUser("Operator end time must be later than start time.", true);
-                return;
-            }
-            for (const entry of state.entriesByDate.values()) {
-                entry.start_time = startT;
-                entry.end_time = endT;
-            }
-            renderCalendarGrid();
-            renderDetailPanel();
-            emitChange();
-        });
+        function getAvailableDates() {
+            if (!state.bounds?.hasExplicitDates) return [];
+            const dates = enumerateDates(state.bounds.startDate, state.bounds.endDate, MAX_CALENDAR_DAYS);
+            return dates.filter(d => {
+                const entry = state.entriesByDate.get(d);
+                return Boolean(entry && !entry.is_blocked);
+            });
+        }
 
         function getSchedulesArray() {
-            const dates = enumerateDates(state.bounds.startDate, state.bounds.endDate, 90);
+            if (!state.bounds?.hasExplicitDates) return [];
+            const dates = enumerateDates(state.bounds.startDate, state.bounds.endDate, MAX_CALENDAR_DAYS);
             const validSet = new Set(dates);
             return Array.from(state.entriesByDate.values())
                 .filter(e => validSet.has(e.available_date))
-                .map(cloneScheduleEntry)
+                .map(cloneSimpleScheduleEntry)
                 .sort((a, b) => a.available_date.localeCompare(b.available_date));
         }
 
@@ -598,7 +361,7 @@
             state.entriesByDate.clear();
             if (Array.isArray(schedules) && schedules.length > 0) {
                 schedules.forEach(item => {
-                    const cloned = cloneScheduleEntry(item);
+                    const cloned = cloneSimpleScheduleEntry(item);
                     if (cloned.available_date) {
                         state.entriesByDate.set(cloned.available_date, cloned);
                     }
@@ -607,26 +370,24 @@
             } else {
                 state.initializedDates = false;
             }
-            ensureInRangeEntries({ fillAvailable: true });
+            ensureInRangeEntries({ defaultAvailable: true });
             renderCalendarGrid();
-            renderDetailPanel();
         }
 
         function syncBounds(bounds) {
             state.bounds = bounds || getFormListingBounds();
-            ensureInRangeEntries({ fillAvailable: false });
+            ensureInRangeEntries({ defaultAvailable: true });
             renderCalendarGrid();
-            renderDetailPanel();
         }
 
-        ensureInRangeEntries({ fillAvailable: true });
+        ensureInRangeEntries({ defaultAvailable: true });
         renderCalendarGrid();
-        renderDetailPanel();
 
         return {
             setState,
             syncBounds,
-            getSchedulesArray
+            getSchedulesArray,
+            getAvailableDates
         };
     }
 
@@ -634,23 +395,45 @@
 
     function initFormOperatorCalendar() {
         const host = document.getElementById("operatorScheduleCalendarHost");
-        if (!host) return;
-        formWidget = createScheduleCalendarWidget(host, {
-            bounds: getFormListingBounds()
-        });
-
-        ["availabilityStartDate", "availabilityEndDate", "availabilityStartTime", "availabilityEndTime"].forEach(id => {
-            document.getElementById(id)?.addEventListener("change", () => {
-                if (formWidget) {
-                    formWidget.syncBounds(getFormListingBounds());
+        if (host) {
+            formWidget = createScheduleCalendarWidget(host, {
+                bounds: getFormListingBounds(),
+                selectAllBtnId: "opCalSelectAllBtn",
+                clearAllBtnId: "opCalClearAllBtn",
+                onChange: () => {
+                    const errEl = document.getElementById("operatorScheduleError");
+                    if (errEl) {
+                        errEl.textContent = "";
+                        errEl.classList.remove("is-visible");
+                    }
                 }
             });
+        }
+
+        const refreshFromBounds = () => {
+            if (formWidget) {
+                formWidget.syncBounds(getFormListingBounds());
+            }
+        };
+
+        ["availabilityStartDate", "availabilityEndDate"].forEach(id => {
+            const el = document.getElementById(id);
+            el?.addEventListener("change", refreshFromBounds);
+            el?.addEventListener("input", refreshFromBounds);
         });
+        document.getElementById("operatorAvailable")?.addEventListener("change", refreshFromBounds);
+        window.addEventListener("owner-operator-sync", refreshFromBounds);
 
         window.getOperatorSchedulesPayload = () => {
             const opChecked = document.getElementById("operatorAvailable")?.checked === true;
             if (!opChecked || !formWidget) return [];
             return formWidget.getSchedulesArray();
+        };
+
+        window.getOperatorAvailableDatesPayload = () => {
+            const opChecked = document.getElementById("operatorAvailable")?.checked === true;
+            if (!opChecked || !formWidget) return [];
+            return formWidget.getAvailableDates();
         };
 
         window.setOperatorSchedulesState = (schedules = [], bookedRanges = [], bounds = null) => {
@@ -661,9 +444,15 @@
                 bounds: bounds || getFormListingBounds()
             });
         };
+
+        window.syncOperatorFormCalendarBounds = refreshFromBounds;
+
+        // Backward-compatibility no-op shims
+        window.getOperatorWeeklySchedulePayload = () => null;
+        window.setOperatorWeeklyScheduleState = () => {};
     }
 
-    // Dedicated Owner Dashboard Operator Schedule Management Workspace
+    // Owner Dashboard Operator Date Management Workspace
     let dashboardOverview = { listings: [], schedules: [], operator_bookings: [] };
     let dashboardCalWidget = null;
 
@@ -677,7 +466,7 @@
         const calHost = document.getElementById("ownerDashboardOpCalendar");
         const statusEl = document.getElementById("ownerOpScheduleStatus");
         const assignmentsList = document.getElementById("ownerOpAssignmentsList");
-        const controlsBar = document.getElementById("ownerOpScheduleControls");
+        const mgmtBar = panel.querySelector(".owner-op-management-bar");
 
         try {
             const data = await AgriMachApi.request("/machinery-owner/operator-schedule/overview", {
@@ -697,12 +486,12 @@
                     opt.textContent = "No machinery with Operator Service enabled";
                     selectEl.append(opt);
                 }
-                if (controlsBar) controlsBar.hidden = true;
+                if (mgmtBar) mgmtBar.hidden = true;
                 if (calHost) {
                     calHost.replaceChildren();
                     const msg = document.createElement("p");
                     msg.className = "op-cal-empty-note";
-                    msg.textContent = "Enable 'Operator Available' on any machinery listing to manage its operator working calendar and assignments here.";
+                    msg.textContent = "Enable 'Operator Available' on any machinery listing to select operator-available dates here.";
                     calHost.append(msg);
                 }
                 if (assignmentsList) {
@@ -716,7 +505,7 @@
                 return;
             }
 
-            if (controlsBar) controlsBar.hidden = false;
+            if (mgmtBar) mgmtBar.hidden = false;
             if (selectEl) {
                 const previousId = preferredMachineryId || selectEl.value;
                 selectEl.replaceChildren();
@@ -742,7 +531,24 @@
     function renderSelectedDashboardListing(machineryId) {
         const listing = dashboardOverview.listings.find(m => String(m.id) === String(machineryId));
         const calHost = document.getElementById("ownerDashboardOpCalendar");
+        const statusBadgeEl = document.getElementById("ownerOpServiceStatusBadge");
+        const quickPriceEl = document.getElementById("ownerOpQuickPrice");
+        const quickUnitEl = document.getElementById("ownerOpQuickPriceUnit");
+        const toggleServiceBtn = document.getElementById("ownerOpToggleServiceBtn");
         if (!listing || !calHost) return;
+
+        if (statusBadgeEl) {
+            const on = listing.operator_available !== false;
+            statusBadgeEl.textContent = on ? "Operator Service Enabled" : "Operator Service Disabled";
+            statusBadgeEl.className = `op-service-status-pill ${on ? "is-on" : "is-off"}`;
+        }
+        if (quickPriceEl) quickPriceEl.value = listing.operator_price != null ? String(listing.operator_price) : "";
+        if (quickUnitEl) quickUnitEl.value = listing.operator_price_unit || "day";
+        if (toggleServiceBtn) {
+            const on = listing.operator_available !== false;
+            toggleServiceBtn.textContent = on ? "Disable Operator Service" : "Enable Operator Service";
+            toggleServiceBtn.dataset.operatorEnabled = String(on);
+        }
 
         const today = getIndiaTodayStr();
         const boundsStart = listing.availability_start_date ? String(listing.availability_start_date).slice(0, 10) : today;
@@ -751,28 +557,24 @@
         const matchingSchedules = dashboardOverview.schedules.filter(s => String(s.machinery_id) === String(listing.id));
         const matchingBookings = dashboardOverview.operator_bookings.filter(b => String(b.machinery_id) === String(listing.id));
 
+        const nextBounds = {
+            hasExplicitDates: Boolean(boundsStart && boundsEnd && boundsEnd >= boundsStart),
+            startDate: boundsStart,
+            endDate: boundsEnd >= boundsStart ? boundsEnd : boundsStart
+        };
+
         if (!dashboardCalWidget) {
             dashboardCalWidget = createScheduleCalendarWidget(calHost, {
-                bounds: {
-                    hasExplicitDates: Boolean(listing.availability_start_date && listing.availability_end_date),
-                    startDate: boundsStart,
-                    endDate: boundsEnd >= boundsStart ? boundsEnd : boundsStart,
-                    defaultStartTime: String(listing.availability_start_time || "08:00").slice(0, 5),
-                    defaultEndTime: String(listing.availability_end_time || "18:00").slice(0, 5)
-                },
-                bookedRanges: matchingBookings
+                bounds: nextBounds,
+                bookedRanges: matchingBookings,
+                selectAllBtnId: "ownerDashSelectAllOpDates",
+                clearAllBtnId: "ownerDashClearAllOpDates"
             });
         }
         dashboardCalWidget.setState({
             schedules: matchingSchedules,
             bookedRanges: matchingBookings,
-            bounds: {
-                hasExplicitDates: Boolean(listing.availability_start_date && listing.availability_end_date),
-                startDate: boundsStart,
-                endDate: boundsEnd >= boundsStart ? boundsEnd : boundsStart,
-                defaultStartTime: String(listing.availability_start_time || "08:00").slice(0, 5),
-                defaultEndTime: String(listing.availability_end_time || "18:00").slice(0, 5)
-            }
+            bounds: nextBounds
         });
     }
 
@@ -810,7 +612,7 @@
 
             const meta = document.createElement("p");
             meta.className = "op-assignment-meta";
-            meta.textContent = `${dateText} · ${formatTimeLabel(b.start_time)} – ${formatTimeLabel(b.end_time)} · Farmer: ${b.farmer_name || "Farmer"}`;
+            meta.textContent = `${dateText} · Farmer: ${b.farmer_name || "Farmer"}`;
 
             const fee = document.createElement("p");
             fee.className = "op-assignment-fee";
@@ -827,9 +629,10 @@
 
         const selectEl = document.getElementById("ownerOpScheduleMachineSelect");
         const saveBtn = document.getElementById("ownerSaveOperatorScheduleBtn");
-        const quickBlockBtn = document.getElementById("ownerQuickBlockDateBtn");
-        const quickDateEl = document.getElementById("ownerQuickBlockDate");
-        const quickReasonEl = document.getElementById("ownerQuickBlockReason");
+        const updatePriceBtn = document.getElementById("ownerOpQuickPriceSaveBtn");
+        const quickPriceEl = document.getElementById("ownerOpQuickPrice");
+        const quickUnitEl = document.getElementById("ownerOpQuickPriceUnit");
+        const toggleServiceBtn = document.getElementById("ownerOpToggleServiceBtn");
         const statusEl = document.getElementById("ownerOpScheduleStatus");
 
         selectEl?.addEventListener("change", () => {
@@ -842,52 +645,87 @@
             const token = typeof AgriMachApi.getToken === "function" ? AgriMachApi.getToken() : localStorage.getItem("token");
             saveBtn.disabled = true;
             try {
-                const payload = { schedules: dashboardCalWidget.getSchedulesArray() };
                 const res = await AgriMachApi.request(`/machinery-owner/${machineryId}/operator-schedule`, {
                     method: "PUT",
                     headers: {
                         "Content-Type": "application/json",
                         Authorization: `Bearer ${token}`
                     },
-                    body: JSON.stringify(payload)
+                    body: JSON.stringify({
+                        schedules: dashboardCalWidget.getSchedulesArray(),
+                        operator_weekly_schedule: null
+                    })
                 });
-                notifyUser(res?.message || "Operator schedule saved.", false, statusEl);
+                notifyUser(res?.message || "Operator available dates saved.", false, statusEl);
                 await loadDashboardScheduleOverview(machineryId);
             } catch (err) {
-                notifyUser(err.message || "Failed to save operator schedule.", true, statusEl);
+                notifyUser(err.message || "Failed to save operator available dates.", true, statusEl);
             } finally {
                 saveBtn.disabled = false;
             }
         });
 
-        quickBlockBtn?.addEventListener("click", async () => {
+        updatePriceBtn?.addEventListener("click", async () => {
             const machineryId = selectEl?.value;
-            const dateVal = quickDateEl?.value;
-            if (!machineryId || !dateVal) {
-                notifyUser("Select a machinery and date to block.", true, statusEl);
+            const newPrice = Number(quickPriceEl?.value);
+            const newUnit = quickUnitEl?.value || "day";
+            if (!machineryId || !Number.isFinite(newPrice) || newPrice <= 0) {
+                notifyUser("Enter a valid positive operator charge per day.", true, statusEl);
                 return;
             }
             const token = typeof AgriMachApi.getToken === "function" ? AgriMachApi.getToken() : localStorage.getItem("token");
-            quickBlockBtn.disabled = true;
+            updatePriceBtn.disabled = true;
             try {
-                const res = await AgriMachApi.request(`/machinery-owner/${machineryId}/operator-schedule/block`, {
-                    method: "POST",
+                await AgriMachApi.request(`/machinery-owner/${machineryId}`, {
+                    method: "PUT",
                     headers: {
                         "Content-Type": "application/json",
                         Authorization: `Bearer ${token}`
                     },
                     body: JSON.stringify({
-                        date: dateVal,
-                        is_blocked: true,
-                        block_reason: quickReasonEl?.value.trim() || "Holiday / Personal work"
+                        operator_available: true,
+                        operator_price: newPrice,
+                        operator_price_unit: newUnit
                     })
                 });
-                notifyUser(res?.message || `Blocked ${dateVal}.`, false, statusEl);
+                notifyUser(`Updated future operator charge to ₹${newPrice}/${newUnit}. Existing confirmed bookings remain unchanged.`, false, statusEl);
                 await loadDashboardScheduleOverview(machineryId);
+                if (typeof window.reloadOwnerListings === "function") window.reloadOwnerListings();
             } catch (err) {
-                notifyUser(err.message || "Could not block operator date.", true, statusEl);
+                notifyUser(err.message || "Could not update operator charge.", true, statusEl);
             } finally {
-                quickBlockBtn.disabled = false;
+                updatePriceBtn.disabled = false;
+            }
+        });
+
+        toggleServiceBtn?.addEventListener("click", async () => {
+            const machineryId = selectEl?.value;
+            if (!machineryId) return;
+            const currentlyOn = toggleServiceBtn.dataset.operatorEnabled !== "false";
+            const token = typeof AgriMachApi.getToken === "function" ? AgriMachApi.getToken() : localStorage.getItem("token");
+            toggleServiceBtn.disabled = true;
+            try {
+                await AgriMachApi.request(`/machinery-owner/${machineryId}`, {
+                    method: "PUT",
+                    headers: {
+                        "Content-Type": "application/json",
+                        Authorization: `Bearer ${token}`
+                    },
+                    body: JSON.stringify({ operator_available: !currentlyOn })
+                });
+                notifyUser(
+                    currentlyOn
+                        ? "Operator service disabled for new bookings. Existing confirmed bookings preserve their operator snapshots."
+                        : "Operator service enabled.",
+                    false,
+                    statusEl
+                );
+                await loadDashboardScheduleOverview(machineryId);
+                if (typeof window.reloadOwnerListings === "function") window.reloadOwnerListings();
+            } catch (err) {
+                notifyUser(err.message || "Could not update operator status.", true, statusEl);
+            } finally {
+                toggleServiceBtn.disabled = false;
             }
         });
 

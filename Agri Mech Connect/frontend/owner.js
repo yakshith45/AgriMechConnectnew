@@ -24,21 +24,35 @@ const ownerStatDialogContent = document.getElementById("ownerStatDialogContent")
 const ownerStatDialogClose = document.getElementById("ownerStatDialogClose");
 const MACHINERY_CATEGORIES = [
     "Tractor",
+    "Mini Tractor",
     "Harvester",
+    "Rice Harvester",
     "Tiller / Rotavator",
+    "Rotavator",
     "Power Tiller",
+    "Grass Cutter",
+    "Water Pump",
+    "Power Sprayer",
     "Adike (Arecanut) Sprayer",
     "Agricultural Drone",
+    "Seed Drill",
     "Trailer",
     "Other Machinery"
 ];
 const SPECIFICATION_FIELDS = {
     Tractor: [["horsepower_hp", "Horsepower (HP)", "number"], ["tractor_type", "Tractor type", "text"]],
+    "Mini Tractor": [["horsepower_hp", "Horsepower (HP)", "number"], ["tractor_type", "Tractor type", "text"]],
     Harvester: [["harvesting_type", "Harvesting type", "text"], ["capacity", "Capacity and unit", "text"]],
+    "Rice Harvester": [["harvesting_type", "Harvesting type", "text"], ["capacity", "Capacity and unit", "text"]],
     "Tiller / Rotavator": [["tiller_type", "Tiller / rotavator type", "text"], ["working_width_cm", "Working width (cm)", "number"], ["compatible_power_hp", "Compatible power (HP)", "number"]],
+    Rotavator: [["tiller_type", "Rotavator type", "text"], ["working_width_cm", "Working width (cm)", "number"], ["compatible_power_hp", "Compatible power (HP)", "number"]],
     "Power Tiller": [["engine_power_hp", "Engine power (HP)", "number"], ["working_width_cm", "Working width (cm)", "number"]],
+    "Grass Cutter": [["engine_power_hp", "Engine capacity (CC/HP)", "text"], ["condition", "Condition", "text"]],
+    "Water Pump": [["capacity", "Discharge / head", "text"], ["condition", "Condition", "text"]],
+    "Power Sprayer": [["sprayer_type", "Sprayer type", "text"], ["tank_capacity_l", "Tank capacity (litres)", "number"]],
     "Adike (Arecanut) Sprayer": [["sprayer_type", "Sprayer type", "text"], ["tank_capacity_l", "Tank capacity (litres)", "number"]],
     "Agricultural Drone": [["payload_capacity_kg", "Payload capacity (kg)", "number"], ["tank_capacity_l", "Spraying tank capacity (litres)", "number"], ["battery_endurance_minutes", "Battery endurance (minutes)", "number"], ["battery_details", "Battery details", "text"]],
+    "Seed Drill": [["working_width_cm", "Working width (cm)", "number"], ["capacity", "Rows / tines", "text"]],
     Trailer: [["trailer_type", "Trailer type", "text"], ["load_capacity_t", "Load capacity (tonnes)", "number"], ["dimensions", "Dimensions", "text"]],
     "Other Machinery": [["equipment_type", "Equipment Type / Custom Category", "text"], ["condition", "Condition", "text"]]
 };
@@ -617,6 +631,7 @@ function setPickupCoordinates(latitude, longitude, { address = "", reverseGeocod
     }
     if (address && pickupAddressInput) pickupAddressInput.value = address;
     if (reverseGeocode) void reverseGeocodePickupAddress(latitude, longitude);
+    window.dispatchEvent(new CustomEvent("owner-location-updated", { detail: { latitude, longitude, address: pickupAddressInput?.value || address || "" } }));
 }
 
 function photonPlaceLabel(properties = {}) {
@@ -743,6 +758,7 @@ async function reverseGeocodePickupAddress(latitude, longitude) {
                 : "Choose a pickup point within 25 km of Sullia.",
             distance > 25
         );
+        window.dispatchEvent(new CustomEvent("owner-location-updated", { detail: { latitude, longitude, address: label } }));
     } catch (error) {
         if (error.name !== "AbortError") {
             setPickupLocationStatus(`${error.message} Search for the pickup village or address to complete the location.`, true);
@@ -806,6 +822,14 @@ function useCurrentPickupLocation() {
 
 function initializeOwnerMaps() {
     pickupMap = createOwnerMap(document.getElementById("ownerPickupMap"), SULLIA_CENTER, 12);
+    window.pickupMap = pickupMap;
+    window.setPickupCoordinates = setPickupCoordinates;
+    window.updatePickupMarker = updatePickupMarker;
+    window.refreshPickupMap = () => {
+        if (!pickupMap) return;
+        pickupMap.invalidateSize();
+        updatePickupMarker({ centerMap: false });
+    };
     if (pickupMap) {
         pickupMap.on("click", event => setPickupCoordinates(event.latlng.lat, event.latlng.lng, { reverseGeocode: true }));
         updatePickupMarker({ centerMap: false });
@@ -863,26 +887,21 @@ function syncOperatorServiceFieldsUI() {
             const uVal = unitSelect?.value || "day";
             hintEl.textContent = Number.isFinite(pVal) && pVal > 0
                 ? `Operator Offered: ₹${pVal.toLocaleString("en-IN")} (${formatOperatorUnitLabel(uVal)})`
-                : "Operator offered — enter the operator charge and pricing unit below.";
+                : "Operator offered — enter your daily rate and select available dates below.";
         } else {
             hintEl.textContent = "No operator service offered. Farmers will book machinery only.";
         }
     }
     if (insightEl && enabled) {
         const pVal = Number(priceInput?.value);
-        const uVal = unitSelect?.value || "day";
         if (Number.isFinite(pVal) && pVal > 0) {
-            const formatted = `₹${pVal.toLocaleString("en-IN")}`;
-            if (uVal === "hour") {
-                insightEl.textContent = `Hourly operator rate ${formatted}/hour applies to actual booked hours (daily hours × booked days) when farmer selects With Operator.`;
-            } else if (uVal === "week") {
-                insightEl.textContent = `Weekly operator rate ${formatted}/week strictly uses a 7-day period (booked days ÷ 7) when farmer selects With Operator.`;
-            } else {
-                insightEl.textContent = `Daily operator rate ${formatted}/day applies per inclusive booking day when farmer selects With Operator.`;
-            }
+            insightEl.textContent = `Daily operator rate ₹${pVal.toLocaleString("en-IN")}/day applies across inclusive booking days when the farmer chooses With Operator on your selected available dates.`;
         } else {
-            insightEl.textContent = "Operator charges apply only when the farmer selects With Operator. Weekly pricing uses a 7-day period.";
+            insightEl.textContent = "Operator charges apply only on dates you select as available and when the farmer chooses With Operator.";
         }
+    }
+    if (typeof window.syncOperatorFormCalendarBounds === "function") {
+        window.syncOperatorFormCalendarBounds();
     }
 }
 
@@ -939,6 +958,10 @@ function resetListingForm() {
     if (document.getElementById("operatorPriceUnit")) document.getElementById("operatorPriceUnit").value = "day";
     if (document.getElementById("operatorExperience")) document.getElementById("operatorExperience").value = "";
     if (document.getElementById("operatorDescription")) document.getElementById("operatorDescription").value = "";
+    if (document.getElementById("totalQuantity")) document.getElementById("totalQuantity").value = "1";
+    if (typeof window.setOperatorWeeklyScheduleState === "function") {
+        window.setOperatorWeeklyScheduleState(null);
+    }
     if (typeof window.setOperatorSchedulesState === "function") {
         window.setOperatorSchedulesState([], [], null);
     }
@@ -949,7 +972,12 @@ function resetListingForm() {
     if (document.getElementById("deliveryMaxDistanceKm")) document.getElementById("deliveryMaxDistanceKm").value = "";
     if (document.getElementById("deliveryServiceArea")) document.getElementById("deliveryServiceArea").value = "";
     if (document.getElementById("pickupLocation")) document.getElementById("pickupLocation").value = "";
+    if (document.getElementById("pickupInstructions")) document.getElementById("pickupInstructions").value = "";
     if (document.getElementById("deliveryInstructions")) document.getElementById("deliveryInstructions").value = "";
+    if (document.getElementById("securityDeposit")) document.getElementById("securityDeposit").value = "";
+    if (typeof window.setMachineryBlockedDatesState === "function") {
+        window.setMachineryBlockedDatesState([]);
+    }
     syncDeliveryServiceFieldsUI();
     document.getElementById("formTitle").textContent = "Add Machinery";
     setSubmitButtonLabel("Publish Machinery Listing");
@@ -983,11 +1011,16 @@ function editListing(listing) {
         condition: listing.specifications?.condition,
         price: listing.price,
         priceUnit: listing.price_unit || "day",
+        totalQuantity: listing.total_quantity ?? 1,
         location: listing.location,
         latitude: listing.latitude,
         longitude: listing.longitude
     })) setFormValue(field, value);
     categoryInput.required = !editingLegacyCategory;
+
+    if (typeof window.setOperatorWeeklyScheduleState === "function") {
+        window.setOperatorWeeklyScheduleState(listing.operator_weekly_schedule || null);
+    }
 
     const opCheckbox = document.getElementById("operatorAvailable");
     if (opCheckbox) opCheckbox.checked = listing.operator_available === true;
@@ -1033,8 +1066,17 @@ function editListing(listing) {
     if (document.getElementById("pickupLocation")) {
         document.getElementById("pickupLocation").value = listing.pickup_location || listing.location || "";
     }
+    if (document.getElementById("pickupInstructions")) {
+        document.getElementById("pickupInstructions").value = listing.pickup_instructions || "";
+    }
     if (document.getElementById("deliveryInstructions")) {
         document.getElementById("deliveryInstructions").value = listing.delivery_instructions || "";
+    }
+    if (document.getElementById("securityDeposit")) {
+        document.getElementById("securityDeposit").value = listing.security_deposit != null ? String(listing.security_deposit) : "";
+    }
+    if (typeof window.setMachineryBlockedDatesState === "function") {
+        window.setMachineryBlockedDatesState(Array.isArray(listing.blocked_dates) ? listing.blocked_dates : []);
     }
     syncDeliveryServiceFieldsUI();
 
@@ -1051,12 +1093,22 @@ function editListing(listing) {
     photoPreviewUrl = null;
     imageInput.value = "";
     renderMachineryPhotoPreview(listing.type, listing.image_url || "");
-    document.getElementById("formTitle").textContent = `Edit ${listing.name}`;
-    setSubmitButtonLabel("Save Listing Changes");
+    const formTitleEl = document.getElementById("formTitle");
+    if (formTitleEl) {
+        formTitleEl.textContent = String(listing.listing_status || "published") === "draft"
+            ? `Resume Draft: ${listing.name || "Machinery"}`
+            : `Edit ${listing.name}`;
+    }
+    setSubmitButtonLabel(
+        String(listing.listing_status || "published") === "draft" ? "Publish Machinery Listing" : "Save Listing Changes"
+    );
     cancelEditButton.hidden = false;
-    messageElement.textContent = "Choose a new photo only if you want to replace the current one.";
+    messageElement.textContent = String(listing.listing_status || "published") === "draft"
+        ? "Saved draft restored. Continue editing or publish when ready."
+        : "Choose a new photo only if you want to replace the current one.";
     machineryForm.scrollIntoView({ behavior: "smooth", block: "start" });
     window.dispatchEvent(new Event("owner-add-section-open"));
+    window.dispatchEvent(new CustomEvent("owner-edit-loaded", { detail: listing }));
 }
 
 function renderSpecificationFields(type, values = {}) {
@@ -1092,11 +1144,16 @@ const closeRenewListingModal = document.getElementById("closeRenewListingModal")
 const cancelRenewListing = document.getElementById("cancelRenewListing");
 
 function getListingStatus(listing) {
+    if (String(listing.listing_status || "published").toLowerCase() === "draft") return "draft";
+    if (listing.is_paused === true) return "paused";
     if (listing.status) return listing.status;
     if (listing.availability === false || listing.admin_active === false) return "draft";
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
     const availEnd = listing.availability_end_date ? String(listing.availability_end_date).slice(0, 10) : null;
     if (availEnd && availEnd < today) return "expired";
+    if (listing.available_quantity !== undefined && listing.available_quantity !== null && Number(listing.available_quantity) <= 0) {
+        return "fully_booked";
+    }
     return "active";
 }
 
@@ -1105,20 +1162,45 @@ function updateCategoryCounts() {
         active: 0,
         fully_booked: 0,
         expired: 0,
+        paused: 0,
         draft: 0
     };
+    let totalUnits = 0;
+    let availUnits = 0;
+    let bookedUnits = 0;
     for (const listing of allOwnerListings) {
         const cat = getListingStatus(listing);
         if (counts[cat] !== undefined) counts[cat]++;
+        const tQty = Math.max(1, Number(listing.total_quantity ?? 1));
+        const bQty = Math.max(0, Number(listing.booked_quantity ?? 0));
+        const aQty = listing.available_quantity != null ? Math.max(0, Number(listing.available_quantity)) : Math.max(0, tQty - bQty);
+        totalUnits += tQty;
+        availUnits += aQty;
+        bookedUnits += bQty;
     }
     const cActive = document.getElementById("countActive");
     const cBooked = document.getElementById("countFullyBooked");
     const cExpired = document.getElementById("countExpired");
+    const cPaused = document.getElementById("countPaused");
     const cDraft = document.getElementById("countDraft");
     if (cActive) cActive.textContent = String(counts.active);
     if (cBooked) cBooked.textContent = String(counts.fully_booked);
     if (cExpired) cExpired.textContent = String(counts.expired);
+    if (cPaused) cPaused.textContent = String(counts.paused);
     if (cDraft) cDraft.textContent = String(counts.draft);
+
+    const setMetricText = (id, val) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = String(val);
+    };
+    setMetricText("ownerMetricTotalListings", allOwnerListings.length);
+    setMetricText("ownerMetricActiveListings", counts.active);
+    setMetricText("ownerMetricTotalUnits", totalUnits);
+    setMetricText("ownerMetricAvailableUnits", availUnits);
+    setMetricText("ownerMetricBookedUnits", bookedUnits);
+    setMetricText("ownerMetricFullyBookedListings", counts.fully_booked);
+    setMetricText("ownerMetricExpiredListings", counts.expired);
+    setMetricText("ownerMetricPausedListings", counts.paused);
 }
 
 function renderListings(listings) {
@@ -1166,8 +1248,9 @@ function renderFilteredListings() {
     if (!filtered.length) {
         const messages = {
             active: "No active listings found. Once you publish or renew a listing with upcoming available dates, it will appear here.",
-            fully_booked: "No fully booked listings. Machinery where all available dates have been confirmed by farmers will appear here.",
+            fully_booked: "No fully booked listings. Machinery where all units or dates are booked by farmers will appear here.",
             expired: "No expired listings. Machinery whose availability end date has passed will appear here ready for renewal.",
+            paused: "No paused listings. You can pause any listing anytime and activate it again without losing history.",
             draft: "No draft listings. Listings marked unavailable or awaiting verification will appear here."
         };
         const { procCount, failCount, revCount } = hasQueueItems();
@@ -1240,8 +1323,12 @@ function renderFilteredListings() {
             if (rounded < 60) return `${rounded}s`;
             return `${Math.floor(rounded / 60)}m ${rounded % 60}s`;
         };
+        const isSavedDraft = String(listing.listing_status || "published").toLowerCase() === "draft";
         const statusBadge = document.createElement("span");
-        if (verStatus === "processing") {
+        if (isSavedDraft) {
+            statusBadge.className = "owner-availability-badge is-draft is-unavailable";
+            statusBadge.textContent = `Saved Draft (Step ${Number(listing.draft_step || 1)}/6)`;
+        } else if (verStatus === "processing") {
             statusBadge.className = over60s
                 ? "owner-availability-badge is-processing is-processing-slow"
                 : "owner-availability-badge is-processing";
@@ -1321,6 +1408,14 @@ function renderFilteredListings() {
             deliveryPill.textContent = "Self-Pickup Only";
         }
         badgesContainer.append(deliveryPill);
+
+        const totalUnitsNum = Math.max(1, Number(listing.total_quantity ?? 1));
+        const bookedUnitsNum = Math.max(0, Number(listing.booked_quantity ?? 0));
+        const availUnitsNum = listing.available_quantity != null ? Math.max(0, Number(listing.available_quantity)) : Math.max(0, totalUnitsNum - bookedUnitsNum);
+        const qtyBadge = document.createElement("span");
+        qtyBadge.className = `owner-quantity-badge${availUnitsNum <= 0 ? " is-out" : ""}`;
+        qtyBadge.textContent = `Stock: ${availUnitsNum}/${totalUnitsNum} available${bookedUnitsNum > 0 ? ` (${bookedUnitsNum} booked)` : ""}`;
+        badgesContainer.append(qtyBadge);
 
         if (verStatus === "approved" && listing.verification_confidence != null) {
             const aiBadge = document.createElement("span");
@@ -1446,9 +1541,17 @@ function renderFilteredListings() {
 
         const editButton = document.createElement("button");
         editButton.type = "button";
-        editButton.className = "btn btn-sm btn-outline";
-        editButton.textContent = window.AgriMachI18n ? AgriMachI18n.t("ownerDashboard.editBtn", "Edit Machinery") : "Edit Machinery";
-        editButton.addEventListener("click", () => editListing(listing));
+        editButton.className = isSavedDraft ? "btn btn-sm btn-accent" : "btn btn-sm btn-outline";
+        editButton.textContent = isSavedDraft
+            ? "Resume in Wizard"
+            : (window.AgriMachI18n ? AgriMachI18n.t("ownerDashboard.editBtn", "Edit Machinery") : "Edit Machinery");
+        editButton.addEventListener("click", () => {
+            if (isSavedDraft && !document.body.classList.contains("add-machinery-page")) {
+                window.location.href = `add-machinery.html?draft=${encodeURIComponent(listing.id)}`;
+                return;
+            }
+            editListing(listing);
+        });
 
         if (listing.operator_available && document.getElementById("ownerOperatorSchedulePanel")) {
             const scheduleButton = document.createElement("button");
@@ -1466,8 +1569,40 @@ function renderFilteredListings() {
         const availabilityButton = document.createElement("button");
         availabilityButton.type = "button";
         availabilityButton.className = "btn btn-sm btn-outline";
-        availabilityButton.textContent = listing.availability ? "Mark Unavailable" : "Mark Available";
-        availabilityButton.addEventListener("click", () => updateAvailability(listing));
+        const isCurrentlyPaused = listing.is_paused === true;
+        availabilityButton.textContent = isCurrentlyPaused ? "Activate Listing" : (listing.availability ? "Pause Listing" : "Activate Listing");
+        availabilityButton.addEventListener("click", async () => {
+            availabilityButton.disabled = true;
+            try {
+                await AgriMachApi.request(`/machinery-owner/${encodeURIComponent(listing.id)}/status`, {
+                    method: "PATCH",
+                    headers: authHeaders(true),
+                    body: JSON.stringify({
+                        is_paused: !isCurrentlyPaused && listing.availability !== false
+                    })
+                });
+                if (typeof showOwnerFormToast === "function") {
+                    showOwnerFormToast(isCurrentlyPaused ? "Listing activated." : "Listing paused.");
+                }
+                await loadListings();
+            } catch (err) {
+                if (typeof showOwnerFormToast === "function") {
+                    showOwnerFormToast(err.message || "Could not update listing status.", true);
+                } else {
+                    alert(err.message || "Could not update listing status.");
+                }
+                availabilityButton.disabled = false;
+            }
+        });
+
+        const viewBookingsBtn = document.createElement("button");
+        viewBookingsBtn.type = "button";
+        viewBookingsBtn.className = "btn btn-sm btn-outline";
+        viewBookingsBtn.textContent = `Bookings (${Number(listing.total_bookings_count || 0)})`;
+        viewBookingsBtn.addEventListener("click", () => {
+            const bookingsSec = document.getElementById("ownerBookingsSection") || document.getElementById("bookingRequestsList");
+            if (bookingsSec) bookingsSec.scrollIntoView({ behavior: "smooth" });
+        });
 
         const deleteButton = document.createElement("button");
         deleteButton.type = "button";
@@ -1475,7 +1610,30 @@ function renderFilteredListings() {
         deleteButton.textContent = window.AgriMachI18n ? AgriMachI18n.t("ownerDashboard.deleteBtn", "Delete Machinery") : "Delete Machinery";
         deleteButton.addEventListener("click", () => deleteListing(listing));
 
-        actions.append(editButton, availabilityButton, deleteButton);
+        if (isSavedDraft) {
+            const discardDraftBtn = document.createElement("button");
+            discardDraftBtn.type = "button";
+            discardDraftBtn.className = "btn btn-sm btn-outline owner-delete-button";
+            discardDraftBtn.textContent = "Discard Draft";
+            discardDraftBtn.addEventListener("click", async () => {
+                if (!window.confirm(`Discard saved draft "${listing.name || "Untitled"}"?`)) return;
+                discardDraftBtn.disabled = true;
+                try {
+                    await AgriMachApi.request(`/machinery-owner/drafts/${encodeURIComponent(listing.id)}`, {
+                        method: "DELETE",
+                        headers: authHeaders()
+                    });
+                    if (typeof showOwnerFormToast === "function") showOwnerFormToast("Saved draft discarded.");
+                    await loadListings();
+                } catch (err) {
+                    if (typeof showOwnerFormToast === "function") showOwnerFormToast(err.message || "Could not discard draft.", true);
+                    discardDraftBtn.disabled = false;
+                }
+            });
+            actions.append(editButton, discardDraftBtn);
+        } else {
+            actions.append(editButton, availabilityButton, viewBookingsBtn, deleteButton);
+        }
 
         let bookingInfo = null;
         if (Array.isArray(listing.active_bookings) && listing.active_bookings.length > 0) {
@@ -1659,8 +1817,10 @@ async function loadListings() {
         listingStatus.textContent = "Loading your listings…";
     }
     try {
+        const sp = new URLSearchParams(window.location.search);
+        const bypassCache = sp.has("edit") || sp.has("draft");
         let list;
-        if (typeof AgriMachApi.requestCached === "function") {
+        if (!bypassCache && typeof AgriMachApi.requestCached === "function") {
             const res = await AgriMachApi.requestCached("/machinery-owner", {
                 headers: authHeaders(),
                 cacheKey: "/machinery-owner"
@@ -1677,9 +1837,12 @@ async function loadListings() {
         }
         window.AgriMachNetwork?.clearSkeleton?.(listingsContainer);
         renderListings(list);
-        const editParam = new URLSearchParams(window.location.search).get("edit");
-        if (editParam && list.length) {
-            const match = list.find(l => String(l.id) === String(editParam));
+        const searchParams = new URLSearchParams(window.location.search);
+        const editParam = searchParams.get("edit");
+        const draftParam = searchParams.get("draft");
+        if ((editParam || draftParam) && list.length) {
+            const targetId = editParam || draftParam;
+            const match = list.find(l => String(l.id) === String(targetId));
             if (match) editListing(match);
         }
     } catch (error) {
@@ -1815,8 +1978,11 @@ async function imageDataUrl() {
 }
 
 if (machineryForm) {
-    if (signedInOwner && signedInOwner.role !== "owner" && signedInOwner.role !== "farmer") {
-        window.location.replace("login.html");
+    window.editListing = editListing;
+    window.resetListingForm = resetListingForm;
+    window.getActiveEditingListingId = () => editingListingId;
+    if (signedInOwner && signedInOwner.role !== "owner") {
+        window.location.replace(signedInOwner.role === "farmer" ? "farmer-dashboard.html" : "login.html");
     } else {
         applyOwnerLocationDefaults();
         initializeOwnerMaps();
@@ -1972,9 +2138,14 @@ function startLiveVerificationTracker(machineryId, listingName) {
         event.preventDefault();
         if (!ownerToken || !signedInOwner) {
             if (typeof showOwnerFormToast === "function") {
-                showOwnerFormToast("Please log in to publish your machinery listing. Draft saved.", true);
+                showOwnerFormToast("Please log in as an Owner to publish your machinery listing. Draft saved.", true);
             }
             window.location.href = "login.html?redirect=add-machinery.html";
+            return;
+        }
+        if (signedInOwner.role !== "owner") {
+            setMessage(messageElement, "Only verified Machinery Owners can create or publish machinery listings.", true);
+            showOwnerFormToast("Owner role required to publish machinery listings.", true);
             return;
         }
         submitButton.disabled = true;
@@ -2021,14 +2192,27 @@ function startLiveVerificationTracker(machineryId, listingName) {
             const operatorSchedules = operatorAvailable && typeof window.getOperatorSchedulesPayload === "function"
                 ? window.getOperatorSchedulesPayload()
                 : [];
+            const operatorWeeklySchedule = null;
+            const totalQuantityNum = Math.floor(Number(document.getElementById("totalQuantity")?.value || 1));
+            if (!Number.isInteger(totalQuantityNum) || totalQuantityNum < 1) {
+                throw new Error("Total quantity must be a whole number of at least 1.");
+            }
 
             if (operatorAvailable) {
                 const opNum = Number(operatorPriceRaw);
                 if (!operatorPriceRaw || !Number.isFinite(opNum) || opNum <= 0) {
-                    throw new Error("Enter a valid positive operator charge when Operator Available is checked.");
+                    throw new Error("Enter a valid positive operator charge per day when Operator Available is checked.");
                 }
-                if (!["hour", "day", "week"].includes(operatorPriceUnit)) {
-                    throw new Error("Operator pricing type must be Per Hour, Per Day, or Per Week.");
+                if (typeof window.getOperatorAvailableDatesPayload === "function") {
+                    const sDate = document.getElementById("availabilityStartDate")?.value || "";
+                    const eDate = document.getElementById("availabilityEndDate")?.value || "";
+                    if (!sDate || !eDate || eDate < sDate) {
+                        throw new Error("Enter your machinery listing start date and end date before selecting operator-available dates.");
+                    }
+                    const selectedOpDates = window.getOperatorAvailableDatesPayload();
+                    if (!Array.isArray(selectedOpDates) || selectedOpDates.length === 0) {
+                        throw new Error("Select at least one date when the operator is available, or uncheck Operator Available.");
+                    }
                 }
             }
 
@@ -2037,7 +2221,16 @@ function startLiveVerificationTracker(machineryId, listingName) {
             const deliveryMaxDistRaw = document.getElementById("deliveryMaxDistanceKm")?.value;
             const deliveryServiceArea = document.getElementById("deliveryServiceArea")?.value.trim() || null;
             const pickupLocationVal = document.getElementById("pickupLocation")?.value.trim() || null;
+            const pickupInstructionsVal = document.getElementById("pickupInstructions")?.value.trim() || null;
             const deliveryInstructionsVal = document.getElementById("deliveryInstructions")?.value.trim() || null;
+            const securityDepositRaw = document.getElementById("securityDeposit")?.value;
+            const securityDepositNum = securityDepositRaw !== "" && securityDepositRaw != null ? Number(securityDepositRaw) : null;
+            if (securityDepositNum !== null && (!Number.isFinite(securityDepositNum) || securityDepositNum < 0)) {
+                throw new Error("Security deposit must be zero or a positive amount.");
+            }
+            const blockedDates = typeof window.getMachineryBlockedDatesPayload === "function"
+                ? window.getMachineryBlockedDatesPayload()
+                : undefined;
 
             if (deliveryAvailable) {
                 const dNum = Number(deliveryPriceRaw);
@@ -2060,18 +2253,23 @@ function startLiveVerificationTracker(machineryId, listingName) {
                 description: document.getElementById("description").value.trim(),
                 price: Number(document.getElementById("price").value),
                 price_unit: document.getElementById("priceUnit").value,
+                total_quantity: totalQuantityNum,
                 operator_available: operatorAvailable,
                 operator_price: operatorAvailable ? Number(operatorPriceRaw) : null,
                 operator_price_unit: operatorAvailable ? operatorPriceUnit : null,
                 operator_experience: operatorAvailable ? operatorExperience : null,
                 operator_description: operatorAvailable ? operatorDescription : null,
+                operator_weekly_schedule: operatorAvailable ? operatorWeeklySchedule : null,
                 operator_schedules: operatorAvailable ? operatorSchedules : [],
                 delivery_available: deliveryAvailable,
                 delivery_price: deliveryAvailable ? Number(deliveryPriceRaw) : null,
                 delivery_max_distance_km: deliveryAvailable && deliveryMaxDistRaw !== "" && deliveryMaxDistRaw != null ? Number(deliveryMaxDistRaw) : null,
                 delivery_service_area: deliveryAvailable ? deliveryServiceArea : null,
                 pickup_location: pickupLocationVal || document.getElementById("location").value.trim(),
+                pickup_instructions: pickupInstructionsVal,
                 delivery_instructions: deliveryInstructionsVal,
+                security_deposit: securityDepositNum,
+                ...(blockedDates !== undefined ? { blocked_dates: blockedDates } : {}),
                 location: document.getElementById("location").value.trim(),
                 latitude: Number(document.getElementById("latitude").value),
                 longitude: Number(document.getElementById("longitude").value),
@@ -2084,6 +2282,14 @@ function startLiveVerificationTracker(machineryId, listingName) {
                 availability_start_time: formatAvailabilityTime(document.getElementById("availabilityStartTime").value) || null,
                 availability_end_time: formatAvailabilityTime(document.getElementById("availabilityEndTime").value) || null
             };
+            const activeDraftBackendId = !editingListingId && typeof window.getActiveDraftBackendId === "function"
+                ? window.getActiveDraftBackendId()
+                : null;
+            const targetPutId = editingListingId || activeDraftBackendId;
+            if (targetPutId && (activeEditingListing?.listing_status === "draft" || activeDraftBackendId)) {
+                payload.listing_status = "published";
+                payload.publish_draft = true;
+            }
             const photo = await imageDataUrl();
             if (photo) payload.image_url = photo;
             if (typeof window.getAllUploadedPhotosDataUrls === "function") {
@@ -2095,14 +2301,15 @@ function startLiveVerificationTracker(machineryId, listingName) {
             }
             serverRequestStarted = true;
             const result = await AgriMachApi.request(
-                `/machinery-owner${editingListingId ? `/${editingListingId}` : ""}`,
+                `/machinery-owner${targetPutId ? `/${targetPutId}` : ""}`,
                 {
-                    method: editingListingId ? "PUT" : "POST",
+                    method: targetPutId ? "PUT" : "POST",
                     headers: authHeaders(true),
                     body: JSON.stringify(payload),
                     timeoutMs: 20000
                 }
             );
+            window.dispatchEvent(new CustomEvent("owner-listing-saved", { detail: result }));
             const verStatus = String(result?.verification_status || "approved").toLowerCase();
             const savedName = result?.machinery?.name || payload.name;
             if (verStatus === "processing" && result?.machinery?.id) {

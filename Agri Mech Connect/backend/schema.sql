@@ -240,6 +240,22 @@ ALTER TABLE machinery
     ADD COLUMN IF NOT EXISTS pickup_location TEXT,
     ADD COLUMN IF NOT EXISTS delivery_instructions TEXT;
 
+ALTER TABLE machinery
+    ADD COLUMN IF NOT EXISTS total_quantity INT NOT NULL DEFAULT 1,
+    ADD COLUMN IF NOT EXISTS available_quantity INT NOT NULL DEFAULT 1,
+    ADD COLUMN IF NOT EXISTS booked_quantity INT NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS is_paused BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS operator_weekly_schedule JSONB;
+
+ALTER TABLE machinery
+    ADD COLUMN IF NOT EXISTS security_deposit NUMERIC(12, 2),
+    ADD COLUMN IF NOT EXISTS blocked_dates JSONB NOT NULL DEFAULT '[]'::JSONB,
+    ADD COLUMN IF NOT EXISTS pickup_instructions TEXT,
+    ADD COLUMN IF NOT EXISTS listing_status VARCHAR(20) NOT NULL DEFAULT 'published',
+    ADD COLUMN IF NOT EXISTS draft_step INTEGER NOT NULL DEFAULT 1,
+    ADD COLUMN IF NOT EXISTS draft_data JSONB,
+    ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+
 CREATE TABLE IF NOT EXISTS operator_schedules (
     id SERIAL PRIMARY KEY,
     machinery_id INTEGER NOT NULL REFERENCES machinery(id) ON DELETE CASCADE,
@@ -251,6 +267,7 @@ CREATE TABLE IF NOT EXISTS operator_schedules (
     blocked_slots JSONB NOT NULL DEFAULT '[]'::JSONB,
     is_blocked BOOLEAN NOT NULL DEFAULT FALSE,
     block_reason TEXT,
+    exception_type VARCHAR(32) NOT NULL DEFAULT 'available',
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT operator_schedules_machinery_date_unique UNIQUE (machinery_id, available_date),
@@ -347,6 +364,14 @@ ALTER TABLE bookings
     ADD COLUMN IF NOT EXISTS delivery_longitude DOUBLE PRECISION,
     ADD COLUMN IF NOT EXISTS delivery_charge_snapshot NUMERIC(12, 2) NOT NULL DEFAULT 0,
     ADD COLUMN IF NOT EXISTS delivery_status VARCHAR(32) NOT NULL DEFAULT 'self_pickup';
+
+ALTER TABLE bookings
+    ADD COLUMN IF NOT EXISTS quantity INT NOT NULL DEFAULT 1,
+    ADD COLUMN IF NOT EXISTS unit_price_snapshot NUMERIC(12, 2),
+    ADD COLUMN IF NOT EXISTS brand_snapshot VARCHAR(120),
+    ADD COLUMN IF NOT EXISTS model_snapshot VARCHAR(120),
+    ADD COLUMN IF NOT EXISTS inventory_reserved BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS inventory_restored BOOLEAN NOT NULL DEFAULT FALSE;
 
 CREATE INDEX IF NOT EXISTS idx_bookings_delivery_method
     ON bookings (machinery_id, delivery_method);

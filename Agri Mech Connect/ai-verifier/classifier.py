@@ -57,8 +57,10 @@ def get_thresholds() -> Dict[str, float]:
 # Maps normalized frontend/backend category names to canonical AgriMachConnect category labels
 CATEGORY_ALIASES: Dict[str, str] = {
     "tractor": "Tractor",
+    "mini tractor": "Tractor",
     "harvester": "Harvester",
     "combine harvester": "Harvester",
+    "rice harvester": "Harvester",
     "tiller / rotavator": "Tiller / Rotavator",
     "tiller/rotavator": "Tiller / Rotavator",
     "rotavator": "Tiller / Rotavator",
@@ -69,10 +71,16 @@ CATEGORY_ALIASES: Dict[str, str] = {
     "adike sprayer": "Adike (Arecanut) Sprayer",
     "adike-sprayer": "Adike (Arecanut) Sprayer",
     "arecanut sprayer": "Adike (Arecanut) Sprayer",
+    "power sprayer": "Adike (Arecanut) Sprayer",
     "sprayer": "Adike (Arecanut) Sprayer",
     "agricultural drone": "Agricultural Drone",
     "drone": "Agricultural Drone",
     "trailer": "Trailer",
+    "grass cutter": "Other Machinery",
+    "brush cutter": "Other Machinery",
+    "water pump": "Other Machinery",
+    "irrigation pump": "Other Machinery",
+    "seed drill": "Other Machinery",
     "other machinery": "Other Machinery",
     "other": "Other Machinery",
 }

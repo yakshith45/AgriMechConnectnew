@@ -14,7 +14,18 @@ const horsepowerRangeInput = document.getElementById("tractorHorsepowerRange");
 const horsepowerFilter = document.getElementById("tractorHorsepowerFilter");
 const sprayerTankCapacityFilter = document.getElementById("sprayerTankCapacityFilter");
 const brandFilterInput = document.getElementById("brandFilter");
+const modelFilterInput = document.getElementById("modelFilter");
 const conditionFilterInput = document.getElementById("conditionFilter");
+if (modelFilterInput) {
+    modelFilterInput.addEventListener("input", () => {
+        if (typeof renderMachinery === "function") renderMachinery();
+    });
+}
+if (brandFilterInput && brandFilterInput.type === "text") {
+    brandFilterInput.addEventListener("input", () => {
+        if (typeof renderMachinery === "function") renderMachinery();
+    });
+}
 const clearKeywordSearch = document.getElementById("clearKeywordSearch");
 const saveFilterPreferencesBtn = document.getElementById("saveFilterPreferencesBtn");
 const filterSavedToast = document.getElementById("filterSavedToast");
@@ -105,6 +116,7 @@ let selectedMachine = null;
 let selectedOperatorChoice = false;
 let detailsOperatorUserToggled = false;
 let bookingOperatorUserToggled = false;
+let bookingOperatorPreference = "auto";
 let bookingDeliveryCoords = null;
 let lastBookingOperatorEval = null;
 let operatorAvailabilityCheckSeq = 0;
@@ -137,6 +149,42 @@ function timesOverlapClient(s1, e1, s2, e2) {
     return s1 < e2 && e1 > s2;
 }
 
+const CLIENT_WEEKDAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
+const CLIENT_WEEKDAYS_ORDERED = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"];
+const CLIENT_WEEKDAY_SHORT = { monday: "Mon", tuesday: "Tue", wednesday: "Wed", thursday: "Thu", friday: "Fri", saturday: "Sat", sunday: "Sun" };
+
+function parseWeeklyScheduleClient(rawWeekly) {
+    if (!rawWeekly) return null;
+    let obj = rawWeekly;
+    if (typeof rawWeekly === "string") {
+        try { obj = JSON.parse(rawWeekly); } catch { return null; }
+    }
+    if (!obj || typeof obj !== "object" || Array.isArray(obj)) return null;
+    let hasAny = false;
+    const out = {};
+    for (const k of CLIENT_WEEKDAYS_ORDERED) {
+        if (obj[k] && typeof obj[k] === "object") {
+            hasAny = true;
+            out[k] = obj[k];
+        }
+    }
+    return hasAny ? out : null;
+}
+
+function summarizeWeeklyScheduleClient(rawWeekly) {
+    const parsed = parseWeeklyScheduleClient(rawWeekly);
+    if (!parsed) return "";
+    const parts = [];
+    for (const k of CLIENT_WEEKDAYS_ORDERED) {
+        const d = parsed[k];
+        if (d?.enabled) {
+            const brk = d.break_start && d.break_end ? ` (Break ${formatTime12h(d.break_start)}–${formatTime12h(d.break_end)})` : "";
+            parts.push(`${CLIENT_WEEKDAY_SHORT[k]} ${formatTime12h(d.start_time)}–${formatTime12h(d.end_time)}${brk}`);
+        }
+    }
+    return parts.length ? parts.join(" · ") : "No working days configured";
+}
+
 function evaluateOperatorWindowLocal(machine, startDate, endDate, startTime, endTime) {
     const offered = Boolean(machine && machine.operator_available && Number(machine.operator_price) > 0);
     if (!offered) {
@@ -154,13 +202,17 @@ function evaluateOperatorWindowLocal(machine, startDate, endDate, startTime, end
     const reqEnd = endDate ? String(endDate).slice(0, 10) : reqStart;
     const reqStartMin = parseTimeMinutesClient(startTime || "08:00");
     const reqEndMin = parseTimeMinutesClient(endTime || "17:00");
+    const weeklySchedule = parseWeeklyScheduleClient(machine.operator_weekly_schedule);
+    const hasWeeklySchedule = Boolean(weeklySchedule);
+    const weeklySummaryStr = hasWeeklySchedule ? summarizeWeeklyScheduleClient(weeklySchedule) : "";
+
     if (!reqStart || !reqEnd || reqEnd < reqStart || reqStartMin === null || reqEndMin === null || reqEndMin <= reqStartMin) {
         return {
-            available: true,
+            available: false,
             operatorOffered: true,
-            autoSelectWithOperator: true,
-            reason: "Select rental dates and times to confirm exact operator schedule.",
-            scheduleSummary: `${formatTime12h(startTime || "08:00")} – ${formatTime12h(endTime || "18:00")}`,
+            autoSelectWithOperator: false,
+            reason: "Choose valid rental dates and an end time later than the start time to verify operator availability.",
+            scheduleSummary: weeklySummaryStr || `${formatTime12h(startTime || "08:00")} – ${formatTime12h(endTime || "18:00")}`,
             hasCustomSchedule: Array.isArray(machine.operator_schedules) && machine.operator_schedules.length > 0
         };
     }
@@ -174,82 +226,86 @@ function evaluateOperatorWindowLocal(machine, startDate, endDate, startTime, end
     const boundStart = machine.availability_start_date ? String(machine.availability_start_date).slice(0, 10) : null;
     const boundEnd = machine.availability_end_date ? String(machine.availability_end_date).slice(0, 10) : null;
     const matchedHours = [];
+    const availableDates = [];
+    const unavailableDates = [];
+    const reasons = [];
+    let allFullDaySimple = dates.length > 0 && hasCustomSchedule && !hasWeeklySchedule;
 
     for (const d of dates) {
+        const dayIssues = [];
         if ((boundStart && d < boundStart) || (boundEnd && d > boundEnd)) {
-            return {
-                available: false,
-                operatorOffered: true,
-                autoSelectWithOperator: false,
-                reason: `Operator unavailable on ${d} (outside machinery listing dates).`,
-                scheduleSummary: "Unavailable on selected dates",
-                hasCustomSchedule
-            };
-        }
-
-        if (hasCustomSchedule) {
+            dayIssues.push(`Operator unavailable on ${d} (outside machinery listing dates).`);
+        } else {
+            const [dy, dm, dd] = d.split("-").map(Number);
+            const dayKey = CLIENT_WEEKDAYS[new Date(Date.UTC(dy, dm - 1, dd)).getUTCDay()];
+            const weeklyDay = hasWeeklySchedule ? weeklySchedule[dayKey] : null;
             const s = schedByDate.get(d);
-            if (!s) {
-                return {
-                    available: false,
-                    operatorOffered: true,
-                    autoSelectWithOperator: false,
-                    reason: `Operator unavailable on ${d} (not scheduled as a working date).`,
-                    scheduleSummary: "Unavailable on selected dates",
-                    hasCustomSchedule
-                };
-            }
-            if (s.is_blocked) {
-                return {
-                    available: false,
-                    operatorOffered: true,
-                    autoSelectWithOperator: false,
-                    reason: `Operator unavailable on ${d}${s.block_reason ? ` (${s.block_reason})` : " (blocked by owner)"}.`,
-                    scheduleSummary: "Blocked on selected dates",
-                    hasCustomSchedule
-                };
-            }
-            const sStartMin = parseTimeMinutesClient(s.start_time);
-            const sEndMin = parseTimeMinutesClient(s.end_time);
-            if (sStartMin !== null && sEndMin !== null && (reqStartMin < sStartMin || reqEndMin > sEndMin)) {
-                return {
-                    available: false,
-                    operatorOffered: true,
-                    autoSelectWithOperator: false,
-                    reason: `Operator works ${formatTime12h(s.start_time)} – ${formatTime12h(s.end_time)} on ${d}; requested hours fall outside working hours.`,
-                    scheduleSummary: `${formatTime12h(s.start_time)} – ${formatTime12h(s.end_time)}`,
-                    hasCustomSchedule
-                };
-            }
-            for (const brk of (Array.isArray(s.breaks) ? s.breaks : [])) {
-                const bs = parseTimeMinutesClient(brk.start_time);
-                const be = parseTimeMinutesClient(brk.end_time);
-                if (bs !== null && be !== null && timesOverlapClient(reqStartMin, reqEndMin, bs, be)) {
-                    return {
-                        available: false,
-                        operatorOffered: true,
-                        autoSelectWithOperator: false,
-                        reason: `Operator is on ${brk.label || "break"} (${formatTime12h(brk.start_time)} – ${formatTime12h(brk.end_time)}) on ${d}.`,
-                        scheduleSummary: `Break ${formatTime12h(brk.start_time)} – ${formatTime12h(brk.end_time)}`,
-                        hasCustomSchedule
-                    };
+
+            if (s) {
+                if (s.is_blocked) {
+                    const customReason = s.block_reason && s.block_reason !== "Operator unavailable on this date"
+                        ? s.block_reason
+                        : "not selected by owner";
+                    dayIssues.push(`Operator unavailable on ${d} (${customReason}).`);
+                    allFullDaySimple = false;
+                } else {
+                    const sStartShort = String(s.start_time || "08:00").slice(0, 5);
+                    const sEndShort = String(s.end_time || "18:00").slice(0, 5);
+                    const isFullDay = sStartShort === "00:00" && sEndShort === "23:59";
+                    if (!isFullDay) allFullDaySimple = false;
+                    const sStartMin = parseTimeMinutesClient(sStartShort);
+                    const sEndMin = parseTimeMinutesClient(sEndShort);
+                    if (!isFullDay && sStartMin !== null && sEndMin !== null && (reqStartMin < sStartMin || reqEndMin > sEndMin)) {
+                        dayIssues.push(`Operator works ${formatTime12h(sStartShort)} – ${formatTime12h(sEndShort)} on ${d}; requested hours fall outside working hours.`);
+                    }
+                    for (const brk of (Array.isArray(s.breaks) ? s.breaks : [])) {
+                        const bs = parseTimeMinutesClient(brk.start_time);
+                        const be = parseTimeMinutesClient(brk.end_time);
+                        if (bs !== null && be !== null && timesOverlapClient(reqStartMin, reqEndMin, bs, be)) {
+                            dayIssues.push(`Operator is on ${brk.label || "break"} (${formatTime12h(brk.start_time)} – ${formatTime12h(brk.end_time)}) on ${d}.`);
+                            allFullDaySimple = false;
+                        }
+                    }
+                    for (const slot of (Array.isArray(s.blocked_slots) ? s.blocked_slots : [])) {
+                        const ss = parseTimeMinutesClient(slot.start_time);
+                        const se = parseTimeMinutesClient(slot.end_time);
+                        if (ss !== null && se !== null && timesOverlapClient(reqStartMin, reqEndMin, ss, se)) {
+                            dayIssues.push(`Operator slot ${formatTime12h(slot.start_time)} – ${formatTime12h(slot.end_time)} on ${d} is blocked${slot.reason ? ` (${slot.reason})` : ""}.`);
+                            allFullDaySimple = false;
+                        }
+                    }
+                    if (dayIssues.length === 0) {
+                        matchedHours.push(isFullDay ? `${d}: Full day` : `${d}: ${formatTime12h(sStartShort)}–${formatTime12h(sEndShort)}`);
+                    }
                 }
-            }
-            for (const slot of (Array.isArray(s.blocked_slots) ? s.blocked_slots : [])) {
-                const ss = parseTimeMinutesClient(slot.start_time);
-                const se = parseTimeMinutesClient(slot.end_time);
-                if (ss !== null && se !== null && timesOverlapClient(reqStartMin, reqEndMin, ss, se)) {
-                    return {
-                        available: false,
-                        operatorOffered: true,
-                        autoSelectWithOperator: false,
-                        reason: `Operator slot ${formatTime12h(slot.start_time)} – ${formatTime12h(slot.end_time)} on ${d} is blocked${slot.reason ? ` (${slot.reason})` : ""}.`,
-                        scheduleSummary: "Blocked slot overlap",
-                        hasCustomSchedule
-                    };
+            } else if (hasWeeklySchedule) {
+                allFullDaySimple = false;
+                if (!weeklyDay || !weeklyDay.enabled) {
+                    const capDay = dayKey.charAt(0).toUpperCase() + dayKey.slice(1);
+                    dayIssues.push(`Operator is unavailable on ${capDay}s (${d}) per weekly schedule.`);
+                } else {
+                    const wStartMin = parseTimeMinutesClient(weeklyDay.start_time);
+                    const wEndMin = parseTimeMinutesClient(weeklyDay.end_time);
+                    if (wStartMin !== null && wEndMin !== null && (reqStartMin < wStartMin || reqEndMin > wEndMin)) {
+                        dayIssues.push(`Operator works ${formatTime12h(weeklyDay.start_time)} – ${formatTime12h(weeklyDay.end_time)} on ${d}; requested hours fall outside working hours.`);
+                    }
+                    if (weeklyDay.break_start && weeklyDay.break_end) {
+                        const bs = parseTimeMinutesClient(weeklyDay.break_start);
+                        const be = parseTimeMinutesClient(weeklyDay.break_end);
+                        if (bs !== null && be !== null && timesOverlapClient(reqStartMin, reqEndMin, bs, be)) {
+                            dayIssues.push(`Operator is on scheduled break (${formatTime12h(weeklyDay.break_start)} – ${formatTime12h(weeklyDay.break_end)}) on ${d}.`);
+                        }
+                    }
+                    if (dayIssues.length === 0) {
+                        matchedHours.push(`${d}: ${formatTime12h(weeklyDay.start_time)}–${formatTime12h(weeklyDay.end_time)}`);
+                    }
                 }
+            } else if (hasCustomSchedule) {
+                allFullDaySimple = false;
+                dayIssues.push(`Operator unavailable on ${d} (not selected as an available date).`);
+            } else {
+                allFullDaySimple = false;
             }
-            matchedHours.push(`${d}: ${formatTime12h(s.start_time)}–${formatTime12h(s.end_time)}`);
         }
 
         for (const b of activeOpBookings) {
@@ -262,26 +318,50 @@ function evaluateOperatorWindowLocal(machine, startDate, endDate, startTime, end
             const bEndMin = parseTimeMinutesClient(b.end_time);
             if (bStart <= d && bEnd >= d && bStartMin !== null && bEndMin !== null &&
                 timesOverlapClient(reqStartMin, reqEndMin, bStartMin, bEndMin)) {
-                return {
-                    available: false,
-                    operatorOffered: true,
-                    autoSelectWithOperator: false,
-                    reason: `Operator already has a ${bStatus} booking on ${d} (${formatTime12h(b.start_time)} – ${formatTime12h(b.end_time)}).`,
-                    scheduleSummary: "Booked on selected hours",
-                    hasCustomSchedule
-                };
+                dayIssues.push(`Operator already has a ${bStatus} booking on ${d} (${formatTime12h(b.start_time)} – ${formatTime12h(b.end_time)}).`);
             }
+        }
+
+        if (dayIssues.length > 0) {
+            unavailableDates.push(d);
+            dayIssues.forEach(msg => { if (!reasons.includes(msg)) reasons.push(msg); });
+        } else {
+            availableDates.push(d);
         }
     }
 
-    const summaryStr = matchedHours.length
-        ? (matchedHours.length <= 2 ? matchedHours.join(" · ") : `${matchedHours.length} scheduled days (${formatTime12h(startTime)} – ${formatTime12h(endTime)})`)
-        : `${formatTime12h(startTime || "08:00")} – ${formatTime12h(endTime || "18:00")}`;
+    if (unavailableDates.length > 0) {
+        const reasonMsg = unavailableDates.length > 1
+            ? `Operator unavailable on ${unavailableDates.join(", ")} (${reasons[0]}).`
+            : (reasons[0] || `Operator unavailable on ${unavailableDates[0]}.`);
+        return {
+            available: false,
+            operatorOffered: true,
+            autoSelectWithOperator: false,
+            reason: reasonMsg,
+            reasons,
+            availableDates,
+            unavailableDates,
+            scheduleSummary: unavailableDates.length > 1 ? `Unavailable on ${unavailableDates.join(", ")}` : "Unavailable on selected dates",
+            hasCustomSchedule
+        };
+    }
+
+    const summaryStr = allFullDaySimple
+        ? `Full day${dates.length === 1 ? "" : "s"} covered (${dates.length} date${dates.length === 1 ? "" : "s"})`
+        : (matchedHours.length
+            ? (matchedHours.length <= 2 ? matchedHours.join(" · ") : `${matchedHours.length} scheduled days (${formatTime12h(startTime)} – ${formatTime12h(endTime)})`)
+            : (weeklySummaryStr || `${formatTime12h(startTime || "08:00")} – ${formatTime12h(endTime || "18:00")}`));
     return {
         available: true,
         operatorOffered: true,
         autoSelectWithOperator: true,
-        reason: "Operator available for your selected dates and hours.",
+        reason: allFullDaySimple
+            ? `Operator available across all ${dates.length} requested date${dates.length === 1 ? "" : "s"}.`
+            : "Operator available for your selected dates and hours.",
+        reasons: [],
+        availableDates,
+        unavailableDates: [],
         scheduleSummary: summaryStr,
         hasCustomSchedule
     };
@@ -295,6 +375,15 @@ function summarizeBookingOperatorSchedule(booking) {
     const dates = Array.isArray(snap.dates) ? snap.dates : [];
     if (!dates.length) {
         return `${formatTime12h(snap.requested_start_time || booking.start_time)} – ${formatTime12h(snap.requested_end_time || booking.end_time)}`;
+    }
+    const allFull = dates.every(d => {
+        const wh = d.working_hours || {};
+        return String(wh.start_time || "").slice(0, 5) === "00:00" && String(wh.end_time || "").slice(0, 5) === "23:59";
+    });
+    if (allFull) {
+        return dates.length === 1
+            ? `${dates[0].date} (Full Day)`
+            : `${dates.length} available dates (${dates[0].date} to ${dates[dates.length - 1].date})`;
     }
     if (dates.length === 1) {
         const d = dates[0];
@@ -985,6 +1074,12 @@ function matchesSearch(machine) {
             return false;
         }
     }
+    if (modelFilterInput && modelFilterInput.value.trim()) {
+        const modelTerm = modelFilterInput.value.trim().toLowerCase();
+        if (!String(machine.model || "").toLowerCase().includes(modelTerm)) {
+            return false;
+        }
+    }
     if (conditionFilterInput && conditionFilterInput.value.trim()) {
         const conditionTerm = conditionFilterInput.value.trim().toLowerCase();
         const machineCondition = String(specificationsFor(machine)?.condition || "").toLowerCase();
@@ -1053,9 +1148,25 @@ function createMachineCard(machine) {
     const content = document.createElement("div");
     content.className = "nearby-machinery-content";
 
-    // Machinery name
+    // Machinery name + brand/model + stock status
     const title = document.createElement("h3");
     title.textContent = machine.name;
+
+    const brandModelLine = [machine.brand, machine.model].filter(Boolean).join(" · ");
+    let brandModelEl = null;
+    if (brandModelLine) {
+        brandModelEl = document.createElement("p");
+        brandModelEl.className = "nearby-card-brand-model";
+        brandModelEl.textContent = brandModelLine;
+    }
+
+    const totalStock = Math.max(1, Number(machine.total_quantity ?? 1));
+    const availStock = machine.available_quantity != null ? Math.max(0, Number(machine.available_quantity)) : totalStock;
+    const stockPill = document.createElement("span");
+    stockPill.className = `card-stock-pill${availStock <= 0 ? " is-out" : ""}`;
+    stockPill.textContent = availStock <= 0
+        ? "Out of Stock / Fully Booked"
+        : `Available: ${availStock} of ${totalStock} unit${totalStock === 1 ? "" : "s"}`;
 
     // Rental price
     const price = document.createElement("div");
@@ -1108,7 +1219,9 @@ function createMachineCard(machine) {
         addFact(facts, "Booked Dates", `${bookedText} (Unavailable)`);
     }
 
-    content.append(title, price, facts);
+    content.append(title);
+    if (brandModelEl) content.append(brandModelEl);
+    content.append(stockPill, price, facts);
 
     // "View Details" button and "Book Now" button
     const actions = document.createElement("div");
@@ -1124,7 +1237,8 @@ function createMachineCard(machine) {
     const bookButton = document.createElement("button");
     bookButton.type = "button";
     bookButton.className = "btn btn-accent nearby-book-button";
-    bookButton.textContent = tBtn("machinery.bookNow", "Book Now");
+    bookButton.disabled = availStock <= 0;
+    bookButton.textContent = availStock <= 0 ? "Fully Booked" : tBtn("machinery.bookNow", "Book Now");
     bookButton.addEventListener("click", () => openBookingDialog(machine));
 
     actions.append(detailsButton, bookButton);
@@ -2131,7 +2245,14 @@ function renderDetailsModalContent(machine) {
 
     const rentalRows = document.createElement("div");
     rentalRows.className = "details-rental-rows";
-    rentalRows.append(createInfoRow("Availability Status", availStatusLabel, { iconSvg: DETAILS_ICONS.status }));
+    const detailsTotalQty = Math.max(1, Number(safeMachine.total_quantity ?? 1));
+    const detailsAvailQty = safeMachine.available_quantity != null ? Math.max(0, Number(safeMachine.available_quantity)) : detailsTotalQty;
+    rentalRows.append(createInfoRow("Availability Status", detailsAvailQty <= 0 ? "Fully Booked / Out of Stock" : availStatusLabel, { iconSvg: DETAILS_ICONS.status }));
+    rentalRows.append(createInfoRow(
+        "Available Quantity",
+        detailsAvailQty <= 0 ? `0 of ${detailsTotalQty} units (Out of Stock)` : `${detailsAvailQty} of ${detailsTotalQty} unit${detailsTotalQty === 1 ? "" : "s"} available`,
+        { iconSvg: DETAILS_ICONS.specs }
+    ));
     const hasOperatorService = Boolean(safeMachine.operator_available && Number(safeMachine.operator_price) > 0);
     const opRateUnit = safeMachine.operator_price_unit || "day";
     rentalRows.append(createInfoRow(
@@ -2222,6 +2343,13 @@ function renderDetailsModalContent(machine) {
     opSection.append(opHeader);
 
     if (hasOperatorService) {
+        const weeklyStr = summarizeWeeklyScheduleClient(safeMachine.operator_weekly_schedule);
+        if (weeklyStr) {
+            const wkLine = document.createElement("p");
+            wkLine.className = "details-operator-desc";
+            wkLine.textContent = `Weekly Operator Hours: ${weeklyStr}`;
+            opSection.append(wkLine);
+        }
         if (safeMachine.operator_experience && String(safeMachine.operator_experience).trim()) {
             const opExp = document.createElement("p");
             opExp.className = "details-operator-exp";
@@ -2238,13 +2366,16 @@ function renderDetailsModalContent(machine) {
         if (Array.isArray(safeMachine.operator_schedules) && safeMachine.operator_schedules.length > 0) {
             const strip = document.createElement("div");
             strip.className = "details-operator-calendar-strip";
-            safeMachine.operator_schedules.slice(0, 8).forEach(s => {
+            safeMachine.operator_schedules.slice(0, 12).forEach(s => {
                 const chip = document.createElement("span");
                 chip.className = `details-op-day-chip ${s.is_blocked ? "is-blocked" : "is-available"}`;
                 const dShort = String(s.available_date || "").slice(5, 10);
+                const sStartShort = String(s.start_time || "").slice(0, 5);
+                const sEndShort = String(s.end_time || "").slice(0, 5);
+                const isFullDay = sStartShort === "00:00" && sEndShort === "23:59";
                 chip.textContent = s.is_blocked
-                    ? `${dShort}: Blocked`
-                    : `${dShort}: ${String(s.start_time || "08:00").slice(0, 5)}–${String(s.end_time || "18:00").slice(0, 5)}`;
+                    ? `${dShort}: Unavailable`
+                    : (isFullDay ? `${dShort}: Available` : `${dShort}: ${sStartShort || "08:00"}–${sEndShort || "18:00"}`);
                 strip.append(chip);
             });
             opSection.append(strip);
@@ -3017,7 +3148,7 @@ function openBookingDialog(machine, preselectedOperator = null) {
     calendarSelectionStep = "end";
 
     // Requirement 7: Attach real-time update listeners to native inputs
-    bookingDateInput.oninput = () => {
+    const syncDateStartListeners = () => {
         if (bookingEndDateInput && bookingEndDateInput.value < bookingDateInput.value) {
             bookingEndDateInput.value = bookingDateInput.value;
         }
@@ -3029,14 +3160,67 @@ function openBookingDialog(machine, preselectedOperator = null) {
         renderBookingCalendar(machine);
         handleBookingDatesOrTimeChanged();
     };
+    bookingDateInput.oninput = syncDateStartListeners;
+    bookingDateInput.onchange = syncDateStartListeners;
     if (bookingEndDateInput) {
-        bookingEndDateInput.oninput = () => {
+        const syncDateEndListeners = () => {
             renderBookingCalendar(machine);
             handleBookingDatesOrTimeChanged();
         };
+        bookingEndDateInput.oninput = syncDateEndListeners;
+        bookingEndDateInput.onchange = syncDateEndListeners;
     }
     bookingStartTimeInput.oninput = handleBookingDatesOrTimeChanged;
+    bookingStartTimeInput.onchange = handleBookingDatesOrTimeChanged;
     bookingEndTimeInput.oninput = handleBookingDatesOrTimeChanged;
+    bookingEndTimeInput.onchange = handleBookingDatesOrTimeChanged;
+
+    // Quantity Selector Setup
+    const qtyInputEl = document.getElementById("bookingQuantityInput");
+    const qtyMinusBtn = document.getElementById("bookingQtyMinus");
+    const qtyPlusBtn = document.getElementById("bookingQtyPlus");
+    const stockBadgeEl = document.getElementById("bookingStockBadge");
+    const totalUnits = Math.max(1, Number(machine.total_quantity ?? 1));
+    const availUnits = machine.available_quantity != null ? Math.max(0, Number(machine.available_quantity)) : totalUnits;
+
+    if (stockBadgeEl) {
+        stockBadgeEl.textContent = availUnits <= 0
+            ? "Out of Stock (0 available)"
+            : `Available: ${availUnits} of ${totalUnits} unit${totalUnits === 1 ? "" : "s"}`;
+        stockBadgeEl.className = `booking-stock-badge${availUnits <= 0 ? " is-out" : ""}`;
+    }
+    if (qtyInputEl) {
+        qtyInputEl.min = availUnits <= 0 ? "0" : "1";
+        qtyInputEl.max = String(Math.max(1, availUnits));
+        qtyInputEl.value = availUnits <= 0 ? "0" : "1";
+        qtyInputEl.disabled = availUnits <= 0;
+        const clampAndSyncQty = () => {
+            if (availUnits <= 0) {
+                qtyInputEl.value = "0";
+            } else {
+                const raw = parseInt(qtyInputEl.value || "1", 10);
+                const clamped = Number.isFinite(raw) ? Math.max(1, Math.min(availUnits, raw)) : 1;
+                qtyInputEl.value = String(clamped);
+            }
+            if (qtyMinusBtn) qtyMinusBtn.disabled = availUnits <= 0 || Number(qtyInputEl.value) <= 1;
+            if (qtyPlusBtn) qtyPlusBtn.disabled = availUnits <= 0 || Number(qtyInputEl.value) >= availUnits;
+            updateBookingEstimate();
+        };
+        qtyInputEl.oninput = clampAndSyncQty;
+        if (qtyMinusBtn) {
+            qtyMinusBtn.onclick = () => {
+                qtyInputEl.value = String(Math.max(1, (parseInt(qtyInputEl.value || "1", 10) || 1) - 1));
+                clampAndSyncQty();
+            };
+        }
+        if (qtyPlusBtn) {
+            qtyPlusBtn.onclick = () => {
+                qtyInputEl.value = String(Math.min(Math.max(1, availUnits), (parseInt(qtyInputEl.value || "1", 10) || 1) + 1));
+                clampAndSyncQty();
+            };
+        }
+        clampAndSyncQty();
+    }
 
     // Advanced Operator Availability & Auto-Selection Setup
     const opWithoutRadio = document.getElementById("bookingOpWithout");
@@ -3045,6 +3229,9 @@ function openBookingDialog(machine, preselectedOperator = null) {
     const opDescEl = document.getElementById("bookingOperatorDesc");
     const machineOffersOp = Boolean(machine.operator_available && Number(machine.operator_price) > 0);
     bookingOperatorUserToggled = preselectedOperator === false;
+    bookingOperatorPreference = preselectedOperator === false
+        ? "without"
+        : (preselectedOperator === true ? "with" : "auto");
 
     if (opExpEl) {
         if (machineOffersOp && machine.operator_experience && String(machine.operator_experience).trim()) {
@@ -3067,12 +3254,14 @@ function openBookingDialog(machine, preselectedOperator = null) {
     if (opWithoutRadio && opWithRadio) {
         opWithoutRadio.onchange = () => {
             bookingOperatorUserToggled = true;
+            bookingOperatorPreference = "without";
             selectedOperatorChoice = false;
             updateBookingEstimate();
         };
         opWithRadio.onchange = () => {
             if (opWithRadio.disabled) return;
             bookingOperatorUserToggled = true;
+            bookingOperatorPreference = "with";
             selectedOperatorChoice = Boolean(machineOffersOp && opWithRadio.checked);
             updateBookingEstimate();
         };
@@ -3215,22 +3404,43 @@ function openBookingDialog(machine, preselectedOperator = null) {
         bookingMessage.textContent = `This machinery's availability ended on ${readableBookingDate(availEndDate)} and is no longer available for booking.`;
         bookingMessage.className = "form-feedback error";
         bookingSubmit.disabled = true;
+    } else if (availUnits <= 0) {
+        bookingMessage.textContent = "This machinery listing is currently fully booked / out of stock.";
+        bookingMessage.className = "form-feedback error";
+        bookingSubmit.disabled = true;
+        bookingSubmit.textContent = "Out of Stock";
     } else if (machine.is_fully_booked) {
         bookingMessage.textContent = "This machinery is fully booked for all available dates.";
         bookingMessage.className = "form-feedback error";
         bookingSubmit.disabled = true;
     } else {
         bookingSubmit.disabled = false;
-        evaluateAndApplyBookingOperatorAvailability({ forceAutoSelect: preselectedOperator !== false });
+        evaluateAndApplyBookingOperatorAvailability();
     }
     dialog.showModal();
 }
 
-function applyOperatorEvaluationToBookingDialog(machine, evalResult, { forceAutoSelect = true } = {}) {
+function syncOperatorOptionCardsVisual() {
+    const withoutCard = document.getElementById("bookingOpWithoutCard");
+    const withCard = document.getElementById("bookingOpWithCard");
+    const withoutRadio = document.getElementById("bookingOpWithout");
+    const withRadio = document.getElementById("bookingOpWith");
+    if (withoutCard && withoutRadio) {
+        withoutCard.classList.toggle("is-selected", Boolean(withoutRadio.checked));
+    }
+    if (withCard && withRadio) {
+        const isWithActive = Boolean(withRadio.checked && !withRadio.disabled);
+        withCard.classList.toggle("is-selected", isWithActive);
+        withCard.classList.toggle("is-disabled", Boolean(withRadio.disabled));
+    }
+}
+
+function applyOperatorEvaluationToBookingDialog(machine, evalResult) {
     const opBadgeEl = document.getElementById("bookingOperatorBadge");
     const opWithoutRadio = document.getElementById("bookingOpWithout");
     const opWithRadio = document.getElementById("bookingOpWith");
     const opWithCard = document.getElementById("bookingOpWithCard");
+    const opWithBadge = document.getElementById("bookingOpWithBadge");
     const opWithSub = document.getElementById("bookingOpWithSub");
     const opWithPrice = document.getElementById("bookingOpWithPrice");
     const opUnavailNote = document.getElementById("bookingOpUnavailableNote");
@@ -3257,12 +3467,13 @@ function applyOperatorEvaluationToBookingDialog(machine, evalResult, { forceAuto
             opUnavailNote.hidden = false;
         }
         if (opSchedHintEl) opSchedHintEl.hidden = true;
+        syncOperatorOptionCardsVisual();
         updateBookingEstimate();
         return;
     }
 
     if (opWithCard) opWithCard.hidden = false;
-    if (opWithPrice) opWithPrice.textContent = `${money(machine.operator_price)}/${opUnit}`;
+    if (opWithPrice) opWithPrice.textContent = `+${money(machine.operator_price)}/${opUnit}`;
     if (opWithSub) opWithSub.textContent = `${formatUnitDisplayLabel(opUnit)}`;
 
     if (evalResult.available) {
@@ -3270,13 +3481,23 @@ function applyOperatorEvaluationToBookingDialog(machine, evalResult, { forceAuto
             opBadgeEl.className = "booking-operator-badge is-available";
             opBadgeEl.textContent = "Operator Available";
         }
+        if (opWithBadge) {
+            opWithBadge.className = "booking-op-card-pill is-available";
+            opWithBadge.textContent = "Available";
+        }
         if (opWithCard) opWithCard.classList.remove("is-disabled");
         if (opWithRadio) opWithRadio.disabled = false;
         if (opUnavailNote) {
             opUnavailNote.hidden = true;
             opUnavailNote.textContent = "";
         }
-        if (forceAutoSelect || !bookingOperatorUserToggled) {
+        // Preserve farmer's explicit Without Operator selection across date/time edits & async rechecks
+        const preferWithout = bookingOperatorPreference === "without";
+        if (preferWithout) {
+            if (opWithRadio) opWithRadio.checked = false;
+            if (opWithoutRadio) opWithoutRadio.checked = true;
+            selectedOperatorChoice = false;
+        } else {
             if (opWithRadio) opWithRadio.checked = true;
             if (opWithoutRadio) opWithoutRadio.checked = false;
             selectedOperatorChoice = true;
@@ -3291,6 +3512,10 @@ function applyOperatorEvaluationToBookingDialog(machine, evalResult, { forceAuto
             opBadgeEl.className = "booking-operator-badge is-unavailable";
             opBadgeEl.textContent = "Operator Unavailable";
         }
+        if (opWithBadge) {
+            opWithBadge.className = "booking-op-card-pill is-unavailable";
+            opWithBadge.textContent = "Unavailable";
+        }
         if (opWithCard) opWithCard.classList.add("is-disabled");
         if (opWithRadio) {
             opWithRadio.disabled = true;
@@ -3304,10 +3529,11 @@ function applyOperatorEvaluationToBookingDialog(machine, evalResult, { forceAuto
         }
         if (opSchedHintEl) opSchedHintEl.hidden = true;
     }
+    syncOperatorOptionCardsVisual();
     updateBookingEstimate();
 }
 
-async function evaluateAndApplyBookingOperatorAvailability({ forceAutoSelect = true } = {}) {
+async function evaluateAndApplyBookingOperatorAvailability() {
     if (!selectedMachine) return;
     const startDate = document.getElementById("bookingDate")?.value || "";
     const endDateInput = document.getElementById("bookingEndDate");
@@ -3316,9 +3542,9 @@ async function evaluateAndApplyBookingOperatorAvailability({ forceAutoSelect = t
     const endTime = document.getElementById("bookingEndTime")?.value || "17:00";
 
     const localEval = evaluateOperatorWindowLocal(selectedMachine, startDate, endDate, startTime, endTime);
-    applyOperatorEvaluationToBookingDialog(selectedMachine, localEval, { forceAutoSelect });
+    applyOperatorEvaluationToBookingDialog(selectedMachine, localEval);
 
-    if (!selectedMachine.operator_available || selectedMachine.id == null || !startDate || !endDate) {
+    if (!selectedMachine.operator_available || selectedMachine.id == null || !startDate || !endDate || endDate < startDate || endTime <= startTime) {
         return;
     }
     const seq = ++operatorAvailabilityCheckSeq;
@@ -3333,24 +3559,34 @@ async function evaluateAndApplyBookingOperatorAvailability({ forceAutoSelect = t
             `/machinery/public/${encodeURIComponent(selectedMachine.id)}/operator-availability?${qs.toString()}`
         );
         if (seq !== operatorAvailabilityCheckSeq || !dialog?.open || !remoteEval) return;
+        let remoteSummary = remoteEval.scheduleSummary || localEval.scheduleSummary;
+        if (!remoteSummary && Array.isArray(remoteEval.dailyBreakdown) && remoteEval.dailyBreakdown.length) {
+            const firstWh = remoteEval.dailyBreakdown[0].working_hours;
+            const isAllFullDay = remoteEval.dailyBreakdown.every(d => {
+                const wh = d.working_hours;
+                return wh && String(wh.start_time || "").slice(0, 5) === "00:00" && String(wh.end_time || "").slice(0, 5) === "23:59";
+            });
+            if (isAllFullDay) {
+                remoteSummary = `Full day${remoteEval.dailyBreakdown.length === 1 ? "" : "s"} covered (${remoteEval.dailyBreakdown.length} date${remoteEval.dailyBreakdown.length === 1 ? "" : "s"})`;
+            } else if (remoteEval.dailyBreakdown.length === 1 && firstWh) {
+                remoteSummary = `${remoteEval.dailyBreakdown[0].date}: ${formatTime12h(firstWh.start_time)}–${formatTime12h(firstWh.end_time)}`;
+            } else {
+                remoteSummary = `${remoteEval.dailyBreakdown.length} scheduled days`;
+            }
+        }
         const normalizedRemote = {
             ...localEval,
             ...remoteEval,
-            scheduleSummary: Array.isArray(remoteEval.dailyBreakdown) && remoteEval.dailyBreakdown.length
-                ? (remoteEval.dailyBreakdown.length === 1 && remoteEval.dailyBreakdown[0].working_hours
-                    ? `${remoteEval.dailyBreakdown[0].date}: ${formatTime12h(remoteEval.dailyBreakdown[0].working_hours.start_time)}–${formatTime12h(remoteEval.dailyBreakdown[0].working_hours.end_time)}`
-                    : `${remoteEval.dailyBreakdown.length} scheduled days`)
-                : localEval.scheduleSummary
+            scheduleSummary: remoteSummary
         };
-        applyOperatorEvaluationToBookingDialog(selectedMachine, normalizedRemote, { forceAutoSelect });
+        applyOperatorEvaluationToBookingDialog(selectedMachine, normalizedRemote);
     } catch (err) {
         console.debug("Live operator availability check fell back to local calendar:", err?.message || err);
     }
 }
 
 function handleBookingDatesOrTimeChanged() {
-    bookingOperatorUserToggled = false;
-    void evaluateAndApplyBookingOperatorAvailability({ forceAutoSelect: true });
+    void evaluateAndApplyBookingOperatorAvailability();
 }
 
 function updateBookingEstimate() {
@@ -3362,6 +3598,25 @@ function updateBookingEstimate() {
     const end = document.getElementById("bookingEndTime").value;
 
     const ownerConfirmEl = document.getElementById("bookingOwnerConfirmVal");
+    const brandModelConfirmEl = document.getElementById("bookingBrandModelConfirmVal");
+    const qtyConfirmEl = document.getElementById("bookingQuantityConfirmVal");
+    const qtyInputEl = document.getElementById("bookingQuantityInput");
+    const totalAvailUnits = selectedMachine.available_quantity != null
+        ? Math.max(0, Number(selectedMachine.available_quantity))
+        : Math.max(1, Number(selectedMachine.total_quantity ?? 1));
+    const selectedQty = totalAvailUnits <= 0
+        ? 0
+        : Math.max(1, Math.min(totalAvailUnits, Math.floor(Number(qtyInputEl?.value || 1) || 1)));
+
+    if (brandModelConfirmEl) {
+        const bm = [selectedMachine.brand, selectedMachine.model].filter(Boolean).join(" · ");
+        brandModelConfirmEl.textContent = bm || (selectedMachine.type || "Equipment");
+    }
+    if (qtyConfirmEl) {
+        qtyConfirmEl.textContent = selectedQty <= 0
+            ? "0 (Out of stock)"
+            : `${selectedQty} unit${selectedQty === 1 ? "" : "s"}`;
+    }
     const opSelectedConfirmEl = document.getElementById("bookingOperatorSelectedVal");
     const opSchedConfirmEl = document.getElementById("bookingOperatorScheduleVal");
     const machRateEl = document.getElementById("bookingMachineryRateVal");
@@ -3379,6 +3634,7 @@ function updateBookingEstimate() {
     const machineOffersOp = Boolean(selectedMachine.operator_available && Number(selectedMachine.operator_price) > 0);
     const opWithRadio = document.getElementById("bookingOpWith");
     const includeOperator = machineOffersOp && Boolean(opWithRadio?.checked && !opWithRadio?.disabled);
+    syncOperatorOptionCardsVisual();
 
     const machineOffersDelivery = Boolean(
         selectedMachine.delivery_available &&
@@ -3454,18 +3710,47 @@ function updateBookingEstimate() {
     const days = Math.max(1, daysBetweenDates(startDate, endDate));
     const totalHours = durationHoursPerDay * days;
 
-    const machinerySubtotal = calculateUnitSubtotalClient(selectedMachine.price, machUnit, days, totalHours);
+    const opSubElCard = document.getElementById("bookingOpWithSub");
+    const opPeriodTotalEl = document.getElementById("bookingOpWithPeriodCharge");
+    const unitMachinerySubtotal = calculateUnitSubtotalClient(selectedMachine.price, machUnit, days, totalHours);
+    const machinerySubtotal = roundCurrencyClient(unitMachinerySubtotal * Math.max(1, selectedQty));
     const opUnit = selectedMachine.operator_price_unit || "day";
-    const operatorSubtotal = includeOperator
+    const fullOperatorSubtotal = machineOffersOp
         ? calculateUnitSubtotalClient(selectedMachine.operator_price, opUnit, days, totalHours)
         : 0;
+    const operatorSubtotal = includeOperator ? fullOperatorSubtotal : 0;
+    if (opSubElCard) {
+        if (machineOffersOp && !opWithRadio?.disabled) {
+            opSubElCard.textContent = opUnit === "day"
+                ? `${days} ${days === 1 ? "day" : "days"} × ${money(selectedMachine.operator_price)}/day`
+                : formatUnitDisplayLabel(opUnit);
+        } else if (machineOffersOp) {
+            opSubElCard.textContent = "Unavailable on selected date(s)";
+        }
+    }
+    if (opPeriodTotalEl) {
+        if (machineOffersOp && !opWithRadio?.disabled) {
+            opPeriodTotalEl.textContent = `Period fee: ${money(fullOperatorSubtotal)} (${days} ${days === 1 ? "day" : "days"})`;
+        } else if (machineOffersOp) {
+            opPeriodTotalEl.textContent = "Unavailable";
+        } else {
+            opPeriodTotalEl.textContent = "";
+        }
+    }
     const deliverySubtotal = includeDelivery ? roundCurrencyClient(selectedMachine.delivery_price) : 0;
     const finalTotal = roundCurrencyClient(machinerySubtotal + operatorSubtotal + deliverySubtotal);
+
+    if (selectedQty <= 0 || totalAvailUnits <= 0) {
+        bookingSubmit.disabled = true;
+    }
 
     const hrsFmt = Number.isInteger(totalHours) ? totalHours : Number(totalHours.toFixed(2));
     const durationDisplay = `${days} ${days === 1 ? "day" : "days"} · ${start}–${end} (${hrsFmt} hrs total)`;
     if (durEl) durEl.textContent = durationDisplay;
-    if (machSubEl) machSubEl.textContent = `${money(machinerySubtotal)} (${formatDurationFormulaText(machUnit, days, durationHoursPerDay, totalHours)})`;
+    if (machSubEl) {
+        const qtyTag = selectedQty > 1 ? ` × ${selectedQty} units` : "";
+        machSubEl.textContent = `${money(machinerySubtotal)} (${formatDurationFormulaText(machUnit, days, durationHoursPerDay, totalHours)}${qtyTag})`;
+    }
     if (opSubEl) {
         opSubEl.textContent = includeOperator
             ? `${money(operatorSubtotal)} (${formatDurationFormulaText(opUnit, days, durationHoursPerDay, totalHours)})`
@@ -4021,14 +4306,19 @@ function renderFarmerBookingsList() {
 
         const detailsGrid = document.createElement("div");
         detailsGrid.className = "farmer-booking-details-grid";
+        const qtyNum = Math.max(1, Number(booking.quantity ?? 1));
+        const unitSnap = booking.unit_price_snapshot ?? booking.rental_rate ?? booking.price;
+        const brandModelTxt = [booking.brand || booking.brand_snapshot, booking.model || booking.model_snapshot].filter(Boolean).join(" · ") || (booking.machinery_type || "Equipment");
         detailsGrid.append(
             createBookingDetailCell("Booking ID", `#${booking.id}`),
             createBookingDetailCell("Machinery Name", booking.machinery_name || "Equipment"),
+            createBookingDetailCell("Brand & Model", brandModelTxt),
+            createBookingDetailCell("Quantity Booked", `${qtyNum} unit${qtyNum === 1 ? "" : "s"}`),
             createBookingDetailCell("Status", badge.text),
             createBookingDetailCell("Machinery Owner", booking.owner_name || "Equipment Owner"),
             createBookingDetailCell("Rental Period", `${dateRangeStr || formatDateLong(booking.booking_date)} (${durationLabel})`),
             createBookingDetailCell("Time Window", timeStr),
-            createBookingDetailCell("Rental Rate", rentalRate ? `${rentalRate} / ${rentalUnit}` : "—"),
+            createBookingDetailCell("Rental Rate (Snapshot)", unitSnap ? `${money(unitSnap)} / ${rentalUnit} per unit` : "—"),
             createBookingDetailCell("Operator Selected", operatorSelected ? `Yes (${opSnapRate ? `${opSnapRate}/${opSnapUnit}` : "Included"})` : "No"),
             createBookingDetailCell("Operator Schedule", operatorSelected ? summarizeBookingOperatorSchedule(booking) : "Not selected"),
             createBookingDetailCell("Machinery Rental Amount", money(machineryAmount)),
@@ -4221,7 +4511,9 @@ bookingForm.addEventListener("submit", async event => {
         booking_end_date: bookingEndDate,
         start_time: startTime,
         end_time: endTime,
+        quantity: Math.max(1, parseInt(document.getElementById("bookingQuantityInput")?.value || "1", 10) || 1),
         operator_selected: operatorSelectedPayload,
+        rental_type: operatorSelectedPayload ? "with_operator" : "without_operator",
         delivery_method: wantsDelivery ? "delivery" : "self_pickup",
         ...(wantsDelivery ? {
             delivery_address: deliveryAddrVal,
@@ -4281,7 +4573,8 @@ bookingForm.addEventListener("submit", async event => {
         if (error?.status === 409 && error?.data?.code === "OPERATOR_UNAVAILABLE") {
             const evalData = error.data.operator_availability || { available: false, reason: error.message };
             bookingOperatorUserToggled = false;
-            applyOperatorEvaluationToBookingDialog(selectedMachine, evalData, { forceAutoSelect: true });
+            bookingOperatorPreference = "without";
+            applyOperatorEvaluationToBookingDialog(selectedMachine, evalData);
             bookingMessage.textContent = `${error.message} Switched to Without Operator — confirm booking without operator or change your dates.`;
         } else {
             bookingMessage.textContent = error instanceof Error ? error.message : "Booking failed. Your request was not saved.";

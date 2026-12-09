@@ -2145,3 +2145,250 @@ body.owner-dashboard-page .renew-dialog-card .dialog-close:hover {
     font-weight: 700;
     color: #103D30;
 }
+
+/* Weekly Operator Schedule Widget + Enhanced Status Indicators */
+.op-weekly-widget {
+    background: #FFFFFF;
+    border: 1px solid #D9E4DD;
+    border-radius: 14px;
+    padding: 16px;
+}
+
+.op-weekly-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    margin-bottom: 14px;
+}
+
+.op-weekly-title-wrap strong {
+    display: block;
+    color: #103D30;
+    font-size: 0.96rem;
+}
+
+.op-weekly-title-wrap small {
+    color: #556860;
+    font-size: 0.8rem;
+}
+
+.op-weekly-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.op-weekly-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.op-weekly-row {
+    display: grid;
+    grid-template-columns: 145px auto 1fr;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid #E3EAE5;
+    background: #F6F8F5;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.op-weekly-row.is-enabled {
+    background: #F0FAF4;
+    border-color: #B7E4C7;
+}
+
+.op-weekly-row.is-off {
+    opacity: 0.86;
+}
+
+.op-weekly-day-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    color: #103D30;
+    cursor: pointer;
+}
+
+.op-weekly-status-pill {
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    white-space: nowrap;
+}
+
+.op-weekly-status-pill.is-on {
+    background: #DCFCE7;
+    color: #087F5B;
+}
+
+.op-weekly-status-pill.is-off {
+    background: #FEE2E2;
+    color: #B91C1C;
+}
+
+.op-weekly-time-fields {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+}
+
+.op-weekly-time-field {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #24352F;
+}
+
+.op-weekly-time-field input {
+    padding: 5px 8px;
+    border: 1px solid #CBD8D0;
+    border-radius: 7px;
+    background: #FFFFFF;
+    font: inherit;
+}
+
+.op-leg-dot.is-pending {
+    background: #F2C14E;
+}
+
+.op-cal-day.is-pending {
+    background: #FFFBEB;
+    border-color: #F2C14E;
+    color: #92400E;
+}
+
+.owner-op-management-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 12px;
+    padding: 12px 14px;
+    background: #F6F8F5;
+    border: 1px solid #D9E4DD;
+    border-radius: 12px;
+    margin-bottom: 12px;
+}
+
+.op-service-status-pill {
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 0.8rem;
+    font-weight: 700;
+}
+
+.op-service-status-pill.is-on {
+    background: #E8F5EE;
+    color: #087F5B;
+}
+
+.op-service-status-pill.is-off {
+    background: #FEE2E2;
+    color: #B91C1C;
+}
+
+.owner-op-price-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 8px;
+}
+
+.owner-op-price-inline label {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #103D30;
+}
+
+.owner-op-price-inline input,
+.owner-op-price-inline select,
+.owner-op-quickblock-bar select {
+    padding: 7px 10px;
+    border: 1px solid #CBD8D0;
+    border-radius: 8px;
+    background: #FFFFFF;
+    font: inherit;
+}
+
+.owner-inventory-metrics-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
+    gap: 10px;
+    margin: 0 0 22px;
+}
+
+.owner-inv-metric-pill {
+    background: #FFFFFF;
+    border: 1px solid #DCE5DF;
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    box-shadow: 0 2px 6px rgba(16, 61, 48, 0.04);
+}
+
+.owner-inv-metric-pill span {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: #556860;
+}
+
+.owner-inv-metric-pill strong {
+    font-size: 1.25rem;
+    color: #103D30;
+    font-weight: 800;
+}
+
+.owner-inv-metric-pill.is-available strong { color: #087F5B; }
+.owner-inv-metric-pill.is-booked strong { color: #1D4ED8; }
+.owner-inv-metric-pill.is-full strong { color: #B45309; }
+.owner-inv-metric-pill.is-expired strong { color: #991B1B; }
+.owner-inv-metric-pill.is-paused strong { color: #64748B; }
+
+.owner-tab-indicator.is-paused {
+    background: #94A3B8;
+}
+
+.owner-quantity-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.76rem;
+    font-weight: 700;
+    background: #EFF6FF;
+    color: #1E40AF;
+    border: 1px solid #BFDBFE;
+}
+
+.owner-quantity-badge.is-out {
+    background: #FEF2F2;
+    color: #B91C1C;
+    border-color: #FECACA;
+}
+
+@media (max-width: 720px) {
+    .op-weekly-row {
+        grid-template-columns: 1fr;
+        align-items: flex-start;
+    }
+    .op-weekly-time-fields {
+        justify-content: flex-start;
+    }
+}
+

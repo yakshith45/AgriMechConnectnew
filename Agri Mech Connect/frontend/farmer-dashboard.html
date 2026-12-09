@@ -606,6 +606,18 @@
                             </span>
                             <input id="availabilityEnd" type="time">
                         </label>
+                        <label class="filter-field-item">
+                            <span class="filter-field-label">
+                                <span>Brand</span>
+                            </span>
+                            <input id="brandFilter" type="text" maxlength="100" placeholder="e.g. Mahindra, Honda, Swaraj">
+                        </label>
+                        <label class="filter-field-item">
+                            <span class="filter-field-label">
+                                <span>Model</span>
+                            </span>
+                            <input id="modelFilter" type="text" maxlength="100" placeholder="e.g. 575 DI, EX75">
+                        </label>
                     </div>
                 </div>
 
@@ -620,7 +632,6 @@
             </div>
 
             <!-- Hidden Compatibility Inputs -->
-            <input id="brandFilter" type="hidden" value="">
             <input id="conditionFilter" type="hidden" value="">
             <p id="filterMessage" class="market-filter-message" role="alert" aria-live="polite" style="display:none;">
             </p>
@@ -846,9 +857,23 @@
                 <label>Start time<input type="time" id="bookingStartTime" name="start_time" required></label>
                 <label>End time<input type="time" id="bookingEndTime" name="end_time" required></label>
             </div>
+            <div class="booking-quantity-section" id="bookingQuantitySection">
+                <div class="booking-operator-header">
+                    <strong>Machinery Quantity</strong>
+                    <span id="bookingStockBadge" class="booking-stock-badge">Available: 1 of 1 unit</span>
+                </div>
+                <div class="booking-qty-controls">
+                    <div class="booking-qty-stepper" role="group" aria-label="Select booking quantity">
+                        <button type="button" id="bookingQtyMinus" class="booking-qty-btn" aria-label="Decrease quantity">−</button>
+                        <input type="number" id="bookingQuantityInput" name="quantity" min="1" max="1" step="1" value="1" required>
+                        <button type="button" id="bookingQtyPlus" class="booking-qty-btn" aria-label="Increase quantity">+</button>
+                    </div>
+                    <span id="bookingQtyHelpText" class="booking-qty-help">Total rental scales automatically with selected units.</span>
+                </div>
+            </div>
             <div id="bookingOperatorChoiceSection" class="booking-operator-section">
                 <div class="booking-operator-header">
-                    <strong>Operator Service</strong>
+                    <strong>Choose Rental Type (Operator Option)</strong>
                     <span id="bookingOperatorBadge" class="booking-operator-badge is-unavailable">Operator Not Available</span>
                 </div>
                 <p id="bookingOperatorDesc" class="booking-operator-desc" hidden></p>
@@ -858,21 +883,33 @@
                     <label id="bookingOpWithoutCard" class="booking-operator-option">
                         <input type="radio" id="bookingOpWithout" name="bookingOperatorChoice" value="without" checked>
                         <div class="booking-operator-option-copy">
-                            <strong>Without Operator</strong>
-                            <span>Machinery rental only</span>
+                            <div class="booking-op-card-title-row">
+                                <strong>Without Operator</strong>
+                                <span id="bookingOpWithoutBadge" class="booking-op-card-pill is-neutral">Always Available</span>
+                            </div>
+                            <span>Machinery rental only (zero operator fee)</span>
                         </div>
-                        <span class="booking-operator-option-price">₹0</span>
+                        <div class="booking-op-price-stack">
+                            <span class="booking-operator-option-price">₹0</span>
+                            <small class="booking-op-period-total">No extra charge</small>
+                        </div>
                     </label>
                     <label id="bookingOpWithCard" class="booking-operator-option" hidden>
                         <input type="radio" id="bookingOpWith" name="bookingOperatorChoice" value="with" disabled>
                         <div class="booking-operator-option-copy">
-                            <strong>With Operator</strong>
+                            <div class="booking-op-card-title-row">
+                                <strong>With Operator</strong>
+                                <span id="bookingOpWithBadge" class="booking-op-card-pill is-available">Available</span>
+                            </div>
                             <span id="bookingOpWithSub">Operator service included</span>
                         </div>
-                        <span id="bookingOpWithPrice" class="booking-operator-option-price">—</span>
+                        <div class="booking-op-price-stack">
+                            <span id="bookingOpWithPrice" class="booking-operator-option-price">—</span>
+                            <small id="bookingOpWithPeriodCharge" class="booking-op-period-total"></small>
+                        </div>
                     </label>
                 </div>
-                <p id="bookingOpUnavailableNote" class="booking-op-unavailable-note" hidden>
+                <p id="bookingOpUnavailableNote" class="booking-op-unavailable-note" role="alert" hidden>
                     Operator Not Available for this machinery. You can book this equipment without an operator.
                 </p>
             </div>
@@ -924,6 +961,14 @@
             </section>
             <div id="bookingEstimateBreakdown" class="booking-estimate booking-estimate-card">
                 <div class="booking-estimate-rows">
+                    <div class="booking-estimate-row">
+                        <span>Brand &amp; model</span>
+                        <strong id="bookingBrandModelConfirmVal">—</strong>
+                    </div>
+                    <div class="booking-estimate-row">
+                        <span>Quantity booked</span>
+                        <strong id="bookingQuantityConfirmVal">1 unit</strong>
+                    </div>
                     <div class="booking-estimate-row">
                         <span>Owner</span>
                         <strong id="bookingOwnerConfirmVal">Contact shared after acceptance</strong>

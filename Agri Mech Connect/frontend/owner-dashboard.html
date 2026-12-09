@@ -178,6 +178,17 @@
             </button>
         </section>
 
+        <section class="owner-inventory-metrics-row" id="ownerInventoryMetricsBar" aria-label="Fleet and inventory breakdown">
+            <div class="owner-inv-metric-pill"><span>Total Listings</span><strong id="ownerMetricTotalListings">0</strong></div>
+            <div class="owner-inv-metric-pill is-active"><span>Active</span><strong id="ownerMetricActiveListings">0</strong></div>
+            <div class="owner-inv-metric-pill"><span>Total Units</span><strong id="ownerMetricTotalUnits">0</strong></div>
+            <div class="owner-inv-metric-pill is-available"><span>Available Units</span><strong id="ownerMetricAvailableUnits">0</strong></div>
+            <div class="owner-inv-metric-pill is-booked"><span>Booked Units</span><strong id="ownerMetricBookedUnits">0</strong></div>
+            <div class="owner-inv-metric-pill is-full"><span>Fully Booked</span><strong id="ownerMetricFullyBookedListings">0</strong></div>
+            <div class="owner-inv-metric-pill is-expired"><span>Expired</span><strong id="ownerMetricExpiredListings">0</strong></div>
+            <div class="owner-inv-metric-pill is-paused"><span>Paused</span><strong id="ownerMetricPausedListings">0</strong></div>
+        </section>
+
         <section class="owner-location-panel" aria-labelledby="ownerLocationTitle">
             <div class="owner-section-heading">
                 <div><span class="owner-eyebrow" data-i18n="ownerDashboard.localPickup">LOCAL PICKUP</span>
@@ -246,6 +257,12 @@
                         Renewal</span>
                     <span class="owner-tab-badge" id="countExpired">0</span>
                 </button>
+                <button type="button" class="owner-tab-btn" role="tab" id="tabPaused" data-tab="paused"
+                    aria-selected="false">
+                    <span class="owner-tab-indicator is-paused"></span>
+                    <span class="owner-tab-title">Paused Listings</span>
+                    <span class="owner-tab-badge" id="countPaused">0</span>
+                </button>
                 <button type="button" class="owner-tab-btn" role="tab" id="tabDraft" data-tab="draft"
                     aria-selected="false">
                     <span class="owner-tab-indicator is-draft"></span>
@@ -287,11 +304,18 @@
                             <select id="type" required>
                                 <option value="">Choose a category</option>
                                 <option>Tractor</option>
+                                <option>Mini Tractor</option>
                                 <option>Harvester</option>
+                                <option>Rice Harvester</option>
                                 <option>Tiller / Rotavator</option>
+                                <option>Rotavator</option>
                                 <option>Power Tiller</option>
+                                <option>Grass Cutter</option>
+                                <option>Water Pump</option>
+                                <option>Power Sprayer</option>
                                 <option>Adike (Arecanut) Sprayer</option>
                                 <option>Agricultural Drone</option>
+                                <option>Seed Drill</option>
                                 <option>Trailer</option>
                                 <option>Other Machinery</option>
                             </select>
@@ -356,6 +380,9 @@
                                 <option value="week">Per week</option>
                             </select>
                         </label>
+                        <label class="form-group" for="totalQuantity">Total Quantity (Units)
+                            <input id="totalQuantity" type="number" min="1" step="1" value="1" placeholder="e.g. 1" required>
+                        </label>
                     </div>
                 </section>
                 <section class="owner-form-section owner-form-operator" aria-labelledby="ownerOperatorHeading">
@@ -368,31 +395,25 @@
                     <label class="owner-availability-control owner-operator-toggle" for="operatorAvailable">
                         <input id="operatorAvailable" type="checkbox">
                         <span class="owner-toggle-track" aria-hidden="true"></span>
-                        <span>Operator Available <small id="operatorAvailabilityHint" class="owner-operator-hint">No operator service offered</small></span>
+                        <span>Do you provide an operator with this machinery? (Operator Available) <small id="operatorAvailabilityHint" class="owner-operator-hint">No, machinery only</small></span>
                     </label>
                     <div id="operatorServiceFields" class="owner-operator-fields" hidden>
+                        <input id="operatorPriceUnit" type="hidden" value="day">
                         <div class="owner-form-fields">
-                            <label class="form-group" for="operatorPrice">Operator Charge (₹)
-                                <input id="operatorPrice" type="number" min="1" step="0.01" placeholder="e.g. 500">
+                            <label class="form-group" for="operatorPrice">Operator Charge Per Day (₹)
+                                <input id="operatorPrice" type="number" min="1" step="0.01" placeholder="e.g. 500 per day">
                             </label>
-                            <label class="form-group" for="operatorPriceUnit">Pricing Type
-                                <select id="operatorPriceUnit">
-                                    <option value="hour">Per Hour</option>
-                                    <option value="day" selected>Per Day</option>
-                                    <option value="week">Per Week</option>
-                                </select>
+                            <label class="form-group" for="operatorExperience">Operator Experience (Optional)
+                                <input id="operatorExperience" type="text" maxlength="200" placeholder="e.g. 6 years tractor &amp; rotavator experience">
                             </label>
                         </div>
-                        <label class="form-group owner-form-wide" for="operatorExperience" style="margin-top: 10px;">Operator Experience (Optional)
-                            <input id="operatorExperience" type="text" maxlength="200" placeholder="e.g. 6 years tractor &amp; rotavator experience">
-                        </label>
                         <label class="form-group owner-form-wide" for="operatorDescription" style="margin-top: 10px;">Operator Description (Optional)
                             <textarea id="operatorDescription" rows="2" maxlength="1000" placeholder="Optional operator experience or service notes"></textarea>
                         </label>
                         <div class="operator-calendar-block owner-form-wide" style="margin-top: 12px;">
                             <div class="operator-calendar-head">
-                                <strong>Operator Availability Calendar &amp; Working Schedule</strong>
-                                <span class="owner-operator-hint">Keep operator working dates within machinery listing dates</span>
+                                <strong>Operator-Available Dates</strong>
+                                <span class="owner-operator-hint">Select full dates within your listing period when the operator is available</span>
                             </div>
                             <div id="operatorScheduleCalendarHost"></div>
                         </div>
@@ -527,11 +548,15 @@
                     <button type="button" id="ownerSaveOperatorScheduleBtn" class="btn btn-accent">Save Schedule Changes</button>
                 </div>
             </div>
-            <p class="owner-form-intro">Configure date-wise working hours, breaks, and blocked dates. Future updates never affect existing confirmed bookings.</p>
-            <div id="ownerOpScheduleControls" class="owner-op-quickblock-bar">
-                <label>Block Date <input type="date" id="ownerQuickBlockDate"></label>
-                <label>Reason <input type="text" id="ownerQuickBlockReason" maxlength="200" placeholder="e.g. Holiday or personal work"></label>
-                <button type="button" id="ownerQuickBlockDateBtn" class="btn btn-outline">Block Operator Date</button>
+            <p class="owner-form-intro">Select the dates within each machinery listing period when an operator is available, or update daily pricing. Future updates never affect existing confirmed bookings.</p>
+            <div class="owner-op-management-bar">
+                <span id="ownerOpServiceStatusBadge" class="op-service-status-pill is-on">Operator Service Enabled</span>
+                <div class="owner-op-price-inline">
+                    <label>Operator Charge Per Day (₹) <input type="number" id="ownerOpQuickPrice" min="1" step="0.01" placeholder="500"></label>
+                    <input type="hidden" id="ownerOpQuickPriceUnit" value="day">
+                    <button type="button" id="ownerOpQuickPriceSaveBtn" class="btn btn-sm btn-outline">Update Operator Price</button>
+                </div>
+                <button type="button" id="ownerOpToggleServiceBtn" class="btn btn-sm btn-outline">Disable Operator Service</button>
             </div>
             <p id="ownerOpScheduleStatus" class="form-feedback" role="status" aria-live="polite"></p>
             <div id="ownerDashboardOpCalendar"></div>
